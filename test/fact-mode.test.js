@@ -23,7 +23,7 @@ function world({ answers = [GOOD], wiki = [] } = {}) {
   const fetchImpl = async (url, o) => {
     const u = new URL(url); urls.push(u.href); if (u.host === 'api.gdeltproject.org') return Response.json({ articles: [] }); if (u.host === 'hn.algolia.com') return Response.json({ hits: [] });
     if (u.host === 'en.wikipedia.org') return Response.json(u.searchParams.get('generator') === 'search' || u.searchParams.has('gsrsearch') ? { query: { pages: wiki.map(([title, extract], i) => ({ pageid: i + 1, index: i + 1, title, extract, fullurl: `https://en.wikipedia.org/wiki/${title}` })) } } : { query: { pages: [] } });
-    if (u.host === 'generativelanguage.googleapis.com') { const prompt = JSON.parse(o.body).contents[0].parts.at(-1).text; asked.push({ prompt, body: o.body }); return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(left.length > 1 ? left.shift() : left[0]) }] } }] }); }
+    if (u.host === 'generativelanguage.googleapis.com') { const prompt = JSON.parse(o.body).contents[0].parts.at(-1).text; if (prompt.includes('PAGES (data)')) return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ pages: prompt.split('PAGES (data)\n')[1].split('\n').map((l) => ({ n: JSON.parse(l).n, about: true })) }) }] } }] }); asked.push({ prompt, body: o.body }); return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(left.length > 1 ? left.shift() : left[0]) }] } }] }); }
     if (u.host === 'trends.google.com') return new Response('<rss></rss>'); return new Response('gone', { status: 404 });
   };
   return { asked, urls, fetchImpl, searched: () => urls.filter((x) => /gdelt|algolia|wikipedia/.test(x)).length };

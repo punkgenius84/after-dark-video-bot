@@ -118,7 +118,7 @@ export function searchWords(shots, script) {
 const SCHEMA = { type: 'object', required: ['shots'], properties: { shots: { type: 'array', items: { type: 'object', required: ['n', 'search'], properties: { n: { type: 'integer' }, search: { type: 'array', items: { type: 'string' } } } } } } };
 // The AI writer reads the shots and says what to film. Only asked when the script came from it
 // already, or when the owner turned it on.
-export async function aiWords(shots, script, careful, { fetchImpl } = {}) {
+export async function aiWords(shots, script, careful, { fetchImpl = fetch } = {}) {
   const writer = await pickWriter({ fetchImpl }); if (!writer) return null;
   const prompt = `You pick stock footage for a narrated video. For each numbered shot give 3 short English searches for a stock video site, best first, 2 to 4 words each.
 

@@ -1,5 +1,9 @@
 # What changed
 
+## 2.6.1
+- **Gemini picks the search words for clips now.** Since 2.5 that question never reached it, and the bot said your internet was the problem. It used its own words in its place, and they often fit badly.
+- **Pages have to be about the subject.** A page that only shares a few words with it is left out: a video on AI and brain cells got a story on car tires as its source. Gemini reads each headline and the first lines to tell. When nothing fits, the bot says so and goes on to the next trend.
+
 ## 2.6
 - **Say "hey AI" while you talk.** Record your voice or yourself on camera, and ask for things out loud: a law, a price chart for any day, a clip, a picture, a number, a government page, or your own file. The bot cuts those words out and puts it on the screen at that spot. It's on Make, under **My recording**. You can type it in a script too, or add something to a finished video.
 - **Nothing covers your face.** With a video of you, things go beside you, or the screen is split. Full screen only when you ask for it.

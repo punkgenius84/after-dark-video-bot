@@ -17,9 +17,9 @@ const OFFICIAL = /\.(gov|edu|mil)$|\.gov\.[a-z]{2}$|\.ac\.[a-z]{2}$/i;
 const COMMON = new Set('the and for with this that from your you are how why what when who new now does can not its into about after before over under more most out all their them they have has had was were will would could should get gets make made use using video videos trend trends latest news today people'.split(' '));
 
 // The words a page has to be about. Short names like FBI or SIM count too.
-export function newsWords(text) { const seen = new Set(); return (String(text ?? '').normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => { const s = w.toLowerCase(); if (s.length < 3 || /^\d+$/.test(s) || COMMON.has(s) || seen.has(s)) return false; seen.add(s); return true; }).slice(0, 6); }
+export function newsWords(text, most = 6) { const seen = new Set(); return (String(text ?? '').normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => { const s = w.toLowerCase(); if (s.length < 3 || /^\d+$/.test(s) || COMMON.has(s) || seen.has(s)) return false; seen.add(s); return true; }).slice(0, most); }
 // "scams" finds "scam", but "king" must not become "k", which starts half of all words.
-const root = (w) => { const low = w.toLowerCase(); return low.replace(/^(.{4,}?)(?:ies|es|ing|ed)$/u, '$1').replace(/^(.{3,}[^s])s$/u, '$1'); };
+export const root = (w) => { const low = w.toLowerCase(); return low.replace(/^(.{4,}?)(?:ies|es|ing|ed)$/u, '$1').replace(/^(.{3,}[^s])s$/u, '$1'); };
 export function isAbout(text, words) { const low = String(text).toLowerCase(); const hits = words.filter((w) => new RegExp(`(?<![\\p{L}\\p{N}])${root(w)}`, 'u').test(low)).length; return hits >= Math.min(words.length, words.length > 3 ? 3 : 2); }
 
 const page = (url, title, at, from) => { try { const u = new URL(url); if (!/^https?:$/.test(u.protocol) || SKIP.test(u.hostname)) return null; return { url: u.href, host: u.hostname.replace(/^www\./, ''), title: String(title ?? '').replace(/\s+/g, ' ').trim().slice(0, 200), at: Number.isFinite(at) ? at : null, from }; } catch { return null; } };

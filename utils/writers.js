@@ -18,11 +18,15 @@ export const NO_WRITER = 'No AI writer is set up, so I can\'t write a script fro
 const nap = () => new Promise((r) => { setTimeout(r, Number(process.env.WRITER_WAIT ?? 3000)); }); // the tests don't wait
 export async function again(work) { try { return await work(); } catch (error) { if (error.why !== 'offline') throw error; await nap(); return work(); } }
 
+// A mistake in this program is never "check your internet". A lost connection comes as "fetch failed", or with its cause.
+const ownBug = (error) => [TypeError, ReferenceError, RangeError, SyntaxError].some((k) => error instanceof k) && !error.cause && !/^(?:fetch failed|terminated|network error|failed to fetch)/i.test(error.message);
+
 async function post(fetchImpl, url, headers, body, timeout = 180000) {
   let response; let text;
   try {
     response = await fetchImpl(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) }); text = await response.text();
   } catch (error) {
+    if (ownBug(error)) throw Object.assign(error, { why: 'odd' });
     throw Object.assign(new Error(`no answer (${error.cause?.code ?? error.message})`), { why: ['TimeoutError', 'AbortError'].includes(error.name) ? 'slow' : 'offline' });
   }
   if (!response.ok) {
@@ -53,7 +57,7 @@ const LET_DOWN = { limit: 'their free requests are used up for now', busy: 'Goog
 const simpler = (model, reasons) => `Gemini's best free models didn't write this (${LET_DOWN[reasons[0]] ?? 'they gave no usable answer'}), so a simpler one did: ${model}. Read it closely, or make it again later for a better script.`;
 
 // quick: the model needn't think for long. small: a job a Lite model does well.
-async function gemini(prompt, schema, { fetchImpl, video = null, timeout, quick = false, small = false }) {
+async function gemini(prompt, schema, { fetchImpl = fetch, video = null, timeout, quick = false, small = false } = {}) {
   const models = env.geminiModel ? [env.geminiModel] : video ? FLASH : small ? SMALL_JOBS : GEMINI_MODELS;
   const failures = []; const reasons = [];
   for (const model of models) {
@@ -75,7 +79,7 @@ async function gemini(prompt, schema, { fetchImpl, video = null, timeout, quick 
   const why = reasons.includes('key') ? 'key' : reasons.find((r) => r !== 'odd') ?? 'odd'; throw Object.assign(new UserError(`Gemini didn't write the script. ${WHY[why]} (${failures.join(' | ')})`, 'writer_failed'), { why });
 }
 
-async function ollama(prompt, schema, { fetchImpl }) {
+async function ollama(prompt, schema, { fetchImpl = fetch } = {}) {
   let model = env.ollamaModel;
   if (!model) {
     const tags = await (await fetchImpl(`${env.ollamaUrl}/api/tags`, { signal: AbortSignal.timeout(3000) })).json();
@@ -88,7 +92,7 @@ async function ollama(prompt, schema, { fetchImpl }) {
   } catch (error) { throw new UserError(`Ollama didn't write the script: ${error.message}`, 'writer_failed'); }
 }
 
-async function openai(prompt, schema, { fetchImpl }) {
+async function openai(prompt, schema, { fetchImpl = fetch } = {}) {
   try {
     const data = await post(fetchImpl, 'https://api.openai.com/v1/chat/completions', { Authorization: `Bearer ${env.openaiKey}` }, {
       model: env.openaiModel, messages: [{ role: 'user', content: prompt }], response_format: { type: 'json_schema', json_schema: { name: 'script', schema } },

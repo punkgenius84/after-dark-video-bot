@@ -6,6 +6,7 @@ import { feelOf, shortFeel } from './energy.js';
 import { env, loadSettings } from './config.js';
 import { AUTO, pickLook, recentLooks } from './looks.js';
 import { backgroundSources, newsSources } from './news.js';
+import { onlyAbout } from './on-subject.js';
 import { readSources } from './research.js';
 import { checkPages, checkSubject, findTrends, FRESH, listTrends, working } from './trends.js';
 import { plainName } from './trend-names.js';
@@ -41,9 +42,10 @@ const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export function pagesLine(sources, now) { const fresh = sources.filter((s) => s.at && now - s.at < 7 * DAY).length; return `${count(sources.length, 'page')}${fresh ? `, ${fresh} from this week` : ''}`; }
 
 // Two news pages or more, and Wikipedia for the background. When news is thin, the pages Wikipedia cites.
+// Every page has to be about the subject, not only share words with it.
 // An everyday subject is seldom news, so it looks back three months, which is as far as the index goes.
 async function findPages({ subject, search, language, fetchImpl, readOptions, now, wide }) {
-  const options = { search, language, fetchImpl, ...readOptions }; const news = await newsSources(subject, { ...options, now, ...(wide ? { days: 90 } : {}) }); const more = await backgroundSources(subject, { ...options, good: news, cited: news.length < 2 ? 3 : 0, wide }); const sources = [...news, ...more]; if (!sources.length) return null;
+  const options = { search, language, fetchImpl, ...readOptions }; const news = (await onlyAbout(subject, await newsSources(subject, { ...options, want: 6, now, ...(wide ? { days: 90 } : {}) }), { fetchImpl })).slice(0, 4); const more = await onlyAbout(subject, await backgroundSources(subject, { ...options, good: news, cited: news.length < 2 ? 3 : 0, wide }), { fetchImpl }); const sources = [...news, ...more]; if (!sources.length) return null;
   const cited = more.filter((s) => s.kind === 'cited').length; const rest = [more.length > cited && 'Wikipedia', cited && count(cited, 'page it cites', 'pages it cites')].filter(Boolean).join(' and ');
   const said = news.length > 1 ? null : news.length ? `Only one news page from the last month was found on this${rest ? `. The rest comes from ${rest}` : ''}.` : `No news page from the last month was found on this. The facts come from ${rest}.`; return { sources, said, news: news.length };
 }
