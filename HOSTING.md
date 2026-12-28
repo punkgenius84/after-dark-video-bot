@@ -21,7 +21,7 @@ For the owner and for Claude. None of this is in the zip that people download.
 2. Write what's new at the top of `CHANGES.md` under `## 2.6`, as short "- " lines, most useful first. People read these before they update, and each line is cut at 400 letters. Text without a "- " isn't shown in the bot.
 3. If a look changed: `node scripts/look-samples.mjs ID`, and `node tools/make-pictures.mjs` for the download page. If the bot talks to a new site, add it to `PRIVACY.md` first and run `node tools/make-site.mjs`.
 4. Run `npm test`, then `node tools/make-release.mjs`. It stops when it finds a key, a private file, an e-mail address, a missing license or unfinished text.
-5. Send the owner `sign-2.6.0.mjs` from that folder. They run it on the PC with the key and send back the line it prints. Then: `node tools/finish-release.mjs "folder" "the line"`. (`sign-release.mjs` does it in one go when the whole folder is on that PC.)
+5. Send the owner `sign-2.6.0.mjs` from that folder. They run it on the PC with the key and send back the line it prints. Or send them the line in `paste-to-sign.txt`, which does the same when pasted into cmd. Then: `node tools/finish-release.mjs "folder" "the line"`. (`sign-release.mjs` does it in one go when the whole folder is on that PC.)
 6. Try it: unzip it into a new folder and open `EZSetup.bat`.
 7. On GitHub: Releases, Draft a new release, tag `v2.6.0`, paste `release-notes.md`, drop in the three files, and publish as the latest release. With `update.json.sig` missing, nobody gets the update.
 

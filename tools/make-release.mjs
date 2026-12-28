@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkAll } from './check-release.mjs';
 import { history, sum } from './release-lib.mjs';
-import { signScript } from './sign-here.mjs';
+import { signPaste, signScript } from './sign-here.mjs';
 import { LIST } from '../utils/update-files.mjs';
 import { readZip, writeZip } from '../utils/zip.js';
 
@@ -29,7 +29,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const args = process.argv.slice(2); const out = args.includes('--out') ? args[args.indexOf('--out') + 1] : path.join(root, 'dist');
   try {
     const r = build(root, { trial: args.includes('--trial') }); const folder = path.resolve(out, r.version); fs.mkdirSync(folder, { recursive: true }); fs.rmSync(path.join(folder, 'update.json.sig'), { force: true });
-    fs.writeFileSync(path.join(folder, r.names.zip), r.zip); fs.writeFileSync(path.join(folder, 'update.json'), r.json); fs.writeFileSync(path.join(folder, 'release-notes.md'), r.notes); if (!args.includes('--trial')) fs.writeFileSync(path.join(folder, `sign-${r.version}.mjs`), signScript(r.version, r.json));
+    fs.writeFileSync(path.join(folder, r.names.zip), r.zip); fs.writeFileSync(path.join(folder, 'update.json'), r.json); fs.writeFileSync(path.join(folder, 'release-notes.md'), r.notes); if (!args.includes('--trial')) fs.writeFileSync(path.join(folder, `sign-${r.version}.mjs`), signScript(r.version, r.json)); if (!args.includes('--trial')) fs.writeFileSync(path.join(folder, 'paste-to-sign.txt'), `${signPaste(r.json)}\n`);
     console.log(`Version ${r.version}: ${r.count} files, ${(r.zip.length / 1e6).toFixed(1)} MB\n${folder}\n${args.includes('--trial') ? 'This is a trial. Don\'t publish it.' : `Next, on the PC with the key: node sign-${r.version}.mjs   Then here: node tools/finish-release.mjs "${folder}" "the line it printed"`}`);
   } catch (error) { console.log(`Not built:\n${error.message}`); process.exitCode = 1; }
 }
