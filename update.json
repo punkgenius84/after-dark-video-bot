@@ -1,11 +1,21 @@
 {
  "format": 1,
- "version": "2.6.1",
+ "version": "2.6.2",
  "date": "2026-12-28",
- "bytes": 21458796,
- "sha256": "384951e229d33e69081036b54a6e0b3818f7190d2e88d2327a5d1dc7097548da",
+ "bytes": 21461787,
+ "sha256": "31f5f4213207637230fc04cc679d49a02bea21b97ba4a31a0b4c150cbba82795",
  "minNode": "22.13.0",
  "history": [
+  {
+   "version": "2.6.2",
+   "points": [
+    "The \"hey AI\" list works again after you change something. The page tripped over anything it was still getting, with an error about \"problem\", and stayed stuck.",
+    "Just type the thing. \"Rotary phone\" is enough in the boxes on that list. You don't have to type \"show a rotary phone\".",
+    "It finds more clips. When nothing comes up for \"old phone ringing\", it looks for \"old phone\", and says so.",
+    "The red line at the top says which video it's about, and you can close it. When no page was found, it has a button to turn the fact check off and one to paste a page.",
+    "The fact check switch is out in the open on Make. It was inside \"What it says\"."
+   ]
+  },
   {
    "version": "2.6.1",
    "points": [
