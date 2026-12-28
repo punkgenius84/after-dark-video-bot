@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": ["Read(./.env)", "Read(./config/**)", "Read(./data/my-voice/**)", "Read(./data/my-face/**)"],
+    "ask": ["Bash(node cli.js approve:*)", "Bash(node cli.js upload:*)", "Bash(node cli.js resend:*)", "Bash(node cli.js spend:*)"]
+  },
+  "hooks": {
+    "PreToolUse": [{ "matcher": "Bash|PowerShell|Read|Edit|Write", "hooks": [{ "type": "command", "command": "node .claude/hooks/guard.mjs" }] }],
+    "PostToolUse": [{ "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "node .claude/hooks/check-syntax.mjs" }] }]
+  }
+}

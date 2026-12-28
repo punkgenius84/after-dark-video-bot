@@ -1,0 +1,28 @@
+// Ties together what a public version needs: updates, the Discord post, and YouTube's consent rules.
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { paths } from './config.js';
+import { checkPermission, consentRoutes } from './youtube-consent.js';
+import { DiscordPoster } from './discord.js';
+import { discordRoutes } from './discord-routes.js';
+import { plainPage } from './plain-page.js';
+import { UpdateWatcher, updateRoutes } from './update-routes.js';
+
+// Nothing here goes online before start().
+export class ReleaseJobs {
+  constructor({ db, current, restart = null, updates = new UpdateWatcher({ current }), poster = new DiscordPoster({ db }) }) { Object.assign(this, { db, restart, updates, poster }); }
+  start() { this.updates.start(); this.poster.start(); const ask = () => checkPermission({ db: this.db }).catch(() => {}); setTimeout(ask, 60000).unref(); this.daily = setInterval(ask, 86400000); this.daily.unref(); return this; }
+  stop() { this.updates.stop(); this.poster.stop(); clearInterval(this.daily); }
+}
+
+export function releaseApi({ db, jobs, release, fetchImpl, writeEnv, root }) {
+  const r = express.Router(); r.use('/update', updateRoutes({ jobs, updates: release.updates, restart: release.restart, root }));
+  r.use('/discord', discordRoutes({ poster: release.poster, fetchImpl, writeEnv })); r.use('/youtube-consent', consentRoutes({ db, jobs, fetchImpl })); return r;
+}
+
+export function releasePages() {
+  const r = express.Router(); const page = path.join(paths.root, 'dashboard'); for (const f of ['release.js', 'release.css']) r.get(`/${f}`, (req, res) => { res.sendFile(path.join(page, f)); });
+  r.get('/privacy', (req, res) => { res.type('html').send(plainPage(fs.readFileSync(path.join(paths.root, 'PRIVACY.md'), 'utf8'), { head: '<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/release.css">', bodyClass: 'paper', back: '<p><a href="/#setup">Back to Setup</a></p>' })); });
+  return r;
+}

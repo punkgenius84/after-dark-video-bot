@@ -1,0 +1,106 @@
+# What changed
+
+## 2.5
+- **Trends makes the video for you.** Press "Pick one and make it", or "Make this video" on a subject you like. It finds news pages about it, writes a new script with the same energy, and makes a draft with three thumbnails. It never copies titles, words, pictures or clips, and it doesn't watch the other videos.
+- Trends is easier to read: subjects in plain words, starts with ideas from your own channel, and leaves out videos in other languages. If you want, it looks once a day and makes one draft by itself. It never uploads.
+- **32 looks in place of 3.** Each has its own moving background, lettering, lists and scene changes. Press one to see it move, and give it your own three colors. "Let the bot pick" chooses one that suits the script and skips the looks of your last four videos.
+- **Pick your opening.** It writes three first lines. Hear them, pick one or type your own. You can try another one on a finished video.
+- **Real clips.** It finds free footage for each part of your script and cuts it to the voice. You can swap any clip. A free Pixabay key in Setup gives you a lot more to pick from.
+- **Music, sound effects and new captions.** Music in six moods drops under the voice, and each word lights up as it's said. All of it can be turned off, and you can add songs you have the right to use.
+- **Real pages and moving charts.** A scene can show the real FBI or FTC page with your line marked, or a chart of your numbers or of daily crypto prices.
+- **Shorts from a long video.** It suggests the parts that stand alone and draws them again in the tall shape. You can move the start and the end.
+- **Scripts sound like a person talking.** Short forms, mixed sentence lengths, and lines that lead into each other. After writing, the bot reads the script once more as if out loud, fixes stiff lines, and checks the facts again. The boring check points out stiff lines in your own scripts too.
+- **Money, dates and short names are said right in every voice.** "$6.9 billion" is "six point nine billion dollars". The captions still show the figures.
+- **Boring check.** Before you approve, it lists slow openings, spots where nothing moves, and lines that drag, each with a fix.
+- **Your channel.** See where viewers leave each video and what was being said there, and what to do more and less of. One press gives that advice to the writer.
+- **Updates with one button.** Press Update in Setup. If a new version doesn't start on your PC, the old one comes back by itself.
+- **Post to Discord.** When a video goes public, its title and link go to the channel you pick. Off until you set it up.
+- When the AI writer doesn't answer, the page says why in plain words and what to do.
+- A privacy policy, and a button that disconnects YouTube and deletes what it told the bot.
+- It has a name now: After Dark Video Bot.
+
+**Coming from 2.4? Do it by hand this once.** 2.4 has no Update button.
+1. Close the bot's black window.
+2. Unzip 2.5, copy everything inside its folder over your old folder, and choose **Replace**.
+3. Open `EZSetup.bat`.
+
+Your settings, keys, voice, sign-in, scripts and videos stay. No new packages since 2.4, so there is nothing big to download. Music, real clips, the new captions and "Let the bot pick" for the look start turned on. You can turn each one off on the Make page.
+
+## 2.4
+No new packages, so copy the files over and open `EZSetup.bat`.
+- Your own pictures and videos in a video. Drop them on the Make page, and put each on a scene or let them spread in order. You see the real frame before anything is made. iPhone photos work.
+- Voice over a video: pick one video, type what your voice says, and it becomes the picture from start to end.
+- Trends: type your topics, and it lists what is being watched on YouTube about them right now, with the numbers YouTube gives. Pick a subject, add your own angle, and it goes into the Make form. It takes the subject only, never the other video's words, title or picture, and it makes nothing by itself.
+- Three thumbnails for every video, drawn from what the video says. Pick one, change the words, or use your own picture. If the words say something the video doesn't, it asks you first.
+- Points on screen can have a red cross, a warning sign or a check, so a mistake no longer gets a green check. The AI writer picks them. In your own script, start a line with `- (x)`, `- (!)` or `- (ok)`.
+- When the video is up but its thumbnail or captions didn't make it, the page says what is left in plain words, and a button sends only that again. The video never goes up twice.
+
+## 2.3
+No new packages, so copy the files over and open `EZSetup.bat`.
+- Your copied voice sounds a lot more like you. The copier was made with a mistake in it: it only listened to the first second of a recording. Now it hears 20 seconds. There is also a fuller version of the copier, and it is the standard one. The smaller, quicker one is a choice. Lines you made before are spoken again the next time.
+- Setup is a page now. Nobody has to type a command.
+  - Record your voice right there, with a level meter, or choose a file from your phone. It tells you when a recording is too quiet, too noisy or sounds boxy, before anything is made from it. The browser's own clean-up of the mic is off, because it squeezes a voice.
+  - Paste the Gemini key and it is tested before it is saved. It is never shown again.
+  - Drop Google's file on the page and press Sign in.
+- `EZSetup.bat` is the one file to double-click, the first time and every time. `start.bat` and `setup.bat` still work.
+- It offers to install Node.js and ffmpeg when they are missing, and gets the packages the first time.
+
+## 2.2
+No new packages, so copy the files over and open `start.bat`.
+- A new page. The line across the top is the path of one video, from script to YouTube, with your approval as the gate in it.
+- Before you make a video you see real frames of every scene, in the look and shape you picked, and you can play each voice.
+- While it works you see the step it is on, its log, the voice as a waveform, and the picture as it is drawn. There is a Stop button. Spoken lines are kept.
+- Finished videos are cards with their thumbnails. Watching and approving sit side by side.
+- Setup shows what is ready, with the exact folder and command for your voice, the AI writer and YouTube.
+
+## 2.1.2
+No new packages, so copy the files over and open `start.bat`.
+- Your copied voice stopped on some lines, because it ran its warm-up words straight into the line and there was no pause to cut at. It now leaves a pause more often, copes with noise in the pauses, and can cut at a short gap when the words on both sides are heard whole.
+- If a line still fails, the message says whether the words or the cut were the problem. Lines that are done are kept, so Make carries on from there.
+
+## 2.1.1
+No new packages since 2.0, so copy the files over and open `start.bat`. There is no need for `setup.bat`.
+- A Short that would run over 3 minutes is caught before the voice is made, and the page shows about how long a script runs.
+- The page says plainly when the black window was closed.
+- The message about adding your voice shows the whole command.
+
+## 2.1
+- An optional talking face: free with MuseTalk on an NVIDIA card, or paid with HeyGen. Voice only stays the normal way.
+- HeyGen shows its price and waits for your yes. An interrupted order is picked up, not paid again. The engine is always named, because HeyGen's own default changes to a dearer one on January 1, 2027.
+- `[clip]` scenes play videos you filmed.
+- A pitch setting for your copied voice, better recording tips, and a warning when a recording sounds flat.
+
+# What changed from 1.0 to 2.0
+
+## Broken in 1.0, fixed now
+- It couldn't start: the thumbnail step needed a package that wasn't in the install list.
+- Uploads sent a line of text saying "Video stream would be provided here". Now the video file goes up in pieces and carries on after a dropped connection.
+- Without a paid OpenAI key it saved small text files and called them voice, pictures and video.
+- Scripts were fill-in templates with made-up statistics and claims like "I've spent months researching". Now they come from you, or from an AI writer limited to real sources, and each figure is checked.
+- Analytics showed random numbers when YouTube couldn't be reached. Now it says "not available" and why.
+- "Generate" always failed, because it saved the same record twice. Scheduled jobs failed on a missing table. The upload queue was forgotten after a restart.
+- `.env` was never read, and a saved OpenAI key was looked up in the wrong place. A Gemini key alone was refused.
+- Captions were timed by guesswork. Now they use the measured length of every sentence.
+- Rendering took a screenshot for each frame in real time. Now frames are drawn straight into ffmpeg.
+- The dashboard always showed red, because its code called something browsers don't have.
+
+## Safer
+- The dashboard answers this PC only, and every action needs a key from the page. Before, any device on the network, and some web pages, could press publish.
+- Google sign-in is one step with PKCE and a state check, in place of four scripts. The old copy-a-code sign-in no longer exists at Google.
+- File names go to ffmpeg as arguments, not inside a shell command.
+- Nothing uploads without your approval of that exact file. Privacy is always sent, because YouTube now makes a video public when it is missing.
+
+## Updated
+- 20 packages became 6. Google's 246 MB package became two small ones, and SQLite now comes with Node.
+- gpt-4-turbo-preview and dall-e-3 are shut down. OpenAI's voice models stop on January 6, 2027, so that option is gone.
+
+## New
+- Free offline voices, and a copy of your own voice.
+- Shorts, three looks, moving captions, chapters from real timings, sources in the description.
+- Tests of the real behavior, and a setup for Claude Code.
+
+## Left out
+- Replicate video and AI pictures: both cost money. Use your own pictures with `[image]`.
+- The SEO score, view predictions, "best time to post" and automatic title changes: they were invented numbers.
+- The MCP file: the program it pointed to was never in the project.
+- 1.0's database: it only held placeholder results.

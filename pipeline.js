@@ -1,0 +1,169 @@
+// The whole run, used by the command line, the dashboard and the schedule alike.
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadSettings, paths } from './utils/config.js';
+import { Logger, UserError } from './utils/logger.js';
+import { readScript, formatScript } from './utils/script-file.js';
+import { readSources } from './utils/research.js';
+import { checkFacts } from './agents/fact-check-agent.js';
+import { ScriptWriterAgent } from './agents/script-writer-agent.js';
+import { ProductionManagementAgent } from './agents/production-management-agent.js';
+import { withVoice, chooseEngine, kokoroReady } from './utils/tts.js';
+import { chooseFace } from './utils/faces.js';
+import { checkCard } from './utils/musetalk.js';
+import { SHORT_LIMIT, clock, guessSeconds } from './utils/timeline.js';
+import { alive, withLock } from './utils/lock.js';
+import { sentences } from './utils/script-file.js';
+import { note, tell } from './utils/live.js';
+import { AUTO, colorsOf, pickLook, recentLooks } from './utils/looks.js';
+import { soundFor } from './utils/sound-choices.js';
+import { variantOf } from './utils/looks/vary.js';
+import { prepareTrend } from './utils/trend-make.js';
+import { checkAgain, ownOpening, withOpening } from './utils/openings.js';
+import { listTrends } from './utils/trends.js';
+import { copiedRun } from './utils/trend-names.js';
+import { checkVideo } from './utils/boring-check.js';
+import { addToFacts, keepVisuals, prepareVisuals } from './utils/visuals.js';
+import { dropCuts, footageFor, remember } from './utils/footage.js';
+import { checkPlan, keepMedia, overLength, placeMedia, wordsToScript } from './utils/media-plan.js';
+
+const log = new Logger('agent');
+
+// The voice a video starts with, by name, so it keeps that one when it waits and the settings change.
+const voiceOf = (s) => (s.voiceEngine === 'kokoro' || (s.voiceEngine === 'auto' && kokoroReady()) ? s.voice : s.voiceEngine === 'auto' ? null : s.voiceEngine);
+
+// "openings" lets the owner pick the first line: it writes, stops there and waits.
+export async function makeVideo({ db, scriptFile, topic, trend, angle, length, sourceUrls, format, theme, colors, voice, face, sound, footage, media, mediaRoot, openings: choose = false, onProgress = () => {}, speakWith, faceMaker, fetchImpl, readOptions, youtube, now, capture }) {
+  const own = checkPlan(media, mediaRoot); const words = own?.over?.words; if (own?.over && (topic || trend)) throw new UserError('Type the words for your video, or pick a script. A topic can\'t be used there.');
+  if ([scriptFile, topic, trend, words].filter(Boolean).length !== 1) throw new UserError('Give me either a script file or a topic.');
+  if (![undefined, null, 'on', 'off'].includes(footage)) throw new UserError('Real footage can be on or off.');
+  return withLock(path.join(paths.data, 'making.lock'), 'Another video is being made. Wait for it to finish.', async () => {
+    const settings = withVoice(loadSettings(), voice); const clips = own?.over ? 'off' : footage ?? settings.footage; let script; let facts; let writtenBy; let sources = []; let picked = null; let openings = null; const writer = () => new ScriptWriterAgent({ settings, fetchImpl, readOptions });
+    if (!speakWith) chooseEngine(settings); // find out now, not after the writing
+    const withFace = own?.over ? 'off' : chooseFace(face ?? settings.face); if (withFace === 'local' && !faceMaker) await checkCard();
+    const heard = soundFor(settings, sound); // a song that is gone is found out now too
+    const shape = format ?? settings.format; const speed = settings.voiceEngine === 'kokoro' || settings.voiceEngine === 'auto' ? settings.speed || 1 : 1;
+    // Before the writing and the voice, which take minutes and free requests.
+    if ((topic || trend) && shape === 'short' && ['medium', 'long'].includes(length)) throw new UserError('A YouTube Short can be 3 minutes at most, so that length doesn\'t fit. Pick the 45 second length, or Wide.', 'too_long');
+    const longest = (voice) => (own?.over ? overLength(voice, { ...own.over, seconds: own.over.end - own.over.start }).seconds : voice);
+    const fits = () => { if (own) placeMedia(script, own, { format: shape, root: mediaRoot }); if (shape === 'short' && longest(guessSeconds(script, 0.28 / speed)) > SHORT_LIMIT) throw new UserError(`This ${own?.over ? 'video' : 'script'} runs about ${clock(longest(guessSeconds(script, 0.3 / speed)))}, and a YouTube Short can be 3 minutes at most. Pick Wide, or cut the ${own?.over ? 'video' : 'script'}. Nothing was made yet.`, 'too_long'); };
+    if (words) {
+      script = wordsToScript(words, own.over.title); writtenBy = 'you'; fits(); facts = checkFacts(script, []);
+    } else if (scriptFile) {
+      script = readScript(path.resolve(scriptFile)); writtenBy = 'you'; fits();
+      onProgress('Reading the sources', 0);
+      sources = await readSources(script.sources, { fetchImpl, ...readOptions }); facts = checkFacts(script, sources);
+      // One question to the free writer. Your script is fine without it, so it never stops the video.
+      if (choose && !own?.over) { onProgress('Writing openings', 0); try { openings = await writer().openings(script, sources); } catch (error) { note(`No other openings this time: ${error.message}`); } }
+    } else if (trend) {
+      picked = await prepareTrend({ db, ...trend, take: angle, sources: sourceUrls, length, shape, settings, fetchImpl, readOptions, youtube, now, onProgress }); onProgress('Researching and writing', 0);
+      ({ script, facts, writtenBy, sources, openings } = await writer().write(picked)); fits();
+      if (picked.said) facts = { ...facts, sourceNote: picked.said, summary: `${facts.summary} ${picked.said}` };
+    } else {
+      onProgress('Researching and writing', 0);
+      ({ script, facts, writtenBy, sources, openings } = await writer().write({ topic, angle, length: length ?? (shape === 'short' ? 'short' : undefined), sourceUrls })); fits();
+    }
+    // The real pages and numbers for [source] and [chart] scenes, before anything is spoken.
+    const visuals = own?.over ? null : await prepareVisuals(script, { sources, folder: scriptFile ? path.dirname(path.resolve(scriptFile)) : null, format: shape, settings, byOwner: Boolean(scriptFile), fetchImpl, capture, onProgress: (name) => onProgress(name, 0) });
+    if (visuals && visuals.script !== script) { script = visuals.script; facts = { ...facts, ...addToFacts(checkFacts(script, [...sources, ...visuals.extra]), visuals), ...(facts.sourceNote ? { sourceNote: facts.sourceNote } : {}) }; if (picked?.said) facts.summary += ` ${picked.said}`; }
+    const lines = script.scenes.reduce((n, s) => n + sentences(s.narration).length, 0); tell({ title: script.title, lines, face: withFace === 'off' ? null : withFace, clips: clips === 'on', did: { script: `${lines} lines`, facts: factsLine(facts) } });
+    note(`Script: ${script.scenes.length} scenes, ${lines} lines`); for (const s of sources) note(s.text ? `Read source: ${s.name}` : `Couldn't read source: ${s.name}`); if (facts.readAloud) note(facts.readAloud); note(`Fact check: ${facts.summary}`); for (const n of visuals?.notes ?? []) { note(n); log.info(n); }
+    // The look is picked now that the words are known. It stays with the video, like its variant.
+    const asked = theme ?? picked?.look ?? settings.theme; const pick = asked === AUTO ? pickLook({ script, topic: topic ?? picked?.topic, style: picked?.style, recent: recentLooks(db.videos()), settings, lean: picked?.lean }) : null; const look = pick?.id ?? asked; if (pick) note(`Look: ${pick.why}`); const variant = variantOf(script.title, now?.() ?? new Date()); const paint = colors ?? colorsOf({ ...settings, theme: look });
+    const video = db.createVideo({ title: script.title, writtenBy });
+    // Everything needed to carry on later, if a paid face has to wait for a yes.
+    const wait = Boolean(choose && openings); const plan = { script, voice: voice ?? (openings ? voiceOf(settings) : null), format: format ?? settings.format, theme: look, colors: paint, variant, ...(pick ? { lookWhy: pick.why } : {}), face: withFace, sound: heard, ...(picked ? { trend: picked.trend } : {}), footage: clips, ...(scriptFile ? { footagePlan: path.resolve(scriptFile) } : {}), ...(own ? { media: own } : {}), ...(openings ? { openings } : {}), ...(visuals?.notes.length ? { pages: visuals.notes } : {}) };
+    db.update(video.id, { facts, details: { pid: process.pid, ...(picked ? { trend: picked.trend } : {}) } });
+    const keepAll = () => {
+      fs.mkdirSync(video.folder, { recursive: true }); if (own) keepMedia(own, video.folder, mediaRoot); keepVisuals(script, video.folder);
+      // Keep the script and what the sources said at the time, so a fact can be traced later.
+      fs.writeFileSync(path.join(video.folder, 'script.md'), scriptFile ? fs.readFileSync(scriptFile) : formatScript(words ? { ...script, scenes: script.scenes.map((s, i) => ({ ...s, heading: `Part ${i + 1}` })) } : script));
+      for (const [i, s] of sources.entries()) if (s.text) { fs.mkdirSync(path.join(video.folder, 'sources'), { recursive: true }); fs.writeFileSync(path.join(video.folder, 'sources', `${i + 1}.txt`), `${s.name}\n${s.url}\n\n${s.text}`); }
+    };
+    if (choose && !wait) note('No other opening passed the checks, so it goes on with the one it has');
+    if (wait) { try { keepAll(); } catch (error) { db.update(video.id, { status: 'failed', error: error.message }); throw error; } tell({ video: video.id }); note('Waiting for you to pick the opening'); return db.update(video.id, { status: 'waiting', details: { plan, choose: 'opening', ...(picked ? { trend: picked.trend } : {}) } }); }
+    return finish({ db, video, plan, settings, onProgress, speakWith, faceMaker, fetchImpl, readOptions }, keepAll);
+  });
+}
+
+// "9 of 9 backed", short enough for one step of the page.
+export function factsLine(facts) { const n = facts.figures.length; return n ? `${facts.figures.filter((f) => ['in source', 'your note'].includes(f.status)).length} of ${n} backed` : 'No figures'; }
+
+// What became of your own pictures and videos, in a few words.
+function filesLine({ over, placed, unused }) { if (over) return 'your voice over your video'; if (!placed) return null; return `${placed.length} of your files${unused.length ? `, and ${unused.length} not used because there were no more scenes` : ''}`; }
+
+// A finished video with other openings keeps its plan, so another one can be tried later.
+async function finish({ db, video, plan, settings, allowed = 0, onProgress, speakWith, faceMaker, fetchImpl, readOptions }, before = () => {}) {
+  const from = plan.trend ? { trend: plan.trend } : {}; const keep = { ...(plan.face === 'heygen' || plan.openings ? { plan } : {}), ...from }; const later = plan.openings ? { plan } : {}; let step = null; const watch = (name, part) => { step = name; onProgress(name, part); };
+  try {
+    tell({ video: video.id }); before();
+    const { script, format, theme, colors, face, variant = null, lookWhy } = plan; const shown = placeMedia(script, plan.media, { format, root: path.join(video.folder, 'media') }); const files = filesLine(shown); if (files) note(`Your files: ${files}`);
+    // Real clips, before the voice: a site that is slow or down shows up in the first minute.
+    const kept = path.join(video.folder, 'script.md'); const film = plan.footage === 'on' ? await footageFor({ script: shown, planFor: plan.footagePlan ?? kept, keepFor: kept, format, video: video.id, ai: video.written_by !== 'you' || settings.footageAi, onProgress: watch, ...(fetchImpl ? { fetchImpl } : {}), ...readOptions }) : null;
+    const details = await new ProductionManagementAgent({ settings, speakWith, ...(faceMaker ? { faceMaker } : {}) }).produce(film ? { ...shown, footage: film } : shown, video.folder, { format, theme, colors, variant, face, sound: plan.sound, seed: video.id, allowed, facts: db.video(video.id).facts, onProgress: watch });
+    const done = db.update(video.id, { status: 'draft', details: { ...details, ...(lookWhy ? { lookWhy } : {}), ...(files ? { files } : {}), ...(plan.pages ? { pages: plan.pages } : {}), ...from, ...later }, error: null });
+    // Advice only, so a check that can't run never costs you the video.
+    try { const { spots } = await checkVideo(done); note(`Boring check: ${spots.length ? `${spots.length} spots to look at` : 'nothing stood out'}`); } catch (error) { log.warn(`The boring check didn't run: ${error.message}`, error); }
+    remember(video.id, details.footage?.keys ?? []); log.ok(`Ready to review: ${path.join(video.folder, 'video.mp4')}`);
+    return done;
+  } catch (error) {
+    if (error.code === 'needs_spending') { log.info(error.message); return db.update(video.id, { status: 'waiting', details: { ...keep, quote: error.quote }, error: null }); }
+    // A paid order that didn't finish can be picked up again for the amount already approved.
+    db.update(video.id, { status: 'failed', details: { ...keep, step, ...(allowed && plan.face === 'heygen' ? { allowed } : {}) }, error: error.message });
+    throw error;
+  } finally { dropCuts(video.folder); }
+}
+
+// The owner's yes to a paid talking face, with the most it may cost.
+export async function carryOn({ db, id, dollars, onProgress = () => {}, speakWith, faceMaker }) {
+  const video = db.video(id); if (!video) throw new UserError(`There is no video "${id}"`, 'not_found'); const plan = video.details?.plan;
+  if (!plan || video.details.choose || (plan.openings && plan.face !== 'heygen') || !['waiting', 'failed'].includes(video.status)) throw new UserError(`"${video.title}" isn't waiting for a paid face.`, 'wrong_state');
+  if (!(Number.isFinite(dollars) && dollars > 0 && dollars <= 500)) throw new UserError('Say the most it may cost, in dollars, like 1.25');
+  return withLock(path.join(paths.data, 'making.lock'), 'Another video is being made. Wait for it to finish.', async () => {
+    chooseFace(plan.face); const settings = withVoice(loadSettings(), plan.voice); if (!speakWith) chooseEngine(settings);
+    if (!db.move(id, video.status, 'making')) throw new UserError('That video changed a moment ago. Look at it again.', 'wrong_state');
+    db.update(id, { details: { ...video.details, allowed: dollars, pid: process.pid }, error: null });
+    return finish({ db, video, plan, settings, allowed: dollars, onProgress, speakWith, faceMaker });
+  });
+}
+
+const noTitles = (db, plan, { say, show }) => { const key = plan.trend?.key; if (!key) return; const row = listTrends({ db, full: true }).rows.find((r) => r.key === key || r.more?.ids.includes(key)); const run = [say, show].map((t) => copiedRun(t, row?.more?.titles ?? [])).find(Boolean); if (run) throw new UserError(`"${run}" comes from the title of a trending video. Say it in your own words.`); };
+
+// The owner's pick for the first line. A video that waits carries on with it. With "another", a finished
+// one stays as it is, and a new draft is made from the same plan. It never spends: a paid face asks for
+// its own yes after this.
+export async function pickOpening({ db, id, n, own, another = false, onProgress = () => {}, speakWith, faceMaker }) {
+  const video = db.video(id); if (!video) throw new UserError(`There is no video "${id}"`, 'not_found'); const plan = checkPick(video, { n, another });
+  const mine = own ? ownOpening(own) : null; if (mine) noTitles(db, plan, mine); const list = mine ? [...plan.openings.list.filter((o) => !o.own), mine] : plan.openings.list; const openings = { ...plan.openings, list, now: mine ? list.length - 1 : n }; const script = withOpening(plan.script, openings, openings.now);
+  return withLock(path.join(paths.data, 'making.lock'), 'Another video is being made. Wait for it to finish.', async () => {
+    const settings = withVoice(loadSettings(), plan.voice); if (!speakWith) chooseEngine(settings); const facts = checkAgain(script, video.folder, video.facts); let now = video;
+    const next = { ...plan, script, openings, ...(another && plan.trend ? { trend: { subject: plan.trend.subject, style: plan.trend.style } } : {}) }; const trend = next.trend ? { trend: next.trend } : {};
+    if (another) now = db.createVideo({ title: script.title, writtenBy: video.written_by }); else if (!db.move(id, video.status, 'making')) throw new UserError('That video changed a moment ago. Look at it again.', 'wrong_state');
+    db.update(now.id, { facts, details: { plan: next, pid: process.pid, ...trend }, error: null }); tell({ title: script.title, lines: script.scenes.reduce((k, s) => k + sentences(s.narration).length, 0), face: next.face === 'off' ? null : next.face, did: { script: 'Your opening', facts: factsLine(facts) } }); note(`Opening: ${openings.list[openings.now].say}`);
+    return finish({ db, video: now, plan: next, settings, onProgress, speakWith, faceMaker }, () => {
+      if (another) { fs.mkdirSync(now.folder, { recursive: true }); for (const part of ['sources', 'media']) if (fs.existsSync(path.join(video.folder, part))) fs.cpSync(path.join(video.folder, part), path.join(now.folder, part), { recursive: true }); }
+      if (another || openings.now !== plan.openings.now || mine) fs.writeFileSync(path.join(now.folder, 'script.md'), formatScript(script));
+    });
+  });
+}
+// Whether this pick can be made now. The page asks this before it starts anything.
+export function checkPick(video, { n, another = false }) {
+  const { plan, choose, allowed } = video.details ?? {}; const waiting = (video.status === 'waiting' && choose === 'opening') || (video.status === 'failed' && !allowed);
+  if (!plan?.openings) throw new UserError(`"${video.title}" has no other openings.`, 'wrong_state'); if (another ? !['draft', 'approved', 'uploading', 'uploaded'].includes(video.status) : !waiting) throw new UserError(another ? 'That video isn\'t finished yet.' : 'That video isn\'t waiting for an opening.', 'wrong_state');
+  if (n !== undefined && !(Number.isInteger(n) && n >= 0 && n < plan.openings.list.length)) throw new UserError('Pick one of the openings on the list.'); if (another && n === plan.openings.now) throw new UserError('That is the opening it already has. Pick another one.'); return plan;
+}
+// What the page shows of it.
+export const openingsOf = ({ status, details }) => { const { plan, choose, allowed } = details ?? {}; return plan?.openings ? { now: plan.openings.now, list: plan.openings.list, waiting: status === 'waiting' && choose === 'opening', again: status === 'failed' && !allowed, another: ['draft', 'approved', 'uploading', 'uploaded'].includes(status) } : null; };
+
+// A crash or a closed window leaves "making" behind. Say so, don't leave it spinning.
+export function clearStale(db) {
+  for (const v of db.videos()) if (v.status === 'making' && !(v.details?.pid && alive(v.details.pid))) {
+    for (const f of ['unfinished.mp4', 'narration.wav', 'narration.wav.mix.wav', 'narration.wav.done.wav', 'sound-voice.pcm', 'sound-music.pcm', 'sound-effects.pcm', 'sound-mix.pcm', 'making.jpg', 'making.tmp']) try { fs.rmSync(path.join(v.folder, f), { force: true }); } catch { /* next time */ }
+    dropCuts(v.folder); db.update(v.id, { status: 'failed', error: v.details?.plan?.openings && !v.details.allowed ? 'It was stopped before it finished. Press Carry on.' : v.details?.plan ? 'It was stopped before it finished. Press Carry on. A face that was already ordered isn\'t charged twice.' : 'It was stopped before it finished. Make it again.' });
+  }
+}
+
+export async function draftFromTopicList(db, options = {}) {
+  const topic = db.takeTopic(); if (!topic) { log.info('The topic list is empty, so there is nothing to draft.'); return null; } tell({ topicId: topic.id });
+  try { return await makeVideo({ db, topic: topic.topic, angle: topic.angle, ...options }); } catch (error) { db.returnTopic(topic.id); throw error; }
+}

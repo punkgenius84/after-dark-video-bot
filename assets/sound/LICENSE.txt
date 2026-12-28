@@ -1,0 +1,21 @@
+SOUNDS IN THIS FOLDER
+
+instruments.opus holds 85 short recordings of single notes and drum hits. They come from the
+Versilian Community Sample Library (VCSL) by Versilian Studios LLC:
+https://github.com/sgossner/VCSL
+
+License: Creative Commons Zero, CC0 1.0 Universal (no rights reserved)
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+The library's own words: "you can do whatever you want with these sounds (even make commercial
+software), no royalties, no credit, no special terms." Read on December 28, 2026.
+
+They were trimmed, set to one level, joined into one file and saved as Opus. instruments.json
+says where each one starts, how long it is, where it is loudest and which note it sounds.
+Recordings used: Grand Piano Steinway B, TX81Z FM Piano, Vibraphone (soft mallets and bowed),
+Kalimba Tanzania, Concert Harp, Glockenspiel, Hi-Hat Cymbal, Claps, Snare Drum Modern 1
+(sticks), Shaker Small, Tom 1 and 2, Bass Drum 2, Suspended Cymbal 1, Woodblock.
+
+speech-sounds.json holds averages of how each speech sound looks in numbers. They were measured
+for this program on sentences spoken by its own free computer voices. No recording is in it.
+
+The songs themselves are written by this program (utils/music.js) and fall under its own license.

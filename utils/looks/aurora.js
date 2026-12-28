@@ -1,0 +1,35 @@
+// Aurora: curtains of light over a quiet sky, and cards like frosted glass.
+import { dice, disc, drawIcon, face, fade, mix, roundBox, softSpot, sprite, wave } from './kit.js';
+
+const glass = (g, w, h, r, theme, k = 1) => { const lit = theme.dark ? '#ffffff' : '#ffffff'; g.save(); g.shadowColor = 'rgba(0,0,0,0.28)'; g.shadowBlur = 24; g.shadowOffsetY = 10; roundBox(g, 0, 0, w, h, r, fade(theme.panel, 0.82)); g.restore(); const f = g.createLinearGradient(0, 0, w * 0.5, h * 1.4); f.addColorStop(0, fade(lit, (theme.dark ? 0.13 : 0.5) * k)); f.addColorStop(0.45, fade(lit, (theme.dark ? 0.03 : 0.2) * k)); f.addColorStop(1, fade(lit, 0.06 * k)); roundBox(g, 0, 0, w, h, r, f); const e = g.createLinearGradient(0, 0, w, h); e.addColorStop(0, fade(theme.dark ? '#ffffff' : theme.main, 0.55)); e.addColorStop(0.5, fade(theme.main, 0.18)); e.addColorStop(1, fade(theme.second, 0.6)); roundBox(g, 1, 1, w - 2, h - 2, r, null, e, 2.5); };
+
+export default {
+  id: 'aurora', name: 'Aurora', group: 'Calm', blurb: 'Soft light and glass cards. Wellness, calm talks',
+  tags: ['wellness', 'health', 'beauty', 'any'], suits: { kinds: ['explainer', 'story'], energy: ['calm'] },
+  colors: { back: '#0d1830', main: '#7cf0c4', second: '#a78bfa' }, text: '#f3f8ff',
+  fonts: { thumb: face('Nunito-Black', '"Agent Display"'), display: face('JosefinSans-SemiBold', '"Agent Display"'), text: face('Nunito-Bold', '"Agent Text"'), bold: face('Nunito-Black') },
+  panel: (t) => mix(t.bg, t.dark ? '#ffffff' : '#ffffff', t.dark ? 0.07 : 0.6),
+  behind: (t) => [t.hush(mix(t.bg, t.main, 0.36)), t.hush(mix(t.bg, t.second, 0.36))],
+  set: { align: 'center', side: { wide: 170, short: 92 }, rule: { before: false, size: 16, wide: 90, space: 30 }, title: { max: 138, short: 124, leading: 1.08 }, head: { max: 86, short: 88, leading: 1.1 }, icon: { side: 'top', wide: 280, short: 320, room: 40 }, row: { badge: 66, gap: 24, pad: 32, space2: 28, size: 48, max: 118, short: 170 }, number: { max: 300, short: 250, leading: 1.1 }, quote: { max: 96, short: 90, side: 0, leading: 1.2 }, compare: { gap: 44, head: 82, between: 24 },
+    moves: { icon: 'float', rule: 'fade', title: 'rise', head: 'rise', row: 'rise', figure: 'depth', label: 'rise', quote: 'rise', column: 'rise', cell: 'rise', card: 'rise' }, pace: 0.5, leave: 'fade' },
+  scenery({ W, H, tall, theme }) {
+    const [w, h] = [Math.round(W / 8), Math.round(H / 8)]; const small = sprite(w, h, () => {}); const q = small.getContext('2d'); const sky = sprite(w, h, (g) => { const f = g.createLinearGradient(0, 0, 0, h); f.addColorStop(0, mix(theme.bg, theme.dark ? '#000000' : '#ffffff', 0.3)); f.addColorStop(0.62, theme.bg); f.addColorStop(1, theme.hush(mix(theme.bg, theme.second, 0.16))); g.fillStyle = f; g.fillRect(0, 0, w, h); });
+    // One thin strip of a curtain: bright at the hem, fading upward.
+    const strip = (c, long) => sprite(6, long, (g) => { const f = g.createLinearGradient(0, 0, 0, long); const m = theme.hush(mix(theme.bg, c, 0.62), 5.4); f.addColorStop(0, fade(m, 0)); f.addColorStop(0.72, fade(m, 0.36)); f.addColorStop(0.93, fade(m, 0.62)); f.addColorStop(1, fade(m, 0)); g.fillStyle = f; g.fillRect(0, 0, 6, long); });
+    const bands = [{ s: strip(theme.second, Math.round(h * 0.62)), y: 0.62, a: 0.1, v: 0.11, p: 0, f: 2.1 }, { s: strip(theme.main, Math.round(h * 0.7)), y: 0.76, a: 0.12, v: 0.085, p: 2, f: 1.6 }, { s: strip(mix(theme.main, theme.second, 0.5), Math.round(h * 0.5)), y: 0.44, a: 0.08, v: 0.14, p: 4, f: 2.7 }]; const r = dice(6); const stars = Array.from({ length: tall ? 70 : 80 }, () => [r() * W, r() * H * 0.7, 1.5 + r() * 1.8, r() * 6]); const speck = theme.hush(mix(theme.bg, theme.text, 0.5));
+    return { draw(g, t) { q.globalAlpha = 1; q.drawImage(sky, 0, 0); for (const b of bands) for (let x = 0; x < w; x += 4) { const u = x / w; const y = b.y + Math.sin(u * b.f * 3.1 + t * b.v * 2 + b.p) * b.a + Math.sin(u * b.f * 7 - t * b.v * 3 + b.p) * b.a * 0.3; q.globalAlpha = Math.max(0, 0.55 + 0.45 * Math.sin(u * 5 + t * b.v * 4 + b.p * 2) + 0.12 * Math.sin(u * 40 + t * 0.6 + b.p)); q.drawImage(b.s, x - 1, h * y - b.s.height); } g.drawImage(small, 0, 0, w, h, 0, 0, W, H); g.fillStyle = speck; for (const [x, y, s, p] of stars) { g.globalAlpha = 0.45 + 0.3 * Math.sin(t * 0.7 + p); g.fillRect(x, y, s, s); } g.globalAlpha = 1; } };
+  },
+  rule(g, w, h, theme) { for (const [i, c] of [theme.second, theme.accent, theme.second].entries()) disc(g, w / 2 + (i - 1) * 34, h / 2, i === 1 ? 8 : 5, c); },
+  icon(g, name, size, theme) { const c = size / 2; g.drawImage(softSpot(Math.round(c), theme.main, 0.34), 0, 0); g.save(); g.translate(size * 0.09, size * 0.09); glass(g, size * 0.82, size * 0.82, size * 0.41, theme, 1.3); g.restore(); drawIcon(g, name, c, c, size * 0.42, theme.hotPanel, 1.3); },
+  row(g, w, h, i, { theme }) { glass(g, w, h, 34, theme); },
+  badge(g, { cx, cy, size, step, mark, fill, ink, theme, say, sign }) { if (step) { const f = g.createLinearGradient(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2); f.addColorStop(0, theme.main); f.addColorStop(1, mix(theme.main, theme.second, 0.6)); disc(g, cx, cy, size / 2, f); say(String(step), theme.onAccent, 0.62); return; } if (mark) { g.drawImage(softSpot(Math.round(size * 0.75), fill, 0.45), cx - size * 0.75, cy - size * 0.75); disc(g, cx, cy, size / 2, fill); sign(ink); return; } g.drawImage(softSpot(Math.round(size * 0.5), theme.main, 0.8), cx - size * 0.5, cy - size * 0.5); disc(g, cx, cy, size * 0.15, theme.accent); },
+  column(g, w, h, c, { theme }) { roundBox(g, 0, 0, w, h, h / 2, c ? theme.accent : theme.second); return { color: c ? theme.onAccent : theme.onSecond }; },
+  cell(g, w, h, c, { theme }) { glass(g, w, h, 30, theme); },
+  card(g, w, h, theme) { roundBox(g, 0, 0, w, h, 34, theme.panel, fade(theme.main, 0.5), 2.5); },
+  quote(b, { x, y, w, height }) { b.add({ x: x - 10, y: y - 60, w: w + 20, h: height + 120, move: 'rise', pad: 50 }, (g) => glass(g, w + 20, height + 120, 60, b.theme)); return { label: b.theme.hotPanel, color: b.theme.onPanel }; },
+  figure(b, { x, y, w, block, at }) { const size = Math.min(900, block.width * 0.95); const glow = softSpot(200, b.theme.hush(mix(b.theme.bg, b.theme.main, 0.5), 5.6), 0.7); b.live((g, t, k) => { g.globalAlpha *= k; const s = size * (1 + 0.04 * wave(t, 5)); g.drawImage(glow, x + w / 2 - s / 2, y + block.height / 2 - s * 0.32, s, s * 0.64); }, { at }); return {}; },
+  cover: null,
+  caption: { now: 'color', pad: 40, plate(g, { x, y, w, h, theme }) { roundBox(g, x, y, w, h, h / 2, theme.capBack, fade(theme.main, 0.45), 2.5); } }, tune: (t) => ({ capBack: mix(t.bg, t.dark ? '#000000' : '#ffffff', 0.35) }),
+  progress(g, k, { W, H, theme }) { const w = W * 0.34; const x = (W - w) / 2; roundBox(g, x, H - 22, w, 8, 4, mix(theme.bg, theme.text, 0.25)); if (k > 0.004) { const f = g.createLinearGradient(x, 0, x + w, 0); f.addColorStop(0, theme.main); f.addColorStop(1, theme.second); roundBox(g, x, H - 22, Math.max(8, w * k), 8, 4, f); } },
+  windowLine: (t) => mix(t.main, '#ffffff', 0.5), windowWidth: 4,
+};

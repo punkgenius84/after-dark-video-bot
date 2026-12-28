@@ -1,0 +1,10 @@
+{
+  "about": "Where this bot looks for new versions. 'repo' is owner/name on GitHub. While it or 'keys' is empty, the update button is off. Don't change 'folder' or 'zip' once people use it.",
+  "name": "After Dark Video Bot",
+  "tagline": "Wayne's World After Dark's free AI video maker",
+  "repo": "punkgenius84/after-dark-video-bot",
+  "folder": "after-dark-video-bot",
+  "zip": "after-dark-video-bot.zip",
+  "contact": "https://github.com/punkgenius84/after-dark-video-bot/issues",
+  "keys": []
+}

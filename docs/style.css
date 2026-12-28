@@ -1,0 +1,17 @@
+@font-face { font-family: "Chakra Petch"; src: url(fonts/ChakraPetch-Bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Chakra Petch"; src: url(fonts/ChakraPetch-SemiBold.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+:root { color-scheme: dark; --base: #04080d; --rack: #0a121a; --edge: #1d3040; --silver: #e3f0f7; --steel: #9fb5c4; --signal: #2fdcff; --gold: #ffb938; --tech: "Chakra Petch", system-ui, sans-serif; }
+* { box-sizing: border-box; } html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 400 18px/1.55 system-ui, "Segoe UI", sans-serif; color: var(--silver); background: var(--base); }
+h1, h2, h3 { margin: 0; font-family: var(--tech); line-height: 1.15; } h1 { font-size: clamp(38px, 7vw, 66px); } h2 { font-size: 32px; margin-bottom: 18px; } h3 { font-size: 21px; margin-bottom: 6px; }
+p { margin: 0 0 14px; } a { color: var(--signal); } a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; } img { display: block; max-width: 100%; height: auto; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; } section { padding: 44px 0; }
+.hero { padding: 54px 0 40px; background: linear-gradient(#0a1c29, rgba(4, 8, 13, 0)); border-bottom: 1px solid var(--edge); } .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; }
+.kicker { margin: 0; font: 700 26px/1.25 var(--tech); color: var(--signal); } .tagline { margin-bottom: 22px; font-size: 17px; color: var(--steel); } .lead { max-width: 32em; margin-top: 16px; font-size: 20px; } .fine { font-size: 15px; color: var(--steel); }
+.btn { display: inline-block; padding: 16px 28px; font: 700 21px/1.2 var(--tech); color: #1a1002; background: var(--gold); border-radius: 6px; text-decoration: none; } .btn:hover { background: #ffd07a; }
+.shots img { border: 1px solid var(--edge); border-radius: 5px; } .shots > div { display: flex; gap: 10px; margin-top: 10px; } .shots > div img { flex: 1.78 1 0; min-width: 0; } .shots > div .tall { flex-grow: .5625; } .shots > div + .big { margin-top: 10px; }
+.cols { display: grid; gap: 14px; } .card { padding: 18px 20px; background: var(--rack); border: 1px solid var(--edge); border-radius: 6px; } .card p { margin: 0; color: var(--steel); }
+ol, ul { margin: 0; padding-left: 24px; } li { margin-bottom: 10px; } .steps { max-width: 44em; font-size: 19px; } .note { padding: 18px 20px; border-left: 4px solid var(--gold); background: var(--rack); } .note p:last-child { margin: 0; }
+footer { padding: 28px 0 44px; font-size: 15px; color: var(--steel); border-top: 1px solid var(--edge); } footer a { color: var(--steel); margin-right: 16px; }
+.paper main { display: block; max-width: 760px; margin: 0 auto; padding: 32px 22px 60px; } .paper h1 { font-size: 36px; margin: 12px 0 18px; } .paper h2 { font-size: 25px; margin: 30px 0 10px; }
+@media (min-width: 860px) { .hero .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; } .cols { grid-template-columns: 1fr 1fr; } }

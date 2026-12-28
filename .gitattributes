@@ -1,0 +1,12 @@
+# Windows reads .bat files wrong without these line ends.
+*.bat text eol=crlf
+*.js text eol=lf
+*.mjs text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.otf binary
+*.woff2 binary
+*.jpg binary
+*.png binary

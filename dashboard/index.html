@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="agent-key" content="{{TOKEN}}">
+<title>After Dark Video Bot</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/media.css"><link rel="stylesheet" href="/look-picker.css"><link rel="stylesheet" href="/trends.css"><link rel="stylesheet" href="/thumbnail.css"><link rel="stylesheet" href="/footage.css"><link rel="stylesheet" href="/sound.css"><link rel="stylesheet" href="/release.css"><link rel="stylesheet" href="/shorts.css"><link rel="stylesheet" href="/openings.css"><link rel="stylesheet" href="/channel.css"><script src="/app.js" defer></script><script src="/media.js" defer></script><script src="/look-picker.js" defer></script><script src="/trends.js" defer></script><script src="/thumbnail.js" defer></script><script src="/footage.js" defer></script><script src="/release.js" defer></script><script src="/shorts.js" defer></script><script src="/boring.js" defer></script><script src="/openings.js" defer></script><script src="/channel.js" defer></script><script src="/sound.js" defer></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="#make" id="channel">After Dark Video Bot</a>
+  <nav aria-label="Pages"><a href="#make">Make</a><a href="#trends">Trends</a><a href="#videos">Videos <b id="count"></b></a><a href="#setup">Setup <b id="setup-count"></b></a></nav>
+  <a class="tally" id="tally" href="#make"><i></i><span id="job" role="status">Starting</span></a>
+</header>
+<p class="alert" id="alert" role="alert" hidden><span id="alert-text"></span> <a id="alert-fix" href="#setup" hidden>Open Setup</a></p>
+
+<main>
+  <ol class="path" id="path" aria-label="The steps of this video"></ol>
+
+  <section id="page-make">
+    <form id="make" class="desk">
+      <div class="controls">
+        <div class="start"><div class="tabs" role="radiogroup" aria-label="Start from">
+          <label><input type="radio" name="from" value="script" checked><span>My script</span></label>
+          <label><input type="radio" name="from" value="topic"><span>A topic</span></label>
+          <label><input type="radio" name="from" value="over"><span>Voice over a video</span></label>
+        </div>
+          <div class="tabs shapes" id="shapes" role="radiogroup" aria-label="Shape">
+            <label><input type="radio" name="format" value="wide" checked><span><i class="wide"></i>Wide</span></label>
+            <label><input type="radio" name="format" value="short"><span><i class="tall"></i>Short</span></label>
+          </div></div>
+        <div id="by-script">
+          <ul class="scripts" id="scripts" aria-label="Scripts"></ul>
+          <p class="hint" id="scripts-hint">These are the files in your my-scripts folder.</p>
+        </div>
+        <div id="by-topic" hidden>
+          <div class="topic-row"><label class="field">Topic<input id="topic" maxlength="300" placeholder="Hardware wallets and seed phrases"></label><button type="button" class="quiet" id="queue">Save for later</button></div>
+          <p class="hint">The free AI writer finds the facts and writes it. You can stop here and press Make this video.</p>
+          <ul class="queue" id="topics" aria-label="Topics saved for later"></ul>
+        </div>
+        <div id="own-first"></div>
+        <div class="groups">
+          <p class="label" id="groups-hint">The rest is set. Open one only if you want to change it.</p>
+          <details class="group" id="group-says"><summary><strong>What it says</strong><span class="now" id="now-says"></span></summary><div>
+            <div class="topic" id="topic-more" hidden>
+              <label class="field">Your take on it<textarea id="angle" rows="3" maxlength="2000" placeholder="What you tell people that others leave out"></textarea></label>
+              <label class="field">Pages to take the facts from, one per line<textarea id="sources" rows="3" placeholder="Blank uses Wikipedia"></textarea></label>
+              <div class="wide"><p class="label" id="length-label">Length</p><div class="chips" id="length" role="radiogroup" aria-labelledby="length-label"></div></div>
+            </div>
+            <div class="pick-first" id="pick-first" hidden><label class="check"><input type="checkbox" id="pick-first-on"><span>Let me pick the opening first</span></label><p class="hint" id="pick-first-hint"></p></div>
+          </div></details>
+          <details class="group" id="group-looks"><summary><strong>How it looks</strong><span class="now" id="now-looks"></span></summary><div>
+            <fieldset class="look-now"><legend>Look</legend><div class="look-row">
+              <button type="button" class="look-tile" id="look-tile"><video id="look-film" muted playsinline preload="none" tabindex="-1" aria-hidden="true"></video></button>
+              <div class="look-about"><p><strong id="look-name"></strong></p><p class="hint" id="look-blurb"></p><div class="swatches" id="looks"></div><button type="button" id="look-all">See all looks</button></div></div>
+            </fieldset>
+            <div id="captions"></div>
+          </div></details>
+          <details class="group" id="group-shows"><summary><strong>What it shows</strong><span class="now" id="now-shows"></span></summary><div>
+            <div id="footage"></div>
+            <div id="own-last"><div id="own"></div></div>
+            <fieldset><legend>Talking face</legend><div class="chips" id="faces"></div><p class="hint" id="face-hint" role="status"></p></fieldset>
+          </div></details>
+          <details class="group" id="group-sounds"><summary><strong>How it sounds</strong><span class="now" id="now-sounds"></span></summary><div>
+            <fieldset><legend>Voice</legend><div class="chips voices" id="voices"></div></fieldset>
+            <div id="sound"></div>
+          </div></details>
+        </div>
+      </div>
+      <aside class="monitor">
+        <div class="screen" id="screen"><img id="frame" alt="A real frame of this video"><p id="frame-note"></p></div>
+        <div class="transport">
+          <button type="button" class="step" id="back" aria-label="Scene before">&#8249;</button><span id="scene">Scene 1</span><button type="button" class="step" id="next" aria-label="Next scene">&#8250;</button>
+          <span class="time" id="runtime"></span>
+        </div>
+        <p class="hint" id="shape-hint" role="status"></p>
+        <button class="go" id="go">Make this video</button>
+        <button type="button" class="link" id="defaults">Start with these choices every time</button>
+        <p class="error" id="make-error" role="alert"></p>
+      </aside>
+    </form>
+
+    <div id="making" class="making" hidden>
+      <div class="hud">
+        <div class="say"><p class="percent" aria-hidden="true"><b id="percent">0</b>%</p><div><h1 id="making-title"></h1><p id="making-step" role="status"></p><p class="making-did" id="making-did" hidden></p></div></div>
+        <p class="hint" id="elapsed"></p>
+        <button type="button" class="quiet" id="stop">Stop</button>
+      </div>
+      <div class="rig">
+        <div class="screen live"><img id="live" alt="The video as it is being drawn" hidden><p id="live-note"></p></div>
+        <div class="log" id="log" role="log" aria-label="What the bot is doing" tabindex="0"></div>
+      </div>
+      <figure class="scope"><figcaption id="scope-note"></figcaption><div class="wave"><canvas id="wave"></canvas><i id="playhead" hidden></i></div></figure>
+    </div>
+  </section>
+
+  <section id="page-videos" hidden>
+    <div class="head"><h1>Videos</h1><a class="to-channel" href="#channel">Where people stop watching</a><p id="stats-note" role="status"></p><button type="button" class="quiet" id="stats">Get my numbers</button></div>
+    <ul class="cards" id="videos"></ul>
+  </section>
+
+  <section id="page-channel" hidden>
+    <a class="back" href="#videos">&#8249; All videos</a><div class="head"><h1>Your channel</h1><p id="channel-note" role="status"></p><button type="button" class="quiet" id="channel-look">Get the newest</button></div>
+    <p class="channel-alert" id="channel-problem" role="alert" hidden><span id="channel-problem-text"></span> <a class="button" id="channel-fix" href="#setup/youtube" hidden>Open Setup</a></p>
+    <div id="channel-body"></div>
+  </section>
+
+  <section id="page-video" hidden><div id="detail"></div></section>
+
+  <section id="page-trends" hidden>
+    <div class="head"><h1>Trends</h1><p id="trends-note" role="status"></p><p id="trends-ago"></p><button type="button" class="quiet" id="trends-look">Look now</button></div>
+    <p class="trend-alert" id="trends-problem" role="alert" hidden><span id="trends-problem-text"></span> <a href="#setup/youtube" id="trends-fix" hidden>Open Setup</a></p>
+    <div class="ride" id="trends-ride" hidden>
+      <button type="button" class="go" id="trends-pick">Pick one and make it</button>
+      <div><p id="ride-next"></p><p class="hint" id="ride-about">It picks the best trend you haven't covered, gets the facts from news pages, writes it in that energy, and makes a draft for you to check. Nothing goes on YouTube until you approve it.</p><p class="ride-stop" id="ride-stop" role="alert" hidden><span id="ride-why"></span> <a class="button" id="ride-fix" href="#setup" hidden>Open Setup</a></p></div>
+    </div>
+    <div class="first" id="trends-first" hidden>
+      <h2>What is your channel about?</h2><p>Tap a few topics. Then see what people are watching on them this week.</p>
+      <div class="starters" id="trends-starters"></div>
+      <form class="tags" id="first-add"><input id="first-topic" maxlength="60" aria-label="A topic of your own" placeholder="Or type your own"><button>Add</button></form>
+      <div class="row"><button type="button" class="go" id="trends-show">Show me what's trending</button><p class="hint" id="trends-count" role="status"></p></div>
+    </div>
+    <form class="tags" id="trends-add"><span class="label" id="trends-label">Your topics</span><ul id="trends-topics" aria-labelledby="trends-label"></ul><input id="trends-topic" maxlength="60" aria-label="Add a topic" placeholder="Add a topic"><button>Add</button><span class="ideas" id="trends-suggest" role="group" aria-label="Topics you could add"></span></form>
+    <p class="narrow" id="trends-narrow" hidden></p>
+    <p class="hint" id="trends-auto" hidden>These came from your own channel. Take off any that don't fit.</p><p class="error" id="trends-add-error" role="alert"></p>
+    <ol class="stages" id="trends-stages" hidden></ol>
+    <div class="trend-bar" id="trends-bar"><div class="chips" role="radiogroup" aria-label="Sort by"><label><input type="radio" name="trend-sort" value="new" checked><span>Newest and most watched</span></label><label><input type="radio" name="trend-sort" value="small"><span>Smallest channels first</span></label></div><p class="hint" id="trends-hidden"></p></div>
+    <ul class="trend-list" id="trends-list" aria-label="What people are watching"></ul>
+    <div class="trend-end">
+      <form class="panel idea" id="idea-form"><h2>Got your own idea?</h2><p class="hint">Something you saw on TikTok or anywhere else. Say it in a few words and it gets made the same way.</p>
+        <div class="row"><input id="idea-subject" maxlength="300" aria-label="Your idea" placeholder="Fake wallet apps in the app stores"><button>Make this video</button></div><p class="error" id="idea-error" role="alert"></p></form>
+      <div class="searched" id="trends-google" hidden><h2>Searched a lot on Google</h2><p class="hint" id="trends-google-note"></p><div class="chips" id="trends-terms"></div></div>
+      <div class="trend-foot">
+        <label class="check"><input type="checkbox" id="trends-daily"><span>Look by itself once a day, after 7 in the morning. It only fills this list.</span></label>
+        <label class="check"><input type="checkbox" id="trends-draft"><span>Also make one draft a day by itself. It never uploads.</span></label>
+        <p class="error" id="trends-daily-error" role="alert"></p><p class="hint" id="trends-left"></p>
+        <p class="hint" id="trends-gemini"></p>
+        <p class="hint">Titles, pictures and counts come from YouTube, and the titles and counts are deleted from this PC after 7 days. News pages are found with <a href="https://www.gdeltproject.org" target="_blank" rel="noreferrer">GDELT</a>. Top searches come from <a href="https://www.google.com/trends" target="_blank" rel="noreferrer">Google Trends</a>. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube's terms</a>, <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google's privacy policy</a></p></div>
+    </div>
+  </section>
+
+  <section id="page-setup" hidden>
+    <div class="head"><h1 id="setup-title">EZSetup</h1><p id="setup-note"></p><button type="button" class="quiet" id="setup-stop" hidden>Stop</button></div>
+    <div class="setup">
+      <ol class="stations">
+        <li id="st-channel"><i></i><div class="station"><h2>Your channel <small>needed</small></h2><p class="state" id="channel-state"></p>
+          <form id="channel-form" class="fields">
+            <label class="field">Channel name<input id="set-channel" maxlength="80" placeholder="@YourChannel" required></label>
+            <label class="field">Line on the last screen, if you want one<input id="set-end" maxlength="80" placeholder="Join us at ..."></label>
+            <fieldset class="ask"><p>Are your videos usually made for kids?</p><div class="yn"><label><input type="radio" name="set-kids" value="yes"><span>Yes</span></label><label><input type="radio" name="set-kids" value="no"><span>No</span></label></div></fieldset>
+            <fieldset class="ask"><p>Do they usually have a paid promotion in them?</p><div class="yn"><label><input type="radio" name="set-paid" value="yes"><span>Yes</span></label><label><input type="radio" name="set-paid" value="no"><span>No</span></label></div></fieldset>
+            <p class="hint">YouTube asks you those two for every video. Your answers here are only filled in for you.</p>
+            <div class="row"><button>Save</button><p class="error" id="channel-error" role="alert"></p></div>
+          </form></div></li>
+        <li id="st-free"><i></i><div class="station"><h2>A free voice <small>needed</small></h2><p class="state" id="free-state"></p>
+          <div id="free-get"><p>13 natural voices that run on this PC, with no account. It's a 334 MB download, once.</p><div class="row"><button type="button" id="free-button">Get the free voices</button><p class="error" id="free-error" role="alert"></p></div></div></div></li>
+        <li id="st-voice"><i></i><div class="station"><h2>Your own voice <small>optional</small></h2><p class="state" id="voice-state"></p>
+          <button type="button" id="voice-files" hidden>Get the files for the voice you added</button>
+          <div id="voice-has" hidden>
+            <div class="row"><button type="button" id="voice-play">&#9654; Hear your copied voice</button><span class="pitch"><button type="button" id="pitch-down" aria-label="Lower">&#8722;</button><output id="pitch">Pitch 0</output><button type="button" id="pitch-up" aria-label="Higher">+</button></span></div>
+            <fieldset class="ask" id="copiers"><p>How it copies</p><div class="yn"><label><input type="radio" name="copier" value="best"><span>Closest to you</span></label><label><input type="radio" name="copier" value="fast"><span>Quicker</span></label></div></fieldset>
+            <div class="row"><button type="button" class="link" id="voice-again">Record it again</button><button type="button" class="link" id="voice-forget">Delete my voice from this PC</button></div>
+          </div>
+          <div id="voice-make">
+            <p>Read this out loud, the way you talk to a friend. Quiet room, mouth close to the mic. 30 seconds is enough, and a minute is better.</p>
+            <blockquote id="read"></blockquote>
+            <div class="recorder"><button type="button" class="rec" id="rec"><i></i><span>Record</span></button><div class="level"><div class="meter" aria-hidden="true"><b id="level"></b></div><p id="level-note" role="status">The bar moves when you talk.</p></div><output id="rec-time">0:00</output></div>
+            <p class="hint">Got a recording already, or one from your phone? <label class="file"><input type="file" id="voice-file" accept="audio/*,video/mp4,.m4a,.wav,.mp3"><span>Choose the file</span></label></p>
+            <div id="take" hidden>
+              <audio id="take-play" controls></audio><ul class="verdict" id="verdict"></ul>
+              <label class="check"><input type="checkbox" id="take-mine"><span>This is my own voice, or its owner told me I can use it this way.</span></label>
+              <label class="field start">Start copying at second <input id="take-from" type="number" min="0" max="590" step="0.1" placeholder="picks the best"></label>
+              <p class="hint">It copies from 20 seconds of this. Leave the box empty and it picks the best part. Know a better one? Play it, and type where it starts.</p>
+              <div class="row"><button type="button" class="use" id="take-use">Use this recording</button><p class="hint" id="take-size"></p></div>
+            </div>
+            <p class="error" id="voice-error" role="alert"></p>
+          </div></div></li>
+        <li id="st-writer"><i></i><div class="station"><h2>The AI writer <small>optional</small></h2><p class="state" id="writer-state"></p>
+          <form id="writer-form"><p>You only need this to start from a topic. The key is free. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Open Google's key page</a>, press Create API key, copy it, and paste it here.</p>
+            <div class="row"><input type="password" id="key" aria-label="Gemini key" autocomplete="off" spellcheck="false" placeholder="Paste the key"><button>Test and save</button></div><p class="hint">It stays on this PC and is never shown again. On the free plan, Google may use what you send it to improve its products.</p><p class="error" id="writer-error" role="alert"></p></form></div></li>
+        <li id="st-footage"></li>
+        <li id="st-youtube"><i></i><div class="station"><h2>YouTube <small>optional</small></h2><p class="state" id="youtube-state"></p>
+          <div id="youtube-steps"><p>You can leave this for later. Every finished video has its file and its text ready, so you can also upload it by hand.</p>
+            <ol class="steps">
+              <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Make a new Google project</a>. Any name works.</li>
+              <li>Press Enable on <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">YouTube Data API v3</a> and on <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noreferrer">YouTube Analytics API</a>.</li>
+              <li><a href="https://console.cloud.google.com/auth/overview/personal" target="_blank" rel="noreferrer">Set up the sign-in</a>. Pick <b>Desktop app</b> and press <b>Download JSON</b> before you close that window. Google shows it once.</li>
+              <li><label class="drop" id="drop"><input type="file" id="client-file" accept=".json,application/json"><span id="drop-text">Drop the client_secret file here, or click to find it in Downloads</span></label></li>
+              <li><button type="button" id="signin">Sign in to YouTube</button> Google's page opens. Tick both boxes.</li>
+            </ol></div><p id="verify">Optional: <a href="https://www.youtube.com/verify" target="_blank" rel="noreferrer">Verify your phone with YouTube</a>, so your own thumbnails work. <a href="https://support.google.com/youtube/answer/171664" target="_blank" rel="noreferrer">What YouTube says about it</a></p><button type="button" class="link" id="signin-again" hidden>Sign in again, or use another channel</button><p class="error" id="youtube-error" role="alert"></p></div></li>
+        <li id="st-usual"><i></i><div class="station"><h2>What each video starts with</h2><p class="state" id="usual-state"></p><p>Set things the way you like them on the Make page, then press "Start with these choices every time" under the big button.</p><p><a href="#make">Open the Make page</a></p></div></li>
+      </ol>
+      <aside><h2>What's on this PC</h2><div class="checks" id="health"></div><button type="button" class="link" id="recheck">Check again</button><p class="hint" id="version"></p></aside>
+    </div>
+  </section>
+</main>
+
+<dialog class="gallery" id="gallery" aria-labelledby="gallery-title">
+  <div class="gallery-top"><h2 id="gallery-title">Pick a look</h2>
+    <div class="chips" id="gallery-groups" role="radiogroup" aria-label="Kind of look"></div>
+    <label class="check"><input type="checkbox" id="gallery-moves" checked><span>Play the samples</span></label>
+    <div class="tabs" role="radiogroup" aria-label="Shape of the samples"><label><input type="radio" name="gallery-shape" value="wide" checked><span>Wide</span></label><label><input type="radio" name="gallery-shape" value="short"><span>Short</span></label></div>
+    <button type="button" id="gallery-close">Close</button></div>
+  <div class="gallery-body">
+    <div class="gallery-tiles" id="gallery-tiles" role="radiogroup" aria-label="Looks"></div>
+    <section class="gallery-one" aria-labelledby="one-name">
+      <div class="screen" id="one-screen"><video id="one-film" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video><img id="one-frame" alt="" hidden><button type="button" id="one-play" hidden>Play</button><p id="one-note" role="status"></p></div>
+      <div class="transport" id="one-steps" hidden><button type="button" class="step" id="one-back" aria-label="Scene before">&#8249;</button><span id="one-scene"></span><button type="button" class="step" id="one-next" aria-label="Next scene">&#8250;</button></div>
+      <div class="one-about"><h3 id="one-name"></h3><p class="hint" id="one-blurb"></p></div>
+      <div class="one-do"><button type="button" class="go" id="one-use">Use this look</button><button type="button" id="one-script">See it with my script</button></div>
+      <fieldset class="mix"><legend>My colors</legend>
+        <div class="mix-row"><label><input type="color" id="mix-back"><span>Background</span></label><label><input type="color" id="mix-main"><span>Main</span></label><label><input type="color" id="mix-second"><span>Second</span></label></div>
+        <div class="row"><button type="button" id="mix-save">Save my colors</button><button type="button" class="link" id="mix-own">Back to the look's own colors</button></div>
+        <p class="hint" id="mix-note" role="status"></p><p class="error" id="mix-error" role="alert"></p>
+      </fieldset>
+    </section>
+  </div>
+</dialog>
+</body>
+</html>

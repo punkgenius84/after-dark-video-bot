@@ -1,0 +1,208 @@
+// Your own voice. The recording and everything made from it stay in data/my-voice
+// on this PC. Only use a voice whose owner said yes.
+//
+// A copied voice can misread or invent words, so every sentence is played to a
+// speech recognizer and spoken again if it came out wrong.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
+import { loadSettings, paths, writeJsonFile } from './config.js';
+import { ffmpeg } from './ffmpeg.js';
+import { readWav, writeWav, trimSilence } from './wav.js';
+import { hasPack, packFile } from './packs.js';
+import { sayNumbers } from './say-numbers.js';
+import { pitchOf } from './pitch.js';
+import { toneOf } from './tone.js';
+import { UserError } from './logger.js';
+
+const RATE = 24000; const TRIES = 10; const USED_SECONDS = 20;
+export const folder = () => path.join(paths.data, 'my-voice');
+const sample = () => path.join(folder(), 'voice.wav');
+export const haveSample = () => fs.existsSync(sample());
+export const READ_THIS = `Hey, thanks for stopping by. I'm recording this in a quiet room, in my normal voice, the way I'd talk to a friend across the table. Some days I'm up early with a coffee, and some nights I'm still fixing things at two in the morning. Either way, I like to know how stuff works, and I like to explain it without making it sound harder than it is. So that's the plan here. Straight answers, real sources, and no fluff.`;
+
+// 'best' or 'fast', from the settings.
+export const copierPack = () => (loadSettings().voiceCopier === 'fast' ? 'copyfast' : 'copy');
+
+export function myVoiceProblem() {
+  if (!fs.existsSync(sample())) return 'Your voice isn\'t added yet. Open Setup on the page and record it there. Or run: node cli.js my-voice "C:\\path\\to\\recording.m4a" --mine yes   (--mine yes means it is your own voice, or its owner said you can use it)';
+  if (!hasPack(copierPack()) || !hasPack('listener')) return 'The files for your voice aren\'t downloaded yet. Open Setup on the page and get them there. Or run: node cli.js my-voice';
+  return null;
+}
+export const myVoiceKey = () => crypto.createHash('sha256').update(`whole sample 6 ${copierPack()}`).update(fs.readFileSync(sample())).digest('hex').slice(0, 16);
+
+const FRAME = Math.round(RATE * 0.03);
+function levelsOf(samples) {
+  const levels = [];
+  for (let i = 0; i + FRAME <= samples.length; i += FRAME) { let sum = 0; for (let j = i; j < i + FRAME; j += 1) sum += samples[j] * samples[j]; levels.push(20 * Math.log10(Math.sqrt(sum / FRAME) / 32768 + 1e-6)); }
+  return levels;
+}
+const at = (list, p) => [...list].sort((a, b) => a - b)[Math.floor((list.length - 1) * p)] ?? -120;
+
+// Looks at the recording itself. Whatever is wrong with it ends up in every video.
+export function judge(samples) {
+  const levels = levelsOf(samples); const loud = at(levels, 0.9); const tips = []; const problems = [];
+  // A phone's noise filter writes perfect silence. That says nothing about the room, so leave it out.
+  const quiet = at(levels.filter((l) => l > -95), 0.05); const speech = levels.filter((l) => l > loud - 25).length * 0.03;
+  let clipped = 0; for (const v of samples) if (Math.abs(v) >= 32700) clipped += 1;
+  if (speech < 10) problems.push(`there are only ${speech.toFixed(0)} seconds of talking, and it needs at least 10 (30 is better)`);
+  if (loud < -55) problems.push('it is too quiet to use. Move closer to the mic or turn it up'); else if (loud < -34) tips.push('It is quiet. I turned it up, but a recording closer to the mic would copy better.');
+  if (clipped > samples.length * 0.0001) problems.push('it is too loud and crackles. Move back or turn the mic down');
+  if (loud - quiet < 20) problems.push('there is too much background noise. Turn off fans and music, and leave a short pause between sentences');
+  const pitch = pitchOf(samples, RATE); if (pitch && pitch.range < 5) tips.push('Your voice stays on nearly one note here, so the copy will sound flat. Record it again the way you talk to a friend, with your normal ups and downs.');
+  // Clean speech measured here had -12 to -22 dB between 2 and 3 kHz. Below that, or with a
+  // dip there and more above it, the voice sounds boxed in, and so does its copy.
+  const tone = toneOf(samples, RATE); const boxy = Boolean(tone) && (tone.clear < -23 || (tone.clear < -20 && tone.air > tone.clear + 6));
+  if (boxy) tips.push('It sounds boxy or muffled, and the copy will too, like someone pinching your nose. That is usually the mic, or Windows cleaning up the sound. A recording made on your phone, close to your mouth, is often much better.');
+  return { problems, tips, boxy, speechSeconds: speech, loudness: loud, noise: quiet };
+}
+
+// Speech at one steady level, however quiet the mic was. The few loudest peaks are rounded off.
+export function evenLevel(samples) {
+  const gain = Math.min(100, 10 ** ((-20 - at(levelsOf(samples), 0.85)) / 20)); const top = (a) => (a < 0.7 ? a : 0.7 + 0.29 * Math.tanh((a - 0.7) / 0.29));
+  return Int16Array.from(samples, (v) => { const y = v / 32768 * gain; return Math.sign(y) * top(Math.abs(y)) * 32767; });
+}
+
+// The copier hears 20 seconds, so give it the best 20: long gaps closed up, and
+// the stretch with the most, and the strongest, talking in it.
+export function bestStretch(samples, seconds = USED_SECONDS) {
+  const levels = levelsOf(samples); const loud = at(levels, 0.9); const keep = []; let gap = 0;
+  levels.forEach((l, i) => { gap = l > loud - 25 ? 0 : gap + 1; if (gap <= 10) keep.push(i); });
+  const joined = new Int16Array(keep.length * FRAME); keep.forEach((i, n) => joined.set(samples.subarray(i * FRAME, (i + 1) * FRAME), n * FRAME));
+  const want = Math.floor(seconds * RATE / FRAME);
+  const strength = keep.map((i) => Math.max(0, levels[i] - loud + 25)); let best = [0, -1];
+  for (let s = 0; s + want <= keep.length; s += 1) {
+    if (s > 0 && strength[s - 1] > 0) continue; // start in a pause, not inside a word
+    let sum = 0; for (let k = s; k < s + want; k += 1) sum += strength[k]; if (sum > best[1]) best = [s, sum];
+  }
+  // End in a pause too. A sample that stops inside a word makes the copy swallow
+  // the first word of every line.
+  let end = Math.min(keep.length, best[0] + want); const start = best[0]; const quiet = (i) => strength[i] < 5;
+  for (let k = end; k > start + (end - start) * 0.6; k -= 1) if (quiet(k - 1) && quiet(k - 2) && quiet(k - 3)) { end = k; break; }
+  const out = new Int16Array((end - start) * FRAME + Math.round(RATE * 0.25)); out.set(joined.subarray(start * FRAME, end * FRAME)); return out;
+}
+
+// The same check the page shows before anything is made from a recording.
+export async function checkRecording(file) {
+  const temp = path.join(folder(), `check.${process.pid}.wav`); fs.mkdirSync(folder(), { recursive: true });
+  try { try { await ffmpeg(['-i', file, '-vn', '-ac', '1', '-ar', String(RATE), '-t', '600', '-c:a', 'pcm_s16le', temp]); } catch (error) { if (error.code === 'missing_program') throw error; throw new UserError('That file has no sound I can read. Use a .wav, .m4a or .mp3 recording.', 'bad_sample'); } const { problems, tips, boxy, speechSeconds } = judge(readWav(temp).samples); return { problems, tips, boxy, speechSeconds }; } finally { fs.rmSync(temp, { force: true }); }
+}
+
+// `from` is the second to start copying at, for someone who knows their best part.
+export async function addMyVoice(file, { mine, from = null, print = console.log } = {}) {
+  if (mine !== true) throw new UserError(`Say whose voice it is first. If it is your own, or its owner told you that you can use it this way, run: node cli.js my-voice "${file}" --mine yes`, 'needs_answer');
+  if (!fs.existsSync(file)) throw new UserError(`There is no recording at ${file}`, 'not_found');
+  fs.mkdirSync(folder(), { recursive: true }); const temp = path.join(folder(), 'checking.wav');
+  try {
+    try { await ffmpeg(['-i', file, '-vn', '-ac', '1', '-ar', String(RATE), '-c:a', 'pcm_s16le', temp]); } catch { throw new UserError('That file has no sound I can read. Use a .wav, .m4a or .mp3 recording.', 'bad_sample'); }
+    const raw = readWav(temp).samples; const result = judge(raw);
+    if (result.problems.length) throw new UserError(`This recording won't copy well: ${result.problems.join('; ')}. Record it again.`, 'bad_sample');
+    // Turn it up to a normal level and keep the part the copier uses.
+    const level = evenLevel(raw); const start = from === null ? 0 : Math.round(from * RATE);
+    if (from !== null && !(from >= 0 && raw.length - start >= RATE * 10)) throw new UserError(`The recording is ${Math.floor(raw.length / RATE)} seconds long, so start at ${Math.max(0, Math.floor(raw.length / RATE) - 10)} or earlier. The copy needs at least 10 seconds.`, 'bad_sample');
+    const kept = from === null ? bestStretch(level) : level.slice(start, start + USED_SECONDS * RATE);
+    writeWav(temp, kept, RATE); fs.renameSync(temp, sample());
+    writeJsonFile(path.join(folder(), 'about.json'), { addedAt: new Date().toISOString(), ownersOk: true, seconds: kept.length / RATE });
+    for (const tip of result.tips) print(tip);
+    print(`Your voice is saved on this PC only, in ${folder()}`);
+  } finally { fs.rmSync(temp, { force: true }); }
+}
+export function forgetMyVoice() { fs.rmSync(folder(), { recursive: true, force: true }); fs.rmSync(path.join(paths.data, 'voice-cache', 'mine'), { recursive: true, force: true }); }
+
+// The encoder that comes with the copier cuts every sample to 24,960 numbers: one second. That
+// length was fixed by accident when the file was made, and with one second the copy barely
+// sounds like its owner. It is a single number near the start of the file, so set it to the
+// length of this sample. Nothing else in the file changes.
+const PIECE = 1920;
+export function hearAll(file, length) {
+  const f = fs.openSync(file, 'r+');
+  try {
+    const head = Buffer.alloc(2000); fs.readSync(f, head, 0, head.length, 0); const name = head.indexOf('/Constant_2_output_0', head.indexOf('/Constant_1_output_0')); const mark = Buffer.from([0x10, 0x07, 0x4a, 0x08]); const spot = name < 0 ? -1 : head.indexOf(mark, name);
+    const now = spot < 0 || spot - name > 80 ? 0n : head.readBigInt64LE(spot + 4); if (now < 1920n || now % 1920n !== 0n || now > 9600000n) throw new Error('The voice copier is not the version this was made for.');
+    const want = BigInt(Math.ceil(length / PIECE) * PIECE); if (now === want) return false; const eight = Buffer.alloc(8); eight.writeBigInt64LE(want); fs.writeSync(f, eight, 0, 8, spot + 4); return true;
+  } finally { fs.closeSync(f); }
+}
+
+let engines = null;
+function load() {
+  if (engines) return engines; const sherpa = createRequire(import.meta.url)('sherpa-onnx-node'); const pack = copierPack(); const c = (f) => packFile(pack, f); const small = pack === 'copyfast' ? '.int8' : ''; const l = (f) => packFile('listener', f); const r = readWav(sample());
+  hearAll(c('encoder.onnx'), r.samples.length);
+  engines = {
+    sherpa, reference: Float32Array.from(r.samples, (v) => v / 32768),
+    copier: new sherpa.OfflineTts({ model: { pocket: { lmFlow: c(`lm_flow${small}.onnx`), lmMain: c(`lm_main${small}.onnx`), encoder: c('encoder.onnx'), decoder: c(`decoder${small}.onnx`), textConditioner: c('text_conditioner.onnx'), vocabJson: c('vocab.json'), tokenScoresJson: c('token_scores.json'), voiceEmbeddingCacheCapacity: 2 }, numThreads: 4, provider: 'cpu' }, maxNumSentences: 1 }),
+    listener: new sherpa.OfflineRecognizer({ featConfig: { sampleRate: 16000, featureDim: 80 }, modelConfig: { whisper: { encoder: l('base.en-encoder.int8.onnx'), decoder: l('base.en-decoder.int8.onnx') }, tokens: l('base.en-tokens.txt'), numThreads: 4, provider: 'cpu' } }),
+  };
+  return engines;
+}
+
+// The recognizer wants 16,000 samples a second. Two for every three, each an average.
+function to16k(samples) {
+  const out = new Float32Array(Math.floor(samples.length * 2 / 3));
+  for (let i = 0; i < out.length; i += 1) { const at0 = i * 1.5; const j = Math.floor(at0); const f = at0 - j; const a = samples[Math.max(0, j - 1)]; const b = samples[j]; const c = samples[j + 1] ?? b; const d = samples[j + 2] ?? c; out[i] = ((a + b + c) * (1 - f) + (b + c + d) * f) / 3 / 32768; }
+  return out;
+}
+
+// The copier garbles whatever comes first, so it says a warm-up sentence first, and
+// that gets cut off. Some takes leave a clear pause after it (a fifth of a second or
+// more). Others run straight on, with a gap no longer than the ones inside words.
+const LEAD = 'Let me tell you something';
+export function pausesIn(samples) {
+  const loud = []; const step = RATE / 100; let top = 1;
+  for (let i = 0; i + step <= samples.length; i += step) { let sum = 0; for (let k = 0; k < step; k += 1) sum += samples[i + k] ** 2; loud.push(Math.sqrt(sum / step)); top = Math.max(top, loud.at(-1)); }
+  // A noisy recording gives a voice with noise in its pauses, so "quiet" depends on it.
+  const floor = [...loud].sort((x, y) => x - y)[Math.floor(loud.length * 0.05)] ?? 0; const line = Math.min(top * 0.15, Math.max(top * 0.05, floor * 2));
+  const quiet = (i) => loud[i] < line; let at = 0; while (at < loud.length && quiet(at)) at += 1;
+  const found = []; const limit = Math.min(loud.length, at + 260);
+  while (at < limit) {
+    const from = at; while (at < loud.length && quiet(at)) at += 1; const long = at - from;
+    if (at < loud.length && long >= 7) found.push({ long: long >= 20, at: Math.max(from + Math.floor(long / 2), at - 6) * step }); if (long === 0) at += 1;
+  }
+  return found;
+}
+
+const NUMBER = /^(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|trillion|point|percent|dollar|cent|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|[a-z]+teenth|twentieth|thirtieth)$/;
+// The listener writes "$5 million scam" whether it heard dollar or dollars, so they count as one.
+// So do "five to ten dollars" and "five dollars to ten dollars".
+const plain = (t) => (sayNumbers(t).toLowerCase().replace(/ dollars? to (?=[a-z ]+ dollars?\b)/g, ' to ').replace(/[’']/g, '').match(/[a-z0-9]+/g) ?? []).map((w) => (w === 'dollars' ? 'dollar' : w === 'cents' ? 'cent' : w));
+
+// What was heard against what was meant. A wrong figure always fails.
+export function compare(meant, heard) {
+  const a = plain(meant); const b = plain(heard); let row = b.map((_, j) => j + 1); row.unshift(0);
+  for (let i = 1; i <= a.length; i += 1) { const next = [i]; for (let j = 1; j <= b.length; j += 1) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = next; }
+  // Run together, so "phone call" and "phonecall" or "X R P" and "XRP" are the same.
+  const wrong = a.join('') === b.join('') ? 0 : row[b.length] / Math.max(1, a.length); const figures = (w) => w.filter((x) => NUMBER.test(x)).join(' ');
+  return { wrong, figuresMatch: figures(a) === figures(b) };
+}
+
+export function speakAsMe(text, { say, hear } = {}) {
+  const words = sayNumbers(text); const count = words.split(' ').length; const e = say ? null : load();
+  const speak = say ?? ((t, seed) => Int16Array.from(e.copier.generate({ text: t, generationConfig: new e.sherpa.GenerationConfig({ speed: 1, referenceAudio: e.reference, referenceSampleRate: RATE, numSteps: 5, extra: { max_reference_audio_len: USED_SECONDS + 5, seed } }) }).samples, (v) => Math.max(-1, Math.min(1, v)) * 32767));
+  const listen = hear ?? ((samples) => { const s = e.listener.createStream(); s.acceptWaveform({ sampleRate: 16000, samples: to16k(samples) }); e.listener.decode(s); return e.listener.getResult(s).text; });
+  const first = plain(text)[0]; const lead = plain(LEAD).join(''); let best = null; let last = null; let whole = '';
+  const check = (cut) => {
+    const samples = trimSilence(cut, RATE); const seconds = samples.length / RATE;
+    if (seconds < count / 6 || seconds > count * 0.9 + 2) return null; // cut off, or rambling on
+    const heard = listen(samples); last = heard; const { wrong, figuresMatch } = compare(text, heard); if (!figuresMatch) return null;
+    // An extra or missing first word is the usual fault, so it always counts.
+    return { samples, heard, wrong: plain(heard)[0] === first ? wrong : Math.max(wrong, 0.1) };
+  };
+  for (let n = 0; n < TRIES && !(best?.wrong <= 0.05); n += 1) {
+    // Dots make it pause more often than a full stop. The first tries are always the
+    // same ones, the later ones differ, so pressing Make again is a new chance.
+    const take = speak(`${LEAD}${n % 3 === 2 ? '.' : '...'} ${words}`, n < 4 ? 42 + n * 101 : 1000 + Math.floor(Math.random() * 1e6)); const pauses = pausesIn(take);
+    // Latest first: the shortest cut that is still heard whole has no leftover in front.
+    for (const { at: start } of pauses.filter((p) => p.long).reverse()) { const cut = check(take.slice(start)); if (cut && (!best || cut.wrong < best.wrong)) best = cut; if (best?.wrong <= 0.05) break; }
+    if (best?.wrong <= 0.05 || pauses.some((p) => p.long)) continue;
+    // No clear pause. A short gap counts only when the warm-up is heard whole before it
+    // and the line whole after it, and no other gap fits as well. If two do, one of them
+    // is inside a word or after the first one, and there is no telling which.
+    const fits = []; for (const { at: start } of pauses) { if (plain(listen(take.slice(0, start))).join('') !== lead) continue; const cut = check(take.slice(start)); if (cut?.wrong <= 0.05) fits.push(cut); }
+    if (fits.length === 1) [best] = fits; else if (!last || !best) whole = listen(take);
+  }
+  // Names the recognizer can't spell cost a word or so. More than that is a misreading.
+  if (best && best.wrong <= 0.25) return best;
+  const both = plain(whole).join(''); const ranOn = both.startsWith(lead) && compare(text, plain(whole).slice(plain(LEAD).length).join(' ')).wrong <= 0.05;
+  throw new UserError(ranOn ? `Your copied voice said this line right, but ran its warm-up words into it ${TRIES} times, so there was no clean place to cut: "${text}". The words are fine. Press Make this video again, and it carries on from this line with new tries. If it keeps happening, record your voice again with a short pause between sentences.`
+    : `Your copied voice didn't say this line right in ${TRIES} tries: "${text}" (last heard: "${last ?? (whole || 'nothing usable')}"). Reword the line, or pick another voice.`, 'misread');
+}

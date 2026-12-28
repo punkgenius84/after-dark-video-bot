@@ -1,0 +1,361 @@
+# After Dark Video Bot: the full guide
+
+Turns a script or a topic into a narrated video on your own PC, checks its figures against the sources, and uploads it to YouTube after you approve it. It works with no paid key.
+
+You get a 1080p video (wide or a Short), captions, three thumbnails to pick from, a title, description and tags, and a file you can paste from if you'd rather upload by hand.
+
+In this guide:
+[Your PC](#what-your-pc-needs), [setup](#set-it-up-on-windows-11), [the Make page](#the-make-page), [your own voice](#use-your-own-voice), [scripts](#three-ways-to-get-a-script), [Trends](#let-trends-find-the-idea), [your own files](#use-your-own-pictures-and-videos), [YouTube](#connect-youtube), [before you approve](#before-you-approve), [Shorts](#cut-shorts-from-a-long-video), [your channel](#see-where-viewers-leave), [Discord](#post-new-videos-to-discord), [updates](#updates), [talking face](#add-a-talking-face-optional), [YouTube's rules](#youtubes-rules-that-matter-here), [commands and settings](#commands-and-settings), [fixing things](#if-something-goes-wrong)
+
+## What your PC needs
+
+| | Voice only (normal) | Paid face (HeyGen) | Free face (MuseTalk) |
+|---|---|---|---|
+| Windows | 11, 64-bit | 11, 64-bit | 11, 64-bit |
+| Graphics card | none | none | NVIDIA, 4 GB or more. RTX 20, 30 or 40. **Not RTX 50** |
+| Memory | 8 GB | 8 GB | 16 GB |
+| Free disk | 2 GB, or 3 GB with your own voice | same as voice only | about 25 GB more |
+| Internet | for setup, sources and uploads | also for every face | for setup |
+| Cost | free | HeyGen prepaid, $5 at least | free |
+
+Where these come from: a voice-only video used 1.2 GB of memory in the test. The 4 GB card is the smallest one MuseTalk's authors tried, and 8 GB or more is a safer pick. Its downloads alone are over 9 GB. The memory and disk rows for the free face are estimates, and nobody has run it with this bot on a real card yet. Real clips from the free sites take up to 3 GB more, and old ones go by themselves.
+
+## Set it up on Windows 11
+
+Free space: about 1.5 GB while it installs, 700 MB after. Your own voice adds about 700 MB while it installs, 400 MB after. If C: is tight, read step 1 to the end first.
+
+1. Extract the zip to a folder you'll keep, like `D:\video-bot`. If C: is tight, keep the big files on another drive: copy `.env.example` to `.env`, open it in Notepad, and take the `#` off the `MODELS_DIR` and `DATA_DIR` lines.
+2. Double-click `EZSetup.bat`. If Node.js or ffmpeg is missing, it offers to install them. Both are free. Windows may ask if that is OK. Then it gets the packages, once.
+3. Your browser opens on **Setup**. Type your channel's name, press **Get the free voices**, and you can make a video. The rest of that page is optional.
+4. Press **Make**, pick **Quick test** and press **Make this video**. If you hear a voice, it all works.
+
+Keep the black window open while you use it. Next time, open `EZSetup.bat` again.
+
+## The Make page
+
+Pick where the video starts: **My script**, **A topic** or **Voice over a video**. Then the choices below. Each one has a sample, and you see real frames of your own script before anything is made. **Start with these choices every time** keeps them.
+
+### Looks
+
+There are 32. Each has its own moving background, lettering, lists and scene changes. Press **See all looks** to watch them move, in wide or Short.
+
+- **Let the bot pick** is the normal way. It goes by what the script is about, and skips the looks of your last four videos. The log says why it picked one.
+- Every look has three colors: background, main and second. Change them in the window with all looks, and press **Save my colors**. **Back to the look's own colors** undoes it. If a color would make words hard to read, the bot shifts it a little.
+- Two videos in the same look still differ in small ways, and long scenes keep moving.
+
+The names: Neural net, Circuit board, Terminal, Vault, Quantum waves, Market board, Newsroom, Big type, Comic, Night drive, Ink, Paper, Blueprint, Chalkboard, Magazine, Aurora, Meadow, Deep space, Control room, Cipher, Block chain, Case board, Engraved, Redacted, Night watch, Old map, Neon sign, Game day, Watercolor, Stained glass, Moving shapes and Speedway.
+
+### Pick your opening
+
+People decide in the first seconds if they stay. Tick **Let me pick the opening first**. The bot writes three first lines, each of another kind, like a question or the costliest mistake. Then it stops and waits. Press play to hear one, pick it, or type your own words. Only the first line and the first heading change.
+
+This needs an AI writer. For a topic it's on until you untick it. For your own script it's off, because it sends your script to the writer. Finished, and another first line would be better? Press **Try another opening** on the video's page. It becomes a new draft, and the old one stays.
+
+### Music, effects and captions
+
+Every video gets background music that drops when the voice talks, small sound effects, and captions that light up word by word. Under **Music and captions**:
+
+- **Music:** Pick for me goes by the script. Or pick one: Night Shift (calm), Paper Trail (curious), Under Watch (tense), Live Wire (tech), Open Road (upbeat), Deep Water (serious), or no music. Press play to hear a sample. The songs are written on your PC, new for each video, so there's nothing to pay and no credit to give.
+- **A song of your own:** WAV, MP3, M4A, FLAC or OGG, up to 150 MB. Tick that you may use it, and type the credit line if it needs one. That line then goes in the description.
+- **Captions:** Pop, Marker, Big words, Sing along, Match the look, Clean or None. YouTube gets its own caption file in every case.
+
+A copyright claim on the bot's music isn't likely, but it can happen by mistake. `sound-credits.txt` in the video's folder says where the music came from and what to answer.
+
+### Real footage
+
+For each part of your script the bot finds a free video clip, cuts it to the voice, and puts it on the whole screen, behind the words, or in a frame.
+
+1. Open **Setup** and go to **Real footage**. Make a free account at Pixabay, open the page it links to, copy the key, paste it and press **Test and save**. Pexels isn't giving out new keys right now, but an old one works too. Without a key it still finds some clips at NASA, the Internet Archive and Wikimedia Commons.
+2. On **Make**, pick your script and press **Find footage now**. Press a shot to see its clip, take another, type other search words, use your own file, or take it out.
+3. If you skip this, the clips are found while the video is made. On a finished video you can swap them, and it becomes a new draft.
+
+If nothing fits or a site is down, that scene stays drawn. The credits go in the description by themselves. In a story about a crime or a scam, clips with people or company names are left out, because a clip should never make somebody look guilty. Watch the video for that before you approve it. **Off, graphics only** turns clips off.
+
+It can't take clips from YouTube, and it won't.
+
+### Shape, length and voice
+
+**Wide** is a normal video. **Short** is upright, 3 minutes at most. There are 13 free voices, and [your own](#use-your-own-voice).
+
+## Use your own voice
+
+Open **Setup** and find **Your own voice**.
+
+1. Read the paragraph on the page out loud and press **Record**. Talk like you talk to a friend, close to the mic, in a quiet room, with your usual ups and downs. The bar and the line under it say if you're too quiet or too loud.
+2. Or record on your phone, send yourself the file and press **Choose the file**. Many PC mics, and the noise removal in Windows, make a voice sound boxy, and the copy repeats that. The page warns you when it hears it.
+3. Listen, tick the box that says it is your voice, and press **Use this recording**. The first time it downloads 367 MB. It copies from 20 seconds of the recording, the best part it finds, or from the second you type.
+4. Press **Hear your copied voice**. The buttons beside it move the pitch. **Closest to you** is the better copy, **Quicker** takes about two thirds of the time. Not like you? Record it again.
+5. Pick **My own voice** when you make a video. Press **Start with these choices every time** to keep it.
+
+The recording and the copy stay in `data\my-voice`. **Delete my voice from this PC** removes them. A copied voice sometimes misreads, so each line is transcribed and spoken again if it's wrong. Lines that may still be off by a word are listed for you to listen to. If a line won't come out right, the job stops. It never swaps in another voice. All that listening takes time: a 90-second video took about 9 minutes to speak in the test.
+
+Only copy a voice whose owner said yes.
+
+## Three ways to get a script
+
+- **Write it.** Copy `my-scripts/sim-swap.md`, change it in Notepad, and it shows up under **My script**. No key needed.
+- **Give it a topic**, or let [Trends](#let-trends-find-the-idea) find one. Both need a free Gemini key, below.
+- **Ask Claude Code.** Open the bot's folder in Claude Code and ask for a video on your topic. It researches, writes the script file and makes the draft. A hook stops it from approving or uploading.
+
+### Put your Gemini key in
+
+Open **Setup**, find **The AI writer**, follow the link to Google's page, make a key, paste it and press **Test and save**.
+
+The key goes in the file `.env` on this PC and is never shown again. Don't paste it into a chat, a script or GitHub. Google sets the free limits and may use what you send on the free tier to improve its products. If you turned on billing for the key's Google project, Google charges for what it uses.
+
+For **A topic** it writes from the pages you name, or from Wikipedia, and nothing else. Good sources make good scripts, so name them, and type your own take.
+
+After writing, it reads the script once more as if out loud and says stiff lines the way a person would. Then it checks the facts again. That takes one more free request. A script you wrote yourself is never changed.
+
+If Gemini doesn't answer, the page says why: too busy, your free requests are used up for now, a key it didn't accept, or no internet. Nothing is made up in its place.
+
+The same from a command window:
+
+```
+node cli.js make --topic "How solar panels work" --angle "What to ask before you buy" --source https://...
+node cli.js topic add "Why bread rises" --angle "The mistake most beginners make"
+node cli.js topic add "How tides work" --angle "Explained with one bathtub"
+node cli.js next
+```
+
+`topic add` fills a list and `next` drafts the next one on it.
+
+Ollama works too, with no key and nothing leaving your PC. On 16 GB without a graphics card it is slow, and small models write weaker scripts.
+
+### The script format
+
+```
+title: What the video is called
+description: Two or three sentences.
+tags: first tag, second tag
+thumbnail: Two to five words
+source: Name of the page | https://...
+note: A figure you checked yourself, with the page number
+
+## Heading on screen
+[steps]
+[icon] phone
+- First thing on screen
+- Second thing
+What the voice says. Bullets show up when the voice gets to them.
+```
+
+Scene kinds: `[title]`, `[points]`, `[steps]`, `[number] $17.4 million | what it is`, `[compare] Left | Right` with `- left | right` lines, `[quote] Who said it`, `[image] picture.jpg` or `[clip] video.mp4` (beside the script), `[statement]`, `[end]`, and `[source]` and `[chart]`, below. In a `[points]` scene, start a line with `- (x)` for a red cross, `- (!)` for a warning or `- (ok)` for a check. Without one it gets a plain dot. Add `[face]` for a talking face.
+Icons: phone, sim, lock, shield, key, warning, money, chat, person, globe, clock, chart, bulb, tool, search, check.
+
+### Show the real page, or a chart
+
+```
+source: FTC, grandkid scams (November 18, 2026) | https://consumer.ftc.gov/...
+source: FBI, 2025 Internet Crime Report, page 4 | https://www.ic3.gov/...
+
+## Straight from the FTC
+[source] 1 | the exact words on that page
+What the voice says here.
+
+## Losses keep climbing
+[chart] bar | Losses reported to the FBI
+[from] 2
+- 2024 | $16.6 billion
+- 2025 | $20.9 billion
+What the voice says here.
+```
+
+**`[source]`** opens your source in the Edge or Chrome that is on your PC, zooms in on the words you name, and marks them. `1` is the first `source:` line. It works for US government sites. For any other site it shows a quote with the site's name, because the page belongs to somebody. If a site is yours, or you have its OK, add it to `pageSites` in `config/settings.json`, like `"pageSites": ["example.com"]`. If the words aren't on the page, the job stops before anything is spoken.
+
+**`[chart]`** can be:
+
+- `bar` or `line`, with `- label | number` lines, or a CSV file beside the script: `[chart] line | Reports a month | reports.csv`
+- `share | How people paid`, for parts of a whole
+- `number | $5 million | lost by its victims`
+- `price | Bitcoin | 90 days`, for real daily prices of up to 3 coins, from 7 days to 2 years. It needs internet. Prices start on March 6, 2024.
+
+`[from]` says whose numbers they are: the number of a `source:` line, or words. The AI writer uses pages and charts by itself when the sources have what it takes.
+
+## Let Trends find the idea
+
+This needs the [YouTube sign-in](#connect-youtube) and an AI writer. Both are free.
+
+1. Open **Trends**. It starts with topics from your own channel's keywords, or tap a few ideas. Two or three words work best, and 8 topics is the most.
+2. Press **Look now**. Each card says in plain words what people are watching, with the views and subscribers as YouTube gives them. Videos in other languages are left out.
+3. Press **Pick one and make it**, and the bot takes the best one you haven't covered. Or open a card, change the subject, your take, the look or the length, and press **Make this video**.
+
+Then it finds news pages from the last month, adds Wikipedia for background, writes a new script with a matching energy, and makes a draft with three thumbnails. It says how many pages it found. If there are none, it writes nothing and asks you for the address of an article.
+
+- **It never copies.** Not the title, the words, the picture or a clip. Words from a trending title are caught before they get into yours. It also doesn't watch the video, because YouTube's rules for programs don't allow that. The energy comes from the titles and the length.
+- **A claim stays a claim.** If a trend is somebody's prediction or accusation, the script says who says so.
+- **A topic that is really one video's title** finds only that video. The page tells you, and offers wider words.
+- **Got your own idea?** Saw something on TikTok? Type it in a few words and it gets made the same way. TikTok doesn't let a program like this read it.
+- **By itself:** tick **Look by itself once a day** to fill the list after 7 in the morning, and **Also make one draft a day by itself** if you want that too. It uses free tools only and never uploads. The bot has to be open.
+- A look uses one of 100 free searches a day for each topic. The page shows how many are left. What it read is deleted after 7 days.
+
+Add your own take when you can. YouTube doesn't pay for videos that only copy others.
+
+## Use your own pictures and videos
+
+On the Make page, drop files into **Your pictures and videos**. JPG, PNG, WebP, GIF (its first picture), HEIC from an iPhone, MP4, MOV and WebM all work. A picture can be 60 MB and a video 2 GB. They stay on this PC, in `data/media`.
+
+Tick the ones for this video and they are spread over the scenes in order. Or drag one onto a scene, or press it and pick the scene from the list. The words of that scene are still spoken and captioned. Your script file isn't changed. For each file you choose whether it fills the frame or shows whole. For a video you also choose where it starts and ends, whether its own sound is off, low or on, and what happens when it is shorter than the words.
+
+**Voice over a video** is the third way to start. Pick one video, type what your voice says (a blank line is a one second pause) or use a script, and the whole video is the picture.
+
+Only use pictures and videos you made or have the right to use. A realistic AI-made one still needs your Yes to YouTube's question when you approve.
+
+Commands: `node cli.js make --script my-scripts/x.md --media photo.jpg --media 3:clip.mp4` puts the clip on scene 3. `node cli.js make --over-video trip.mp4 --script words.txt --title "My trip"` talks over a video. To make an older video again with the same files, give `--media` the `media.json` in its folder.
+
+## Connect YouTube
+
+You can skip this and upload the files by hand from the video's folder. `paste-into-youtube.txt` has the text.
+
+Open **Setup** and find **YouTube**. It has the links in order.
+
+1. Make a new Google project, and turn on **YouTube Data API v3** and **YouTube Analytics API**.
+2. Set up the sign-in. Google calls this kind Personal mode. It is for apps only you use, it works with both YouTube permissions, and sign-ins don't run out after 7 days. Google lets you choose it once per project, so use a new one. Pick **Desktop app** and press **Download JSON** before you close that window, because Google never shows the full secret again. If you can't use Personal mode, use the normal setup (External, Testing, add yourself as a test user), also with a Desktop app client. There you sign in again every 7 days.
+3. Drop the file on the page. It is saved in the `config` folder.
+4. Press **Sign in to YouTube** and tick both boxes on Google's page.
+
+To disconnect, press **Disconnect YouTube from this PC** in Setup. It ends the permission at Google and deletes the sign-in, your saved numbers and the Trends list. Your videos stay. You can also end it on [Google's security page](https://security.google.com/settings/security/permissions).
+
+## Before you approve
+
+Open the video under **Videos** and watch it.
+
+### The fact check
+
+It compares every figure in the script with the text of your sources. "$17.4 million" passes if a source says $17,366,758. A figure in no source, a source that won't open, "studies show" and made-up experience are all flagged, and you can't approve until you confirm that you checked them.
+
+It can't judge a sentence with no figure in it. Read those yourself.
+
+### The boring check
+
+It lists spots that may lose viewers: a slow opening, a stretch where nothing new comes on screen, a line that drags, the same point twice, too much on one screen. Each has a fix, and pressing it takes you there. Leave out what you don't agree with. It's advice, and it can't know how many people will watch. With a Gemini key you can ask for a second opinion on the wording. That sends the script to Google.
+
+### Approve and upload
+
+Pick one of the three thumbnails, type other words, or use a picture of yours. Answer YouTube's three questions, press **Approve**, and press **Upload to YouTube**. It uploads as private unless you pick something else. If you set a publish time, YouTube publishes it then, even with your PC off.
+
+Your own thumbnails work once you [verify your phone with YouTube](https://www.youtube.com/verify). If one didn't go up, the video's page says so and has a button to send only that again. If an upload stops, press the button again and it carries on where it was.
+
+## Cut Shorts from a long video
+
+1. Open a finished wide video and go to **Shorts from this video**. The bot suggests parts of about half a minute to a minute that make sense alone.
+2. Play a part. Change its first or last line, the title or the words under it, or press **Add a part myself**.
+3. Press **Make**. Each part is drawn again in the tall shape, with its own music and captions.
+
+Every Short waits for your approval, like any video. After you upload one, its page shows how to link it to the full video. YouTube only lets you do that by hand, in YouTube Studio, and your account needs advanced features. A **Voice over a video** can't be cut this way.
+
+## See where viewers leave
+
+Once a video from here is on YouTube, press **Get my numbers** under **Videos**. For each one you see YouTube's own line of who is still watching, the places where it falls the most, what the voice said at that moment, and what was on the screen. YouTube draws the line when enough people watched, often after a few days.
+
+Under it is what to do more and less of. That is the bot's own advice, by plain rules. It speaks up only when your videos agree with each other, so it takes a few videos with 100 views or more. Press **Use this for my next videos**, and the AI writer reads that line before each script. You can add your own lines, up to 8. Your numbers stay on this PC and go to no AI writer, and the ones over 30 days old are deleted.
+
+## Post new videos to Discord
+
+Open **Setup** and find **Post to Discord**. You need to be able to manage webhooks on that server.
+
+1. In Discord: **Server Settings**, **Integrations**, **Webhooks**, **New Webhook**. Click it and pick the channel.
+2. Press **Copy Webhook URL**, paste it in Setup and press **Save and turn on**. It checks the address without posting anything. **Send a test message** does post one.
+
+The bot asks YouTube every 10 minutes, while its window is open, which of your videos are public. Each one is posted once, with its title and link. Private and unlisted videos are never posted, and a scheduled one only after it's out. Videos that were public before you turned it on are skipped. If Discord's answer gets lost, the bot asks you if the post is there and doesn't guess.
+
+Anyone who has the webhook address can post in that channel. It is kept in `.env` and never shown again.
+
+## Updates
+
+The bot looks for a new version when it starts and once a day. When there is one, a line at the top of the page says so. Open **Setup**, read what's new and press **Update**. It downloads the new version, checks that it is the real one, tries it, closes, swaps the files and starts again. Your keys, voice, sign-in, own scripts, videos, downloads and settings stay.
+
+- If the new version doesn't start on your PC, the old one comes back by itself. To go back yourself, press **Go back to version ...** in Setup, or close the bot and open `Undo last update.bat`.
+- If you changed one of the example scripts, yours stays. If you changed a file of the program, it is replaced, and your copy goes in `.update\changed-by-you`.
+- **By hand:** close the black window, unzip the new version somewhere else, copy everything in its folder over your folder and choose **Replace**. Then open `EZSetup.bat`. It gets any new parts by itself.
+- Coming from 2.4 or older? Those have no Update button, so do it by hand this once.
+
+Every release is signed. The bot only takes an update that carries the maker's signature, so a changed or fake download is refused.
+
+## Add a talking face (optional)
+
+Voice only is the normal way, and nothing here is needed for it. Turn a face on for one video with **Talking face** in the dashboard or `--face local` or `--face heygen`.
+
+First add your face: `node cli.js my-face "C:\path\to\me.jpg" --mine yes`. Only use your own face, or one whose owner said yes. A photo works for both ways. For the free one, a short video of you looking at the camera with your mouth closed looks more alive. `node cli.js my-face forget` deletes it.
+
+In a script, `[face]` on its own line gives a scene a face. Beside `[points]`, `[steps]` or another kind it sits in a round window. With nothing else it fills the screen. If you mark none, the first and last scene get one. With the face turned off, the same script still works as voice only.
+
+`[clip] me.mp4` plays a video you filmed, from the scripts folder, under the narration. It needs no AI and costs nothing.
+
+### Free, on your own graphics card
+
+This uses [MuseTalk](https://github.com/TMElyralab/MuseTalk). It needs an NVIDIA card with 4 GB or more, from the RTX 20, 30 or 40 series. RTX 50 cards don't work: they need PyTorch 2.7 or newer, and MuseTalk's own steps install 2.0.1. The bot checks your card before it starts. Its authors needed about 5 minutes for 8 seconds on a 4 GB laptop card.
+
+1. `winget install Git.Git` and `winget install Anaconda.Miniconda3`
+2. Open **Anaconda Prompt**, go to a drive with 25 GB free, and run its authors' steps one at a time:
+   ```
+   git clone https://github.com/TMElyralab/MuseTalk
+   cd MuseTalk
+   conda create -n MuseTalk python=3.10
+   conda activate MuseTalk
+   pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
+   pip install -r requirements.txt
+   pip install --no-cache-dir -U openmim
+   mim install mmengine
+   mim install "mmcv==2.0.1"
+   mim install "mmdet==3.1.0"
+   mim install "mmpose==1.1.0"
+   ```
+3. Open `download_weights.bat` in Notepad and delete the line that starts with `set HF_ENDPOINT`. It sends the downloads through a mirror site that Hugging Face doesn't run. Save it and run it.
+4. In `.env`, set `MUSETALK_DIR` to that folder and `MUSETALK_PYTHON` to the `python.exe` that `where python` shows first in that window.
+5. `node cli.js doctor` says **ready** beside Free talking face.
+
+License: the code is MIT and its authors say you may earn from the videos. The same page also says to ask the makers of its training data, HDTF, about commercial use. HDTF's own page puts that data under CC BY 4.0, which allows it.
+
+### Paid, with HeyGen
+
+This works on any PC. HeyGen's API is prepaid, $5 at least, and separate from its website plans.
+
+1. Make a key at HeyGen's API page (platform.heygen.com/api-keys) and put it after `HEYGEN_API_KEY=` in `.env`.
+2. Make a video with **HeyGen, paid** picked. The voice is made first. Then you see the price, and nothing is spent until you press the button that names it.
+
+HeyGen's prices for each minute of face, read December 27, 2026: $2.31 from a photo, $0.60 from a video avatar you made at HeyGen (put its id in `HEYGEN_AVATAR_ID`; making one costs $2.13). It picks the cheapest that works. The price shown comes from that list, so check [theirs](https://help.heygen.com/en/articles/10060327-heygen-api-pricing-explained) now and then.
+
+Your photo and the narration of those scenes go to HeyGen. Once the face is made, the bot asks HeyGen to delete both. The finished clip stays in your HeyGen account until you delete it. A finished face is kept on your PC, so making the video again doesn't pay again. If something stops halfway, **Carry on** picks up the same order.
+
+Neither way has been run for real yet. Both were tested with stand-ins that answer the way their documentation and code say.
+
+## YouTube's rules that matter here
+
+- **Template videos don't earn.** YouTube won't pay for AI videos that look mass-produced. Your own take, scripts and voice are what set yours apart, so this makes drafts and leaves the posting to you.
+- **AI hosts giving money advice don't earn.** That covers AI presented as a human expert on finance, health, law or politics. Keep crypto videos to news and explaining, and don't let the voice pose as an adviser.
+- **The AI label** is for realistic AI scenes, people or events. Drawn graphics, AI help with a script and a copy of your own voice don't need it. A talking face made from a photo looks like a real person saying something, so the dashboard picks **Yes** for you on those videos.
+
+Checked December 27, 2026: [monetization rules](https://support.google.com/youtube/answer/1311392), [AI label](https://support.google.com/youtube/answer/14328491), [upload changes](https://developers.google.com/youtube/v3/revision_history).
+
+## Commands and settings
+
+You never need a command. `node cli.js` lists them all if you like them. A few: `node cli.js make --script my-scripts/x.md`, `node cli.js make --trend`, `node cli.js looks`, `node cli.js songs`, `node cli.js shorts ID`, `node cli.js boring ID`, `node cli.js doctor`.
+
+These are only in `config/settings.json`. Close the bot before you change them:
+
+- `"autoDraftCron": "0 6 * * *"` makes a draft each morning at 6 from your topic list, while the bot is open. It only makes drafts.
+- `"pagePictures": "off"` shows every source as a quote.
+- `"looksOff": ["comic", "synth"]` keeps looks out of the bot's own pick. `node cli.js looks` has the short names.
+- `"trendLook": "mine"` uses your own look for trend videos too.
+- Leave `trendWatch` and `trendRatios` off. YouTube's rules for programs don't allow the first, and allow the second only for projects it approved.
+
+## If something goes wrong
+
+- **"The agent isn't running"** on the page: the black window has to stay open while you use it. Open `EZSetup.bat` again, then reload the page.
+- **The AI writer didn't answer:** the page says why. When Google is busy, wait a few minutes. When your free requests are used up, some come back within a minute and the daily ones overnight.
+- **"I found no page to take the facts from":** pick a wider subject, or paste the address of an article about it.
+- **Few or no real clips:** add a free Pixabay key in Setup, or type simpler search words, like "phone" or "bank building".
+- **A page shows up as a quote:** the video's page says why. The site may refuse a program, or it isn't a US government site.
+- **"A Short can be 3 minutes at most":** pick Wide, or cut the script.
+- **"This text doesn't fit on screen":** shorten that heading or bullet.
+- **"The upload address is gone":** look in YouTube Studio first. If the video isn't there, run `node cli.js reset ID` and approve it again.
+- **A new version doesn't work:** press **Go back to version ...** in Setup, or close the bot and open `Undo last update.bat`.
+- **What's on this PC** in Setup says what is missing and how to fix it. The full log is `data\logs\agent.log`. Keys and sign-in codes are hidden in it.
+
+Still stuck? Write on [the Issues page](https://github.com/punkgenius84/after-dark-video-bot/issues). Everybody can read it, so leave out keys and private things.
+
+## License and credits
+
+MIT, see `LICENSE`. Rebuilt from [darkzOGx/youtube-automation-agent](https://github.com/darkzOGx/youtube-automation-agent). `CHANGES.md` lists what changed, and `PRIVACY.md` says what is sent where.
+The voices, fonts, sounds, clip sites and news search are listed with their licenses in `THIRD-PARTY.md`. News pages are found with the [GDELT Project](https://www.gdeltproject.org).
