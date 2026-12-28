@@ -1,11 +1,18 @@
 {
  "format": 1,
- "version": "2.6.0",
+ "version": "2.6.1",
  "date": "2026-12-28",
- "bytes": 21453448,
- "sha256": "4ca3bb2bdd0fea3ca2a636af2718d130645a8a919ef3576d8cdeb34955a5094c",
+ "bytes": 21458796,
+ "sha256": "384951e229d33e69081036b54a6e0b3818f7190d2e88d2327a5d1dc7097548da",
  "minNode": "22.13.0",
  "history": [
+  {
+   "version": "2.6.1",
+   "points": [
+    "Gemini picks the search words for clips now. Since 2.5 that question never reached it, and the bot said your internet was the problem. It used its own words in its place, and they often fit badly.",
+    "Pages have to be about the subject. A page that only shares a few words with it is left out: a video on AI and brain cells got a story on car tires as its source. Gemini reads each headline and the first lines to tell. When nothing fits, the bot says so and goes on to the next trend."
+   ]
+  },
   {
    "version": "2.6.0",
    "points": [
