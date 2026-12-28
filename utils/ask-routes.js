@@ -14,7 +14,7 @@ import { touchyScenes } from './footage-rules.js';
 import { mediaItem } from './media.js';
 import { soundArgs } from './sound-choices.js';
 import { contextOf } from '../agents/talk-agent.js';
-import { add, change, drop, linesOfTalk, loadList, needsYou, saveList, sayAsk } from './ask/list.js';
+import { add, change, drop, linesOfTalk, loadList, needsYou, saveList, sayAsk, anew } from './ask/list.js';
 import { fill, optionThumb, pickLine, pickOther } from './ask/fill.js';
 import { previewOf } from './ask/preview.js';
 import { aboutRecording, takesHome, talkWords, tidyTakes } from './ask/record.js';
@@ -63,7 +63,7 @@ export function askParts({ db, jobs, more = {} }) {
   api.post('/videos/:id/asks/close', (req, res) => { const { v } = open(req.params.id); if (!v.details.finished || !fs.existsSync(path.join(v.folder, 'video.mp4'))) throw new UserError('There is no finished video to go back to.', 'wrong_state'); const { plan: _, choose: __, finished: ___, ...details } = v.details; db.update(v.id, { status: 'draft', details, error: null }); res.json({ ok: true }); });
   api.post('/videos/:id/asks/:aid', async (req, res) => {
     const { v, list } = open(req.params.id); const a = one(list, req.params.aid); const b = req.body ?? {}; const ctx = contextOf(v, list, more); const words = list.kind === 'typed' ? null : talkWords(v.folder)?.words; const save = () => { const l = loadList(v.folder); const i = l.asks.findIndex((x) => x.id === a.id); if (i < 0) return; l.asks[i] = a; saveList(v.folder, l); };
-    if (b.other !== undefined) { a.got = await pickOther(a, Number(b.other), ctx); save(); } else if (b.words !== undefined) { a.got = await pickLine(a, String(b.words), ctx); delete a.ok; save(); } else if (b.again === true) { a.got = null; delete a.ok; saveList(v.folder, list); get(v, a); } else if (b.drop === true) { drop(list, a.id); busy.delete(key(v, a)); saveList(v.folder, list); }
+    if (b.other !== undefined) { a.got = await pickOther(a, Number(b.other), ctx); save(); } else if (b.words !== undefined) { a.got = await pickLine(a, String(b.words), ctx); delete a.ok; save(); } else if (b.again === true) { anew(a); saveList(v.folder, list); get(v, a); } else if (b.drop === true) { drop(list, a.id); busy.delete(key(v, a)); saveList(v.folder, list); }
     else if (b.url !== undefined) { if (a.want.kind !== 'page' || !URL.canParse(String(b.url)) || !/^https?:$/.test(new URL(String(b.url)).protocol)) throw new UserError('Paste the whole address of the page, starting with https://'); a.want = { ...a.want, url: new URL(String(b.url)).href }; delete a.want.open; a.got = null; saveList(v.folder, list); get(v, a); }
     else if (b.own !== undefined) { const m = mediaItem(String(b.own)); if (!m) throw new UserError('That file is gone.', 'not_found'); a.want = { kind: 'own', about: m.name, type: m.kind, id: m.id }; a.got = null; saveList(v.folder, list); get(v, a); }
     else { const again = change(list, a.id, b, { words }); saveList(v.folder, list); if (again) get(v, again); } answer(res, v);

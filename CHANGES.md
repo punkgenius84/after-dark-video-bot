@@ -1,5 +1,12 @@
 # What changed
 
+## 2.6.2
+- **The "hey AI" list works again after you change something.** The page tripped over anything it was still getting, with an error about "problem", and stayed stuck.
+- **Just type the thing.** "Rotary phone" is enough in the boxes on that list. You don't have to type "show a rotary phone".
+- **It finds more clips.** When nothing comes up for "old phone ringing", it looks for "old phone", and says so.
+- **The red line at the top** says which video it's about, and you can close it. When no page was found, it has a button to turn the fact check off and one to paste a page.
+- **The fact check switch is out in the open on Make.** It was inside "What it says".
+
 ## 2.6.1
 - **Gemini picks the search words for clips now.** Since 2.5 that question never reached it, and the bot said your internet was the problem. It used its own words in its place, and they often fit badly.
 - **Pages have to be about the subject.** A page that only shares a few words with it is left out: a video on AI and brain cells got a story on car tires as its source. Gemini reads each headline and the first lines to tell. When nothing fits, the bot says so and goes on to the next trend.

@@ -137,7 +137,7 @@ export class ScriptWriterAgent {
       const level = levelOf(topic); must = needsPage(mode, level); free = mayKnow(mode, level, sourceUrls.length > 0);
       if (sourceUrls.length) found = await readSources(sourceUrls.map((url) => ({ name: new URL(url).hostname, url })), { fetchImpl: this.fetchImpl, ...this.readOptions });
       else if (mode === 'off' && !must) found = [];
-      else try { found = await wikipediaSources(topic, { fetchImpl: this.fetchImpl, language: this.settings.language }); } catch (error) { if (error.code !== 'no_research') throw error; if (must) throw /has nothing on/.test(error.message) ? new UserError(noPage(level, mode), 'no_research') : error; found = []; }
+      else try { found = await wikipediaSources(topic, { fetchImpl: this.fetchImpl, language: this.settings.language }); } catch (error) { if (error.code !== 'no_research') throw error; if (must) throw /has nothing on/.test(error.message) ? Object.assign(new UserError(noPage(level, mode), 'no_research'), { why: level }) : error; found = []; }
     }
     const sources = found.filter((s) => s.text); if (free) log.info(sources.length ? 'An everyday subject, so it may use what it knows. Figures have to be in the pages.' : 'An everyday subject without a page, so it is written without figures.');
     if (!sources.length && !free) throw new UserError(`None of the source pages could be read: ${found.map((s) => `${s.url} (${s.error})`).join(', ')}`, 'no_research');

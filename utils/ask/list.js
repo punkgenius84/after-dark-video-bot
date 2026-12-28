@@ -19,7 +19,7 @@ const said = (words, a, z) => words.slice(Math.max(0, a), z + 1).map((w) => w.te
 export function lineBefore(words, at, gone = new Set()) { let n = 0; let i = at; const out = []; while (i >= 0 && out.length < 46) { if (!gone.has(i)) { if (out.length && endsSentence(words[i].text)) { n += 1; if (n === 2) break; } out.unshift(words[i].text); } i -= 1; } return out.join(' '); }
 
 const id = (list) => { let n = 1; while (list.some((a) => a.id === `a${n}`)) n += 1; return `a${n}`; };
-function wish(text, now) { const w = understand(text, { now }); const { full, side, seconds, ...want } = w; return { want, full: full || null, side: side ?? null, seconds: seconds ?? null }; }
+function wish(text, now, typed = false) { const w = understand(text, { now, typed }); const { full, side, seconds, ...want } = w; return { want, full: full || null, side: side ?? null, seconds: seconds ?? null }; }
 
 // Everything that was heard, in order. "Scratch that" takes the one before it off again.
 export function heardList({ words, timed }, { now = Date.now() } = {}) {
@@ -66,7 +66,7 @@ export const MODES = ['auto', 'full', 'beside'];
 // One change at a time. Answers the ask when the bot has to get something for it again.
 export function change(list, aid, what, { words = null, now = Date.now() } = {}) {
   const a = find(list, aid); const again = () => { a.got = null; delete a.ok; return a; };
-  if (typeof what.text === 'string') { const text = what.text.replace(/\s+/g, ' ').trim().slice(0, 300); if (text.length < 2) throw new UserError('Type what it should add.'); const w = wish(text.replace(/^hey,? a\.?i\.?[,.]? */i, ''), now); a.text = text; a.want = w.want; if (w.full) a.full = true; a.side = w.side ?? a.side; a.seconds = w.seconds ?? a.seconds; if (['off', 'maybe'].includes(a.state)) a.state = 'on'; delete a.why; return again(); }
+  if (typeof what.text === 'string') { const text = what.text.replace(/\s+/g, ' ').trim().slice(0, 300); if (text.length < 2) throw new UserError('Type what it should add.'); const w = wish(text.replace(/^hey,? a\.?i\.?[,.]? */i, ''), now, true); a.text = text; a.want = w.want; if (w.full) a.full = true; a.side = w.side ?? a.side; a.seconds = w.seconds ?? a.seconds; if (['off', 'maybe'].includes(a.state)) a.state = 'on'; delete a.why; return again(); }
   if (what.want) { const law = what.want.law; if (!law || !((law.place === 'us' && Number.isInteger(law.title)) || law.place === 'fl') || !/^[\dA-Za-z.-]{1,16}$/.test(law.section ?? '')) throw new UserError('Pick one from the list.'); a.want = { kind: 'law', law: { place: law.place, ...(law.place === 'us' ? { title: law.title } : {}), section: law.section, ...(/^(?:\([0-9a-zA-Z]{1,4}\)){1,4}$/.test(law.part ?? '') ? { part: law.part } : {}) } }; return again(); }
   if (what.mode !== undefined) { if (!MODES.includes(what.mode)) throw new UserError('Pick how it shows.'); a.full = what.mode === 'full' ? true : what.mode === 'beside' ? false : null; return null; }
   if (what.seconds !== undefined) { const s = what.seconds === null || what.seconds === '' ? null : Number(what.seconds); if (s !== null && !(s >= 2 && s <= 60)) throw new UserError('Type 2 to 60 seconds.'); a.seconds = s; return null; }
@@ -79,9 +79,11 @@ export function change(list, aid, what, { words = null, now = Date.now() } = {})
 }
 // Something you type on the page: "show a phone here", after one of the lines.
 export function add(list, { text, after }, { words = null, now = Date.now() } = {}) {
-  const t = String(text ?? '').replace(/\s+/g, ' ').trim().replace(/^hey,? a\.?i\.?[,.]? */i, '').slice(0, 300); if (t.length < 2) throw new UserError('Type what it should add, like "a phone on a table".'); if (list.asks.length >= MOST) throw new UserError(`That is over ${MOST} things in one video.`); const a = { id: id(list.asks), by: 'typed', text: t, ...wish(t, now), state: 'on', got: null };
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim().replace(/^hey,? a\.?i\.?[,.]? */i, '').slice(0, 300); if (t.length < 2) throw new UserError('Type what it should add, like "a phone on a table".'); if (list.asks.length >= MOST) throw new UserError(`That is over ${MOST} things in one video.`); const a = { id: id(list.asks), by: 'typed', text: t, ...wish(t, now, true), state: 'on', got: null };
   if (words) { const n = Number(after); if (!Number.isInteger(n) || n < -1 || n >= words.length) throw new UserError('Pick the line it goes after.'); a.after = n; a.line = lineBefore(words, n); } else { const s = Number(after?.scene); const w = Number(after?.word); if (!list.scenes?.[s] || !(w >= 0 && w <= list.scenes[s].words)) throw new UserError('Pick the line it goes after.'); a.spot = { scene: s, word: w }; a.line = String(after.line ?? '').slice(0, 300); } list.asks.push(a); return a;
 }
+// "Try again" on one it couldn't tell: the words on the page are yours by now, so they are read as typed.
+export function anew(a, now = Date.now()) { a.got = null; delete a.ok; if (a.want.kind === null) { const w = wish(a.text, now, true); if (w.want.kind) a.want = w.want; } return a; }
 export function drop(list, aid) { const a = find(list, aid); if (a.by === 'said') { a.state = 'off'; return; } list.asks = list.asks.filter((x) => x !== a); }
 
 // What still needs you before the video can be made, in plain words.

@@ -79,7 +79,9 @@ export function numberOf(text) {
 const caps = (t) => t.replace(/^./, (c) => c.toUpperCase());
 // text: the request without the "hey AI". Gives { kind, ..., full, side, seconds }. kind null: it couldn't tell.
 // open: what is missing, in words for the list.
-export function understand(text, { now = Date.now() } = {}) {
+// typed: somebody typed it in a box that asks for a thing to show, so "rotary phone" is a clip. What
+// is heard in a recording needs a word like "show", or half of what you say would become a request.
+export function understand(text, { now = Date.now(), typed = false } = {}) {
   const t = plain(text); const how = placeOf(text); const b = bare(t); const heard = bare(plain(text, (x) => x)); if (isScratch(b) || isScratch(t)) return { kind: 'scratch' }; let m;
   // Words to put up come first: they can hold anything, also a number or the word law.
   const said = /\b(?:the )?(?:words?|sentence|phrase)\b[:,]? ?(?:that says?|saying|which says?)?[:,]? (.+)$/i.exec(strip(text)) ?? /\b(?:text|message|caption|title|banner|sign|card)\b (?:that says?|saying|which says?|that reads)[:,]? (.+)$/i.exec(strip(text)) ?? /^(?:please )?(?:write|type|spell)(?: out)? (.+)$/i.exec(strip(text)); if (said && !/^(?:on|about|from)\b/i.test(said[1])) { const words = tidyWords(said[1]); if (words) return { kind: 'words', words, ...how }; }
@@ -93,7 +95,8 @@ export function understand(text, { now = Date.now() } = {}) {
   if (n && (!only || /\b(?:number|figure|amount)\b/.test(b) || (/\bbig\b/.test(t) && only.split(' ').length < 6) || /^(?:for|as|lost|stolen|in|of)\b/.test(only))) { const label = only.replace(/^(?:for|as|of|with) /, ''); return { kind: 'number', big: n.big, label: label.length > 2 ? caps(label) : '', ...how }; }
   if ((m = /\b(?:pictures?|photos?|images?|pics?|stills?)(?: (?:of|with|showing))? (.+)$/.exec(heard)) || (m = /^(?:\S+ ){0,3}?(.+?) (?:picture|photo|image|pic)$/.exec(heard))) return { kind: 'picture', about: subject(m[1]), ...how };
   if ((m = /\b(?:clips?|videos?|footage|b ?roll|shots?|scenes?)(?: (?:of|with|showing))? (.+)$/.exec(heard)) || (m = /^(?:show(?: me| us| them)?|play|put(?: up| in)?|add|insert|get(?: me)?|find(?: me)?|give me|pull up|throw(?: in| up)?|bring up|display|pop up|flash|drop in|use|overlay|grab|look up|cut to|post) (.+)$/.exec(heard))) { const about = subject(m[1]); if (about && !/^(?:it|that|this|something|one|them|him|her|stuff|things?)$/.test(about)) return { kind: 'clip', about, ...how }; }
-  return { kind: null, open: 'I couldn\'t tell what to add. Type it another way.', ...how };
+  if (typed) { const about = subject(heard); if (/\p{L}{3}/u.test(about) && about.split(' ').length <= 9 && !/^(?:it|that|this|something|one|them|him|her|stuff|things?|yes|no|nothing|none|okay|undo|help|test|what|why|how|please)$/.test(about)) return { kind: 'clip', about, ...how }; }
+  return { kind: null, open: 'I couldn\'t tell what to add. Name a thing to show, like "rotary phone".', ...how };
 }
 function subject(t) { return t.replace(/^(?:a|an|the|some|me|us|up|of|like|one of those|someone's|somebody's)\s+/g, '').replace(/^(?:a|an|the|some)\s+/, '').replace(/\s+(?:in|up|there|now)$/, '').trim().slice(0, 80); }
 // The words as they were said, with their capitals, minus where they should go.

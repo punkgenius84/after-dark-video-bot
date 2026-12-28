@@ -11,13 +11,14 @@ import { requestText, requestsIn } from '../utils/ask/find.js';
 import { digits } from '../utils/ask/spoken.js';
 import { sayAsk, understand } from '../utils/ask/understand.js';
 import { scenesOf, sentencesOf, takeOut, talkScript, titleFrom } from '../utils/ask/talk.js';
-import { add, change, cutsOf, drop, heardList, layCards, linesOfTalk, needsYou, ready, typedList } from '../utils/ask/list.js';
+import { add, anew, change, cutsOf, drop, heardList, layCards, linesOfTalk, needsYou, ready, typedList } from '../utils/ask/list.js';
 import { knownLaws, partOf, readLaw, sameWords } from '../utils/ask/law.js';
 import { fill, isCareful, pickLine, sceneOf } from '../utils/ask/fill.js';
 import { addOwn, dayOf, forgetOwn } from '../utils/ask/old-prices.js';
 import { priceChart } from '../utils/ask/prices.js';
-import { withoutPeople } from '../utils/ask/pictures.js';
+import { plainer, withoutPeople } from '../utils/ask/pictures.js';
 import { parseScript } from '../utils/script-file.js';
+import { paths } from '../utils/config.js';
 import { chartScene } from '../utils/charts/scene.js';
 
 const RATE = 24000; const NOW = Date.UTC(2026, 11, 28, 9);
@@ -114,3 +115,9 @@ test('a figure you only asked to see is checked too, and a real person may speak
   const facts = checkAsked(script, [], list('voice')); assert.equal(facts.figures.length, 1); assert.equal(facts.figures[0].status, 'not found'); assert.equal(facts.figures[0].where, 'what you asked for on screen'); assert.equal(facts.warnings.length, 0); assert.ok(facts.needsReview);
   assert.equal(checkAsked(script, [{ name: 'FBI', url: 'https://www.ic3.gov', text: 'Losses reached $16.6 billion.' }], list('voice')).needsReview, false); assert.equal(checkAsked(script, [], list('typed')).warnings.length, 1);
 });
+test('typed words are enough on the list, and never in a recording', () => {
+  for (const [t, about] of [['rotary phone', 'rotary phone'], ['The ocean at night', 'ocean at night'], ['old phone, full screen', 'old phone']]) { assert.equal(understand(t).kind, null, t); const w = understand(t, { typed: true }); assert.equal(w.kind, 'clip'); assert.equal(w.about, about); } for (const t of ['it', 'yes', 'nothing', 'I was thinking about how my uncle once lost all of his money']) assert.equal(understand(t, { typed: true }).kind, null, t);
+  assert.equal(understand('18 USC 1343', { typed: true }).kind, 'law'); const list = { asks: [], scenes: [{ words: 9 }] }; const a = add(list, { text: 'rotary phone', after: { scene: 0, word: 2 } }); assert.equal(a.want.kind, 'clip'); a.want = { kind: null, open: '?' }; assert.equal(anew(a).want.kind, 'clip'); change(list, a.id, { text: 'a red barn' }); assert.deepEqual([a.want.about, a.got], ['red barn', null]);
+});
+test('words for a clip get plainer, and never empty', () => { assert.deepEqual(plainer('old phone ringing'), ['old phone', 'phone']); assert.deepEqual(plainer('a wedding ring'), ['wedding ring']); assert.deepEqual(plainer('phone'), []); assert.deepEqual(plainer('running'), []); });
+test('the page never reads a part of something that may not be there yet', () => { for (const f of fs.readdirSync(path.join(paths.root, 'dashboard')).filter((x) => x.endsWith('.js'))) { const t = fs.readFileSync(path.join(paths.root, 'dashboard', f), 'utf8'); for (const [all, , name] of t.matchAll(/((\b\w+)\?\.[\w?.]+ ?(?:[<>]=?|[!=]==) ?\(?)(?:\2)\.\w+/g)) if (!/&&/.test(all)) assert.fail(`${f}: ${all} breaks while ${name} is empty`); } });

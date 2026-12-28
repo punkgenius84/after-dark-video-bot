@@ -286,7 +286,7 @@ It compares every figure in the script with the text of your sources. "$17.4 mil
 
 It can't judge a sentence with no figure in it. Read those yourself.
 
-You choose how strict it is, on **Make** under **What it says**, or on **Trends** under the big button. It's one setting for every video, also for **Pick one and make it** and the daily draft, and it's saved as soon as you press it.
+You choose how strict it is, on **Make** above **What it says**, or on **Trends** under the big button. It's one setting for every video, also for **Pick one and make it** and the daily draft, and it's saved as soon as you press it.
 
 - **Automatic** is the standard. An everyday subject, like fixing a sink, can be written without a page. Then the script has no figures, prices, quotes or studies. News, money, health, law, crime, real people and products, and anything risky, like wiring or gas, still need a page.
 - **On:** every subject needs a page. Without one, no video is made.
@@ -423,7 +423,7 @@ These are only in `config/settings.json`. Close the bot before you change them:
 
 - **"The agent isn't running"** on the page: the black window has to stay open while you use it. Open `EZSetup.bat` again, then reload the page.
 - **The AI writer didn't answer:** the page says why. When Google is busy, wait a few minutes. When your free requests are used up, some come back within a minute and the daily ones overnight.
-- **"I found no page to take the facts from":** the message says why this subject needs one. Paste the address of an article about it, or pick another subject. If your fact check is set to **On**, set it to **Automatic**.
+- **"I found no page to take the facts from":** the message says why this subject needs one. Paste the address of an article about it, or pick another subject. If your fact check is set to **On**, set it to **Automatic**. The red line at the top has a button that turns it off and one that takes you to the box for the page. News needs a page either way.
 - **"I went through 8 subjects on your list":** none of them could be backed with a page. Add another topic, look again later, or press **Change it first** on a subject and paste the address of an article.
 - **"The AI writer says this one can't be written honestly without a page":** paste the address of an article about it, or pick another subject.
 - **Few or no real clips:** add a free Pixabay key in Setup, or type simpler search words, like "phone" or "bank building". A clip that doesn't fit the words is left out, and the scene stays drawn.

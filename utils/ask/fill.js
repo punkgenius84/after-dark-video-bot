@@ -37,7 +37,7 @@ async function found(a, ctx) {
   if (!list[0].fits) return problem(`I found ${what}s, but none that clearly shows "${about}". Tap one if it fits, or say it another way.`, { options: list.map(slim), pick: -1, notes });
   for (const [n, pick] of list.slice(0, 4).entries()) if (pick.fits) try { const got = await takeFor({ kind, pick, folder: homeOf(ctx.folder, a), seconds, ...how(ctx) }); return { ...show(a, pick, got), options: list.map(slim), pick: n, notes }; } catch (error) { if (error.code === 'missing_program') throw error; last = error; } return problem(`I found some, but couldn't download them (${say(last)}). Try again.`);
 }
-const slim = ({ words, n, rank, fits, ...c }) => c;
+const slim = ({ words, n, rank, fits, instead, loose, ...c }) => c;
 function show(a, pick, got) { const clip = a.want.kind === 'clip'; return { scene: clip ? { kind: 'clip', clipFile: rel(a, got.file), own: { start: 0, end: got.seconds, slow: 1, whole: false, loop: true, sound: 'off', cut: true } } : { kind: 'image', imageFile: rel(a, got.file) }, file: rel(a, got.file), thumb: clip ? rel(a, 'thumb.jpg') : rel(a, got.file), w: got.w, h: got.h, about: `${pick.title}${pick.by ? `, by ${pick.by}` : ''}`, credit: got.credit }; }
 // The next one of the list that was found.
 export async function pickOther(a, n, ctx) {

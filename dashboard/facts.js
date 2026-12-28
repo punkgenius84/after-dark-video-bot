@@ -14,5 +14,5 @@
     const before = mode; mode = value; sending = true; draw(); sums(); for (const n of notes) n.error.textContent = '';
     try { await api('/fact-check', { mode: value }); if (state) state.settings.factCheck = value; } catch (error) { mode = before; draw(); for (const n of notes) n.error.textContent = error.message; } finally { sending = false; sums(); }
   }
-  window.factCheck = { mode: () => mode ?? 'auto', show: (now) => { if (sending || now === mode) return; mode = now; draw(); } };
+  window.factCheck = { set: save, mode: () => mode ?? 'auto', show: (now) => { if (sending || now === mode) return; mode = now; draw(); } };
 })();

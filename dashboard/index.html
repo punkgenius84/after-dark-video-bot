@@ -10,7 +10,7 @@
   <nav aria-label="Pages"><a href="#make">Make</a><a href="#trends">Trends</a><a href="#week">Week <b id="week-count"></b></a><a href="#videos">Videos <b id="count"></b></a><a href="#setup">Setup <b id="setup-count"></b></a></nav>
   <a class="tally" id="tally" href="#make"><i></i><span id="job" role="status">Starting</span></a>
 </header>
-<p class="alert" id="alert" role="alert" hidden><span id="alert-text"></span> <a id="alert-fix" href="#setup" hidden>Open Setup</a></p>
+<p class="alert" id="alert" role="alert" hidden><span id="alert-text"></span> <a id="alert-fix" href="#setup" hidden>Open Setup</a> <span id="alert-acts"></span> <button type="button" class="link" id="alert-close" hidden>Close</button></p>
 
 <main>
   <ol class="path" id="path" aria-label="The steps of this video"></ol>
@@ -39,6 +39,7 @@
         </div>
         <div id="by-talk" class="by-talk" hidden></div>
         <div id="own-first"></div>
+        <div class="fact-switch"></div>
         <div class="groups">
           <p class="label" id="groups-hint">The rest is set. Open one only if you want to change it.</p>
           <details class="group" id="group-says"><summary><strong>What it says</strong><span class="now" id="now-says"></span></summary><div>
@@ -48,7 +49,6 @@
               <div class="wide"><p class="label" id="length-label">Length</p><div class="chips" id="length" role="radiogroup" aria-labelledby="length-label"></div></div>
             </div>
             <div class="pick-first" id="pick-first" hidden><label class="check"><input type="checkbox" id="pick-first-on"><span>Let me pick the opening first</span></label><p class="hint" id="pick-first-hint"></p></div>
-            <div class="fact-switch"></div>
           </div></details>
           <details class="group" id="group-looks"><summary><strong>How it looks</strong><span class="now" id="now-looks"></span></summary><div>
             <fieldset class="look-now"><legend>Look</legend><div class="look-row">
