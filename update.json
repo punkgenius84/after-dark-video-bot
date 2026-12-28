@@ -1,11 +1,26 @@
 {
  "format": 1,
- "version": "2.5.1",
+ "version": "2.6.0",
  "date": "2026-12-28",
- "bytes": 13729505,
- "sha256": "b3bf7c163511d138dbc04366d2a8d1005aa17546403de156a510f62b53c64fb4",
+ "bytes": 21453448,
+ "sha256": "4ca3bb2bdd0fea3ca2a636af2718d130645a8a919ef3576d8cdeb34955a5094c",
  "minNode": "22.13.0",
  "history": [
+  {
+   "version": "2.6.0",
+   "points": [
+    "Say \"hey AI\" while you talk. Record your voice or yourself on camera, and ask for things out loud: a law, a price chart for any day, a clip, a picture, a number, a government page, or your own file. The bot cuts those words out and puts it on the screen at that spot. It's on Make, under My recording. You can type it in a script too, or add something to a finished video.",
+    "Nothing covers your face. With a video of you, things go beside you, or the screen is split. Full screen only when you ask for it.",
+    "You look it over first. One list shows everything it heard and found. Change it, take it out, or add more. Every law waits for your yes, and its words come from the official federal or Florida page.",
+    "Old prices. Charts for Bitcoin and Ethereum go back to June 2021. For other coins you can use a price file of your own.",
+    "Listening works on your PC and nothing you record leaves it. The first time it downloads about 300 MB.",
+    "Your week. Plan up to seven videos at once, on the new Week page, and have them made one after another. Fill the days with your own ideas and scripts, or let Trends do it. Swap, change or drop any day. Nothing goes on YouTube until you approve it and press Upload.",
+    "Spanish subtitles. Open a finished video and pick who writes them: your free Gemini key, or a free translator on your PC. You see the Spanish beside the English, with a mark where something doesn't match. Fix it, approve it, and it goes to YouTube with the video, or to one that is already up. It's a machine translation and says so. Off until you turn it on.",
+    "The fact check holds back less. With it off, a subject that only names a product or a year isn't treated as news anymore. If a page you gave can't be opened, the video says so.",
+    "Smarter free Gemini. Scripts are written by Google's newest free models, Helium and Hydrogen, first. Small jobs go to a simpler one, so the good ones last longer. When a simpler one had to write your script, the video's page says so and why.",
+    "Clip searches follow the subject. A video about software looks for screens, code and keyboards, not houses and screwdrivers. When nothing fits, the scene stays drawn. If the line to Gemini drops, it tries once more."
+   ]
+  },
   {
    "version": "2.5.1",
    "points": [
