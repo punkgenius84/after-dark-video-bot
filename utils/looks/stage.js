@@ -119,7 +119,7 @@ export class Stage {
     const { W, H, scene, time, face, full, m, bottom, tall, theme, set, look } = this; const { own } = scene; const at = own?.bare || own?.cut || this.painter.look.cover ? time.start - 1 : time.start;
     if (full) this.parts.push({ clip: new ClipReader(face?.file ?? scene.clipFile, W, H, own ? { own, loop: own.loop } : { loop: !face }), from: face?.from ?? time.start, at, move: 'screen', stay: own?.cut, texts: [], pace: 0.45 });
     else { const picture = await loadImage(scene.imageFile); this.parts.push({ picture, whole: own?.whole, soft: own?.whole && own.sides !== 'theme' ? softCopy(picture, W, H) : null, at, move: 'picture', start: time.start, end: time.end, texts: [], pace: 0.45 }); }
-    if (own?.bare) return true; // your voice over a video: nothing in front of it but the captions
+    if (own?.bare || !scene.heading) return true; // your voice over a video: nothing in front of it but the captions
     const w = W - 2 * m; const caps = set.card?.caps ?? set.head.caps; const block = this.fit(scene.heading, 'display', { width: w - 80, height: full ? 130 : 220, max: full ? (tall ? 56 : 50) : (tall ? 70 : 64), min: 34, caps }); const h = block.height + 56; const center = set.align === 'center';
     const part = this.add({ x: m, y: bottom - block.height - 70, w, h, at: this.t0 + 0.2, move: set.moves.card }, (g, rand) => { const s = (look.card ?? plainCard)(g, w, h, theme, rand) ?? {}; this.write(g, block, center ? w / 2 : 40, 28, s.color ?? theme.onPanel, center ? 'center' : 'left'); });
     if (full || own) part.until = time.start + 4.5; // then it gets out of the way of the picture

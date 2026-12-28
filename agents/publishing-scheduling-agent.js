@@ -9,6 +9,8 @@ import { youtube as youtubeApi } from '@googleapis/youtube';
 import { getAuth } from '../utils/youtube-auth.js';
 import { startUpload, sendFile } from '../utils/resumable-upload.js';
 import { withLock } from '../utils/lock.js';
+import { approvedSpanish } from '../utils/spanish.js';
+import { sendSpanish } from '../utils/spanish-youtube.js';
 import { EXTRAS, missingStep, notReady, wrongPrivacy, goodNews } from '../utils/youtube-says.js';
 import { Logger, UserError } from '../utils/logger.js';
 
@@ -107,6 +109,8 @@ export class PublishingSchedulingAgent {
     const wanted = this.request(video).status.privacyStatus; const got = result.status?.privacyStatus;
     if (got && got !== wanted) missing.push(wrongPrivacy(got, wanted));
     if (missing.length) this.db.update(id, { missing });
+    // The Spanish, if there is any and a person approved it. It keeps its own note of what went up.
+    if (approvedSpanish(video)) try { await sendSpanish({ video: this.db.video(id), youtube }); } catch (error) { log.warn(`The Spanish didn't go up: ${error.message}`, error); }
     log.ok(`Uploaded as ${got ?? wanted}: https://youtu.be/${result.id}`);
     return { youtubeId: result.id, privacy: got ?? wanted, missing, news: goodNews(missing) };
   }
@@ -149,6 +153,12 @@ export class PublishingSchedulingAgent {
     }
     const missing = [...(video.missing ?? []).filter((m) => m.step !== step), ...(failed ? [failed] : [])]; this.db.update(id, { error: null, missing: missing.length ? missing : null });
     if (!failed) log.ok(`The ${EXTRAS[step].name} went to https://youtu.be/${video.youtube_id}`); return { youtubeId: video.youtube_id, sent: !failed, missing, news: goodNews(missing) };
+  }
+
+  // The approved Spanish, to a video that is already up. The press names the exact text that was shown.
+  async sendSpanish(id, { seen } = {}) {
+    const video = this.db.video(id); if (!video) throw new UserError(`There is no video "${id}"`, 'not_found');
+    return withLock(path.join(video.folder, 'uploading.lock'), 'Something is already on its way to YouTube for this video.', () => sendSpanish({ video, seen, youtube: this.youtube ?? youtubeApi({ version: 'v3', auth: this.auth ?? getAuth() }) }));
   }
 
   // For the case above, once the person has looked in YouTube Studio.

@@ -9,7 +9,7 @@ import { footageHome } from '../utils/footage-net.js';
 import { Database } from '../database/db.js';
 import { makeVideo } from '../pipeline.js';
 import { choose, currentPlan, findFootage, fitsWell, footageFor, loadPlan, match, savePlan } from '../utils/footage.js';
-import { cutShots, searchWords } from '../utils/footage-words.js';
+import { cutShots, searchWords, subjectOf } from '../utils/footage-words.js';
 import { parseScript, readScript } from '../utils/script-file.js';
 
 const file = await colorClip(path.join(temp, 'green.mp4'), { color: '0x20c020' }); const files = { 'green.mp4': file }; const how = (fetchImpl) => ({ fetchImpl, ...open }); const keys = (pexels, pixabay, gemini = '') => { process.env.PEXELS_API_KEY = pexels; process.env.PIXABAY_API_KEY = pixabay; process.env.GEMINI_API_KEY = gemini; };
@@ -27,6 +27,13 @@ test('a line that names nothing to film asks no site at all', async () => {
   for (const text of ['It works. And it will quickly get better than you ever thought.', 'You never know what comes next. So take a few minutes and think about it.']) assert.deepEqual(ask(say(text)), [[]], text);
   fresh(); keys(PEXELS_KEY, ''); const fetchImpl = web({ files, pexels: FRUIT }); const plan = await findFootage({ script: say('It works. And it will quickly get better than you ever thought.'), format: 'wide', ...how(fetchImpl) }); assert.equal(fetchImpl.calls.length, 0); assert.deepEqual(plan.shots.map((s) => s.pick), [null]);
   assert.ok(ask(say('Your phone rings and it is the bank.')).flat().some((w) => /phone/.test(w)));
+});
+
+test('what the whole video is about decides which searches may run', () => {
+  const api = parseScript('title: API testing vs GUI testing\ndescription: x\ntags: software\n## Two ways to check\n[title]\nThink of a house. The interface is the front door, and the code is the plumbing.\n## The slow one\n[title]\nA tool clicks the buttons like a person, with real keystrokes. It drains your time.\n## Your pick\n[title]\nThat is the choice, so weigh the tradeoff and the consequence.\n'); const got = ask(api);
+  assert.equal(subjectOf(api), 'screens'); assert.ok(!got.flat().some((w) => /house|screwdriver|drill|sink|toolbox|choice|tradeoff/.test(w)), String(got)); assert.ok(got.flat().some((w) => /code|keyboard/.test(w))); assert.deepEqual(got.at(-1), [], 'nothing to film stays drawn');
+  const sink = parseScript('title: A new stopper for an old sink\ndescription: x\ntags: bathroom\n## The part\n[title]\nTake the right tool and pull the stopper out.\n'); assert.equal(subjectOf(sink), 'house'); assert.ok(ask(sink).flat().some((w) => /sink|tools|screwdriver/.test(w)));
+  const scam = say('They drain your savings with the right tool, and your bank sends a code.', 'A fake call'); assert.equal(subjectOf(scam), null); assert.ok(!ask(scam).flat().some((w) => /sink|drain|tools|screwdriver|programming/.test(w)), String(ask(scam)));
 });
 
 test('a clip has to name the thing, or Gemini has to say it shows it', () => {

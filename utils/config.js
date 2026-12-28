@@ -77,6 +77,8 @@ export const DEFAULT_SETTINGS = {
   soundEffects: true,
   // Captions in the picture: pop, marker, big, sing, look, clean or off.
   captions: 'pop',
+  // Spanish subtitles for finished videos: 'off', 'pc' (a free translator on this PC) or 'gemini' (your free key, the words go to Google).
+  spanish: 'off',
   category: '27',
   language: 'en',
   region: 'US',

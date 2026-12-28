@@ -147,3 +147,5 @@ pre { margin: 0; padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywh
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .field.start { display: flex; align-items: center; gap: 12px; } .field.start input { width: 140px; }
 .left-over { display: grid; gap: 10px; margin: 12px 0; padding: 14px; border: 1px solid var(--gold); border-radius: 6px; } .panel details { display: grid; gap: 10px; margin-top: 12px; } .panel summary { color: var(--steel); font-size: 13px; cursor: pointer; } .panel details[open] > * { margin-top: 10px; }
+/* a phone: four kinds of start and five pages have to fit */
+@media (max-width: 560px) { nav { gap: 0; overflow-x: auto; scrollbar-width: none; } nav a { flex: none; padding: 0 9px; } .tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } .tabs span { text-align: center; } }

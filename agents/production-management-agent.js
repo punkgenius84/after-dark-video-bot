@@ -5,6 +5,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { chooseEngine, speakLine, RATE } from '../utils/tts.js';
 import { SHORT_LIMIT, buildTimeline, captionPieces, clock, toSrt } from '../utils/timeline.js';
 import { VideoPainter } from '../utils/scenes.js';
+import { AskPainter } from '../utils/ask/painter.js';
 import { renderVideo } from '../utils/renderer.js';
 import { ffmpeg, verifyVideo } from '../utils/ffmpeg.js';
 import { writeWav } from '../utils/wav.js';
@@ -29,17 +30,17 @@ export class ProductionManagementAgent {
   async produce(script, folder, { format = this.settings.format, theme = this.settings.theme, colors: own, variant = null, face = this.settings.face, sound, seed = '', allowed = 0, facts = null, pace, voice = null, onProgress = () => {} } = {}) {
     const settings = asMade(this.settings, { theme, colors: own }); const colors = lookFor(settings);
     const { captions, ...heard } = soundFor(settings, sound);
-    const engine = this.speakWith ? 'test' : chooseEngine(settings);
+    const engine = script.talk ? 'you' : this.speakWith ? 'test' : chooseEngine(settings); // script.talk: you said it yourself
     fs.mkdirSync(folder, { recursive: true });
     const at = (name) => path.join(folder, name);
 
-    onProgress('Speaking the script', 0);
+    if (!script.talk) onProgress('Speaking the script', 0);
     const listenTo = [];
     const say = this.speakWith ?? (async (text) => { const { samples, heard } = await speakLine(text, { engine, settings, cacheDir: path.join(paths.data, 'voice-cache') }); if (heard) listenTo.push({ text, heard }); return samples; });
     let line = 0; const aloud = async (text) => { const from = Date.now(); const samples = await say(text); line += 1; note(`Voice ${line}: ${text}${Date.now() - from < 60 ? '  (kept from before)' : ''}`); tell({ line, said: text.slice(0, 200), wave: peaks(samples, RATE) }); return samples; };
     const ring = heard.music === 'off' || script.over ? {} : { end: format === 'short' ? 1.8 : 2.8 }; // room for the last chord
-    const timeline = await buildTimeline(script, aloud, (p) => onProgress('Speaking the script', p), { ...ring, ...pace }); tell({ did: { voice: clock(timeline.seconds) } }); note(`Voice done: ${clock(timeline.seconds)} of sound`);
-    addWordTimes(timeline, { language: settings.language }); note('Found when every word is said, for the captions');
+    const timeline = script.talk ? script.talk.timeline : await buildTimeline(script, aloud, (p) => onProgress('Speaking the script', p), { ...ring, ...pace }); tell({ did: { voice: clock(timeline.seconds) } }); note(`Voice done: ${clock(timeline.seconds)} of sound`);
+    if (!script.talk) { addWordTimes(timeline, { language: settings.language }); note('Found when every word is said, for the captions'); }
     // Your voice over a video: one long scene, as long as you asked for.
     const shown = script.over ? overPicture(script, timeline) : { script, timeline }; const voiced = timeline.scenes.flatMap((s) => s.sentences).reduce((n, s) => n + s.end - s.start, 0);
     writeJsonFile(at('wave.json'), { seconds: timeline.seconds, peaks: peaks(timeline.audio, RATE), scenes: timeline.scenes.map((s) => s.start) });
@@ -51,7 +52,8 @@ export class ProductionManagementAgent {
       const fits = async (scene, time) => { const p = new VideoPainter({ script: { scenes: [scene] }, timeline: { ...timeline, scenes: [time] }, theme: colors, format, captions: settings.burnCaptions !== false, endLine: settings.endLine }); await p.prepare(); return p.scenes[0].stage.pane; };
       film = await layFootage(script, timeline, script.footage, folder, { format, fits, faces: face === 'off' ? [] : faceScenes(script), onProgress: (p) => onProgress('Cutting the clips', p) }); tell({ did: { footage: `${film.about.have} of ${film.about.wanted} shots` } }); note(`Real footage: ${footageLine(film.about)}`);
     }
-    const paint = (faces) => new VideoPainter({ script: film?.script ?? shown.script, faces, timeline: shown.timeline, theme: colors, format, captions: shown.captions === false ? 'off' : captions, endLine: settings.endLine, variant }).prepare();
+    const asks = script.asks ? { cards: await script.asks.cards(timeline), shift: script.asks.shift ?? null } : null; // what you asked for with "hey AI"
+    const paint = (faces) => new (asks ? AskPainter : VideoPainter)({ ...asks, script: film?.script ?? shown.script, faces, timeline: shown.timeline, theme: colors, format, captions: shown.captions === false ? 'off' : captions, endLine: settings.endLine, variant }).prepare();
     // Lay everything out once with an empty window where each face goes. Text that
     // doesn't fit has to stop the job before a face is paid for, not after.
     let faces = face === 'off' || script.over ? {} : Object.fromEntries(faceScenes(script).map((i) => [i, { file: '', from: 0 }])); let painter = await paint(faces); await painter.checkClips();
@@ -80,10 +82,10 @@ export class ProductionManagementAgent {
     // A video of its own words has one long scene to show. Its thumbnail is about the words.
     await new ThumbnailDesignerAgent({ theme: colors }).design(script.over ? { ...shown.script, scenes: [...shown.script.scenes, ...script.scenes] } : script, folder, { format, facts });
     fs.writeFileSync(at('contact-sheet.jpg'), await this.contactSheet(painter, script.over ? slices(timeline.seconds) : timeline));
-    const seo = new SEOOptimizerAgent({ settings }).build(script.over?.words ? shown.script : script, script.over?.words ? shown.timeline : pace ? { seconds: 0, scenes: [] } /* a cut Short has no chapters */ : timeline, { ownVoice: voice ? voice === 'your own' : engine === 'mine', footage: film?.about.credits ?? [], face: hasFace, music: creditLine(soundtrack) });
+    const seo = new SEOOptimizerAgent({ settings }).build(script.over?.words ? shown.script : script, script.over?.words ? shown.timeline : pace ? { seconds: 0, scenes: [] } /* a cut Short has no chapters */ : timeline, { ownVoice: voice ? voice === 'your own' : engine === 'mine', real: engine === 'you', footage: [...new Set([...film?.about.credits ?? [], ...script.asks?.credits ?? []])], face: hasFace, music: creditLine(soundtrack) });
     writeJsonFile(at('youtube.json'), seo);
     fs.writeFileSync(at('paste-into-youtube.txt'), `TITLE\n${seo.title}\n\nDESCRIPTION\n${seo.description}\n\nTAGS\n${seo.tags.join(', ')}\n`);
-    return { format, theme: settings.theme, colors: colorsOf(settings), variant, voice: voice ? voice : engine === 'kokoro' ? settings.voice : engine === 'mine' ? 'your own' : engine, seconds: timeline.seconds, check, seo, listenTo, ...(film ? { footage: { line: footageLine(film.about), have: film.about.have, wanted: film.about.wanted, notes: film.about.notes, eyes: film.about.eyes, keys: film.keys } } : {}), face: hasFace ? face : null, sound: { song: soundtrack.song?.name ?? null, own: Boolean(soundtrack.song?.own), effects: soundtrack.effects, loudness: soundtrack.loudness, captions } };
+    return { format, theme: settings.theme, colors: colorsOf(settings), variant, voice: voice ? voice : engine === 'kokoro' ? settings.voice : engine === 'mine' ? 'your own' : engine === 'you' ? 'your recording' : engine, seconds: timeline.seconds, check, seo, listenTo, ...(film ? { footage: { line: footageLine(film.about), have: film.about.have, wanted: film.about.wanted, notes: film.about.notes, eyes: film.about.eyes, keys: film.keys } } : {}), face: hasFace ? face : null, sound: { song: soundtrack.song?.name ?? null, own: Boolean(soundtrack.song?.own), effects: soundtrack.effects, loudness: soundtrack.loudness, captions } };
   }
 
   // One frame near the end of every scene, for a ten-second look before approving.

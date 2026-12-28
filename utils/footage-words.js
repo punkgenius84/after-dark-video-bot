@@ -72,13 +72,30 @@ const LOOK = [
   [/\b(?:cars?|trucks?|driving|drivers?|drove|roads?|highway|tow(?:ing|ed| trucks?))\b/i, ['highway traffic night', 'car engine close up', 'road from car', 'tow truck']], [/\b(?:business(?:es)?|company|companies|offices?)\b/i, ['office building glass', 'empty office desk', 'city skyline morning']],
   [/\b(?:privacy|track\w*|spy\w*|surveillance|vpn)\b/i, ['security camera', 'surveillance monitors', 'window blinds dark', 'fiber optic lights']], [/\b(?:bible|god|faith|church|scripture|jesus|prayer)\b/i, ['open bible pages', 'church interior light', 'sunlight through clouds', 'candles in church']],
   [/\b(?:secrets?|hiding|hidden)\b/i, ['shadow on wall', 'dark hallway', 'fog forest morning', 'candle flame dark']], [/\b(?:warnings?|danger\w*|red flags?)\b/i, ['red warning light', 'stop sign', 'traffic light red', 'storm clouds timelapse']],
-  // Around the house, for how-to videos.
+];
+// Rows for one kind of subject only. "Tool", "drain" and "clean" turn up in every kind of video, so
+// they mean a workshop or a sink only when the whole video is about the house.
+const HOUSE = [
   [/\b(?:sinks?|faucets?|stoppers?|drains?|plumb\w*|leaky|leaking|clog\w*)\b/i, ['kitchen sink', 'faucet water', 'sink drain', 'water drain']], [/\b(?:bathrooms?|showers?|bathtubs?|toilets?|tiles?)\b/i, ['bathroom sink', 'shower water', 'bathroom interior']],
   [/\b(?:tools?|screw\w*|wrench\w*|drills?|drilling|hammers?|pliers|install\w*|repair\w*|diy)\b/i, ['hand tools', 'screwdriver hands', 'drill wood', 'toolbox']], [/\b(?:paint(?:s|ed|ing)?|furniture|shel(?:f|ves)|wood\w*|lumber)\b/i, ['painting wall', 'wood workshop', 'sanding wood', 'paint brush']],
   [/\b(?:cook\w*|recipes?|ovens?|stoves?|frying|bak(?:e|ing)|kitchens?|dinner|meals?)\b/i, ['cooking pan', 'kitchen counter', 'chopping vegetables', 'boiling water']], [/\b(?:coffee|espresso)\b/i, ['coffee cup', 'coffee beans', 'pouring coffee']],
   [/\b(?:clean(?:s|ed|er|ing)?|laundry|wash\w*|soap|sponge|dishes|scrub\w*|sheets?)\b/i, ['washing dishes', 'cleaning sponge', 'laundry machine', 'soap bubbles']], [/\b(?:garden\w*|lawns?|soil|plants?|tomato\w*|flowers?|compost)\b/i, ['garden plants', 'watering garden', 'garden soil', 'green leaves']],
   [/\b(?:dogs?|pupp(?:y|ies))\b/i, ['dog running', 'dog park', 'puppy']], [/\b(?:cats?|kittens?)\b/i, ['cat window', 'cat sleeping', 'kitten']],
 ];
+const SCREENS = [
+  [/\b(?:software|apis?|guis?|interfaces?|code|coding|coders?|scripts?|programs?|programm\w*|frameworks?|automat\w*|developers?|bugs?|debug\w*|tests?|testing|testers?|deploy\w*|endpoints?|functions?)\b/i, ['programming code screen', 'laptop code', 'developer computer', 'computer monitor code']],
+  [/\b(?:keystrokes?|keyboards?|typ(?:e|es|ed|ing)|clicks?|clicked|clicking|mouse|buttons?|screens?|windows?|menus?|users?)\b/i, ['keyboard typing', 'computer mouse', 'laptop typing', 'computer screen']],
+  [/\b(?:requests?|responses?|servers?|databases?|backend|networks?|cloud|data)\b/i, ['server room', 'data center', 'network cables', 'server rack']],
+];
+const ABOUT = {
+  screens: /\b(?:software|apis?|guis?|coding|source code|programm(?:ing|ers?)|python|javascript|java|linux|unit tests?|test automation|automated tests?|frontend|backend|test(?:ing)? frameworks?|(?:web|app) developers?|devops|databases?|debug\w*|open source|github|command line|algorithms?|operating systems?)\b/gi,
+  house: /\b(?:sinks?|faucets?|plumb\w*|leaky|bathrooms?|showers?|bathtubs?|toilets?|kitchens?|screwdrivers?|wrench\w*|drills?|hammers?|pliers|diy|furniture|paint(?:ing|ed)?|lumber|woodwork\w*|recipes?|cook(?:ing|ed)?|ovens?|stoves?|bak(?:e|ing)|laundry|soap|sponge|dishes|garden\w*|lawns?|soil|compost|home (?:repair|improvement)|handyman|appliances?|dogs?|pupp(?:y|ies)|cats?|kittens?|coffee|espresso)\b/gi,
+};
+// What the whole video is about: its title and tags count for more, and one passing word in the script isn't enough.
+export function subjectOf(script) {
+  const top = `${script.title} ${script.tags?.join(' ') ?? ''}`; const all = `${top} ${script.scenes.map((s) => `${s.heading ?? ''} ${(s.items ?? []).join(' ')} ${s.narration}`).join(' ')}`;
+  const count = (re) => new Set((all.match(re) ?? []).map((w) => w.toLowerCase())).size + 2 * new Set((top.match(re) ?? []).map((w) => w.toLowerCase())).size; const n = { screens: count(ABOUT.screens), house: count(ABOUT.house) }; const [first] = Object.entries(n).sort((a, b) => b[1] - a[1]); return first[1] >= 2 ? first[0] : null;
+}
 const COMMON = new Set('about above across after again against ahead almost along already also always among another anybody anyone anything around asked asking away back because been before began behind being below between both bring brings came cannot come comes could does doing done down during each either else ever every everybody everyone everything from gave gets getting give goes going gone good great happen happened happening happens have having hear heard here hers herself himself inside instead into itself just keep kind knew know known last least less like listen little long look looking made make makes making many maybe means might mine more most much must myself need needs never next nobody none nothing often once only onto other others ours over part people person play please pretty probably quite rather really right said same says seem seen sent several shall should show since some somebody someone something sometimes still such sure take taken talk talking tell than that their them themselves then there these they thing things think this those though through told tomorrow tonight took toward tried turn twice under until upon used uses using very want wants watch well went were what when where whether which while whole whose will with within without word words work would wrong year years yes your yours yourself first second third video videos scene today thought better best easy hard minute minutes hour hours half nine closely number numbers actually'.split(' '));
 
 // The words that carry a sentence, for a subject the list above doesn't know.
@@ -87,12 +104,13 @@ export function plainWords(text) { const count = new Map(); for (const [w] of te
 // Up to three searches for a shot, best first, and none when it names nothing a camera can film:
 // that scene keeps its drawing. "used" keeps the same thing from being asked for twice in a row.
 export function searchWords(shots, script) {
+  const subject = subjectOf(script); const rows = subject === 'screens' ? [...SCREENS, ...LOOK.filter(([re]) => !['house', 'car', 'storm', 'gold', 'cat', 'family', 'rocket'].some((w) => re.test(w)))] : subject === 'house' ? [...HOUSE, ...LOOK] : LOOK;
   const used = new Map(); const take = (list) => { const least = Math.min(...list.map((w) => used.get(w) ?? 0)); return list.filter((w) => (used.get(w) ?? 0) === least); };
   return shots.map((shot) => {
-    const scene = script.scenes[shot.scene]; const near = (text, weight) => LOOK.map(([re, list], i) => { const hits = text.match(new RegExp(re.source, 'gi')) ?? []; return hits.length ? { list, score: weight * (1 + 0.25 * (hits.length - 1)) - i * 0.001 } : null; }).filter(Boolean); const all = new Map(); const said = near(shot.text, 3);
+    const scene = script.scenes[shot.scene]; const near = (text, weight) => rows.map(([re, list], i) => { const hits = text.match(new RegExp(re.source, 'gi')) ?? []; return hits.length ? { list, score: weight * (1 + 0.25 * (hits.length - 1)) - i * 0.001 } : null; }).filter(Boolean); const all = new Map(); const said = near(shot.text, 3);
     // What is said right now counts most, then what the scene has on screen. The title of the video says too little about one line.
     for (const { list, score } of [...said, ...near(`${scene.heading} ${(scene.items ?? []).join(' ')}`, 1.2)]) all.set(list, (all.get(list) ?? 0) + score); const best = [...all].sort((a, b) => b[1] - a[1]).map(([list]) => list); const words = [];
-    if (!said.length) { const w = plainWords(shot.text); if (w.length > 1) words.push(w.join(' ')); } for (const list of [...best, ...best.slice(0, 1), ...best.slice(0, 1)]) { const w = take(list.filter((x) => !words.includes(x)))[0]; if (w) words.push(w); if (words.length >= 3) break; }
+    if (!said.length && subject !== 'screens') { const w = plainWords(shot.text); if (w.length > 1) words.push(w.join(' ')); } for (const list of [...best, ...best.slice(0, 1), ...best.slice(0, 1)]) { const w = take(list.filter((x) => !words.includes(x)))[0]; if (w) words.push(w); if (words.length >= 3) break; }
     for (const w of words.slice(0, 1)) used.set(w, (used.get(w) ?? 0) + 1); return words;
   });
 }
@@ -113,6 +131,6 @@ Rules:
 
 Video: ${script.title}
 ${shots.map((s, i) => `${i + 1}${careful[s.scene] ? ' CAREFUL' : ''}: ${JSON.stringify(s.text.slice(0, 400))}`).join('\n')}`;
-  const { text, by } = await writer(prompt, SCHEMA, { fetchImpl }); const data = JSON.parse(text.replace(/^\s*```(?:json)?|```\s*$/g, '')); const out = new Array(shots.length).fill(null);
+  const { text, by } = await writer(prompt, SCHEMA, { fetchImpl, quick: true, small: true }); const data = JSON.parse(text.replace(/^\s*```(?:json)?|```\s*$/g, '')); const out = new Array(shots.length).fill(null);
   for (const s of data.shots ?? []) { const words = (Array.isArray(s.search) ? s.search : []).map((w) => String(w).replace(/[^\p{L}\p{N} -]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)).filter(Boolean).slice(0, 3); if (Number.isInteger(s.n) && s.n >= 1 && s.n <= shots.length) out[s.n - 1] = words; } return { words: out, by };
 }

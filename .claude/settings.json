@@ -1,6 +1,6 @@
 {
   "permissions": {
-    "deny": ["Read(./.env)", "Read(./config/**)", "Read(./data/my-voice/**)", "Read(./data/my-face/**)"],
+    "deny": ["Read(./.env)", "Read(./config/**)", "Read(./data/my-voice/**)", "Read(./data/my-face/**)", "Read(./data/talk/**)", "Read(./data/videos/*/recording/**)"],
     "ask": ["Bash(node cli.js approve:*)", "Bash(node cli.js upload:*)", "Bash(node cli.js resend:*)", "Bash(node cli.js spend:*)"]
   },
   "hooks": {

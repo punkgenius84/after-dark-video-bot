@@ -20,6 +20,9 @@ const KINDS = /\.(js|mjs|json|md|txt|html|css|bat|otf|ttf|woff2|svg|png|jpg|webp
 // Sound and video only from these two places: the look previews the bot drew, and packs with a license beside them.
 const MEDIA = /^(?:dashboard\/looks\/[\w-]+\.mp4|assets\/[\w-]+\/(?:[\w .-]+\/)*[\w .-]+\.(?:mp3|ogg|opus|m4a|wav|flac|mp4))$/;
 
+// The face finder: two models and the program that runs them, from the places named in LICENSES.txt.
+const LOOK = /^assets\/look\/[\w.-]+\.(?:onnx|wasm)$/;
+
 function walk(folder, base = '') {
   return fs.readdirSync(folder, { withFileTypes: true }).flatMap((f) => { const name = `${base}${f.name}`; if (!base && NEVER.has(f.name)) return []; if (f.isSymbolicLink()) return [{ name, link: true }]; return f.isDirectory() ? walk(path.join(folder, f.name), `${name}/`) : [{ name }]; });
 }
@@ -31,7 +34,7 @@ export function collect(root) {
     if (link) { problems.push(`${name}: a link to somewhere else`); continue; }
     if (name === '.env' || (first === 'config' && name !== 'config/README.txt')) { problems.push(`${name}: private. Make the release from a clean copy, not from the folder you use`); continue; }
     if (first === 'my-scripts' && !EXAMPLES.has(name.slice(11))) { problems.push(`${name}: not one of the example scripts. If it should be public, add it to EXAMPLES in tools/release-lib.mjs`); continue; }
-    if (!KINDS.test(name) && !MEDIA.test(name)) { problems.push(`${name}: a kind of file that isn't released`); continue; }
+    if (!KINDS.test(name) && !MEDIA.test(name) && !LOOK.test(name)) { problems.push(`${name}: a kind of file that isn't released`); continue; }
     if (badPath(name)) { problems.push(`${name}: a name the updater refuses`); continue; }
     files.push({ name, data: fs.readFileSync(path.join(root, ...name.split('/'))), zip: !NOT_IN_ZIP.has(first) && name !== 'test/release-tools.test.js' });
   }
@@ -51,9 +54,10 @@ export function scan(files, privateWords = []) {
   const problems = []; const words = privateWords.map((w) => w.trim()).filter((w) => w.length > 2).map((w) => [`a private word (${w[0]}…)`, new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu')]);
   for (const { name, data } of files) {
     if (/\.(jpg|png|webp)$/.test(name)) { if (data.includes('Exif\0\0') || data.includes('http://ns.adobe.com/xap') || /tEXt|iTXt|eXIf/.test(data.toString('latin1', 0, 4096))) problems.push(`${name}: the picture has hidden notes in it (camera, place or program). Save it without them`); continue; }
-    if (/\.(otf|ttf|woff2)$/.test(name) || MEDIA.test(name)) continue; const text = data.toString('utf8'); const lines = text.split('\n');
+    if (/\.(otf|ttf|woff2)$/.test(name) || MEDIA.test(name) || LOOK.test(name)) continue; const text = data.toString('utf8'); const lines = text.split('\n');
     const test = name.startsWith('test/'); // the tests hold made-up keys on purpose, and those say so
-    lines.forEach((l, i) => {
+    lines.forEach((line, i) => {
+      const l = line.replaceAll('9007199254740992', ''); // the biggest whole number a program counts to, not a card
       for (const [what, find] of [...SECRETS, ...words]) if (find.test(l) && !(test && /made.?up|fake|FAKE|not-real|xxxx/i.test(l))) problems.push(`${name}:${i + 1}: ${what}`);
       if (name !== 'package-lock.json' && !/LICENSE/.test(name)) for (const m of l.match(MAIL) ?? []) if (!MAIL_OK.test(m) && !PACKAGE.test(m)) problems.push(`${name}:${i + 1}: an e-mail address`);
     });

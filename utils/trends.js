@@ -133,7 +133,7 @@ async function nameThem(db, rows, { now, fetchImpl, pick, language, patience = P
   try {
     const writer = await pick({ fetchImpl }); if (!writer) return null; nowAt(db, 'naming', left.length);
     while (left.length) {
-      const some = left.slice(0, NAMED); left = left.slice(NAMED); let timer; const asked = Promise.resolve(writer(namesPrompt(some, language), NAMES, { fetchImpl, quick: true })).then(({ text }) => keepNames(db, some, text, now));
+      const some = left.slice(0, NAMED); left = left.slice(NAMED); let timer; const asked = Promise.resolve(writer(namesPrompt(some, language), NAMES, { fetchImpl, quick: true, small: true })).then(({ text }) => keepNames(db, some, text, now));
       asked.catch(() => {}); // it may still fail after nobody waits for it anymore
       try { await Promise.race([asked, new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('no answer in time'), { why: 'slow' })), Math.max(1, until - Date.now())); })]); } finally { clearTimeout(timer); }
       nowAt(db, 'naming', left.length);

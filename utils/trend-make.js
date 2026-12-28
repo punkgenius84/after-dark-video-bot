@@ -27,13 +27,13 @@ export async function canMake({ settings = loadSettings(), fetchImpl = fetch, vo
 
 // The rows, looked up now when there are none or they are older than 3 hours. A look that is already
 // running somewhere else is waited for, so two presses don't use two searches.
-async function rowsNow({ db, need, now, youtube, fetchImpl, onProgress }) {
+async function rowsNow({ db, need, now, youtube, fetchImpl, onProgress, again = false }) { // again: the names were asked for a moment ago
   for (let i = 0; working(db) && i < 150; i += 1) { if (!i) say('Waiting for the look that is already running'); await nap(1200); }
   const list = () => listTrends({ db, now: now(), full: true }); let had = list(); const enough = had.rows.length && (need ? had.rows.some((r) => r.key === need) : had.looked && now() - had.looked < FRESH); const ask = { db, now: now(), full: true, youtube, fetchImpl };
   if (!enough && !need) {
     onProgress('Looking for trends', 0); say('Asking YouTube what is being watched on your topics'); had = await findTrends(ask); if (!had.rows.length) throw new UserError(had.problem?.text ?? 'Nothing with 2,000 views or more came up on your topics in the last 7 days. Add a wider topic on Trends, then press again.', 'no_trend');
     if (had.problem) say(had.problem.text);
-  } else if (had.rows.some((r) => r.by === 'title' && (!need || r.key === need))) { onProgress('Looking for trends', 0); try { had = await findTrends({ ...ask, names: true, patience: 60000 }); } catch (error) { if (error.code !== 'busy') throw error; } }
+  } else if (!again && had.rows.some((r) => r.by === 'title' && (!need || r.key === need))) { onProgress('Looking for trends', 0); try { had = await findTrends({ ...ask, names: true, patience: 60000 }); } catch (error) { if (error.code !== 'busy') throw error; } }
   return had;
 }
 
@@ -48,16 +48,17 @@ async function findPages({ subject, search, language, fetchImpl, readOptions, no
   const said = news.length > 1 ? null : news.length ? `Only one news page from the last month was found on this${rest ? `. The rest comes from ${rest}` : ''}.` : `No news page from the last month was found on this. The facts come from ${rest}.`; return { sources, said, news: news.length };
 }
 
-export async function prepareTrend({ db, key, subject, take, sources: given = [], length, shape, settings = loadSettings(), now = Date.now, youtube, fetchImpl = fetch, readOptions = {}, onProgress = () => {}, orNext = false, skip = new Set() }) {
+export async function prepareTrend({ db, key, subject, way = null, not = [], take, sources: given = [], length, shape, settings = loadSettings(), now = Date.now, youtube, fetchImpl = fetch, readOptions = {}, onProgress = () => {}, orNext = false, skip = new Set() }) {
   const mode = factMode(settings.factCheck); const began = Date.now();
   const own = subject === undefined || subject === '' ? null : checkSubject(subject); const pages = checkPages(given); if (!await pickWriter({ fetchImpl })) throw new UserError(NO_WRITER, 'no_writer');
   let rows; onProgress('Picking a trend', 0);
   if (own && !key) { const examples = [{ id: '', title: own, seconds: null }]; const name = plainName({ topic: own, examples }); rows = [{ key: null, topic: own, subject: own, examples, ...name, look: pickLook({ title: own, style: name.style, recent: recentLooks(db.videos()), settings }).id, titles: [] }].map((r) => ({ ...r, subject: own })); }
   else {
-    const list = await rowsNow({ db, need: key, now, youtube, fetchImpl, onProgress }); const all = list.rows.map(({ more, ...r }) => ({ ...r, ...more }));
-    if (key) { const one = all.filter((r) => r.key === key || r.ids.includes(key)).slice(0, 1); rows = orNext ? [...one, ...all.filter((r) => !r.made && !one.includes(r))].slice(0, TRIES) : one; if (!one.length) throw new UserError('That one isn\'t on the list anymore. Open Trends, look again and pick one.', 'not_found'); }
+    const list = await rowsNow({ db, need: key, now, youtube, fetchImpl, onProgress, again: skip.size > 0 }); const all = list.rows.map(({ more, ...r }) => ({ ...r, ...more }));
+    if (key) { const one = all.filter((r) => r.key === key || r.ids.includes(key)).slice(0, 1); rows = orNext ? [...one, ...all.filter((r) => !r.made && !one.includes(r) && !not.includes(r.key))].slice(0, TRIES) : one; if (!one.length) throw new UserError('That one isn\'t on the list anymore. Open Trends, look again and pick one.', 'not_found'); }
     else { const open = all.filter((r) => !r.made); rows = [...open.filter((r) => r.by === 'ai'), ...open.filter((r) => r.by !== 'ai')].slice(0, pages.length ? 1 : TRIES); if (!rows.length) throw new UserError('You already made a video close to everything on the list. Add another topic on Trends, or pick a row there yourself.', 'no_trend'); }
   }
+  if (way) rows = rows.map((r, i) => (i ? r : { ...r, style: { ...r.style, kind: way } })); // how the owner wants this one told
   const total = rows.length; rows = rows.filter((r) => !skip.has(r.key)); let yours = null; let last = null; let tried = 0; for (const row of rows) {
     if (tried && Date.now() - began > PATIENCE) break; tried += 1; const more = !own && (!key || orNext);
     const about = own ?? row.subject; say(row && row.by === 'title' && !own ? 'Picked the next trend on your list' : `Picked: ${about}`); tell({ title: about, trend: row.key });
@@ -68,7 +69,7 @@ export async function prepareTrend({ db, key, subject, take, sources: given = []
     if (yours) { if (!mine && !found) throw new UserError(`None of your pages could be read: ${yours.map((s) => `${s.url} (${s.error})`).join(', ')}. Try another page.`, 'no_research'); const had = new Set(yours.map((s) => s.url)); found = { sources: [...yours, ...(found?.sources ?? []).filter((s) => !had.has(s.url))].slice(0, Math.max(5, yours.length)), said: mine ? null : found.said }; }
     const loose = mayKnow(mode, level, mine > 0 || (found?.news ?? 0) > 1);
     if (!found && !loose) { last = level; say(`No page to take facts from was found on: ${about}`); continue; }
-    found ??= { sources: [], said: null }; if (loose) found.said = null; // the finished video says how it was written
+    found ??= { sources: [], said: null }; if (loose) found.said = null; /* the finished video says how it was written */ const shut = yours?.filter((s) => !s.text).length ?? 0; if (shut) found.said = [found.said, shut === 1 ? 'One of the pages you gave couldn\'t be opened.' : `${shut} of the pages you gave couldn't be opened.`].filter(Boolean).join(' ');
     const good = found.sources.filter((s) => s.text); const line = good.length ? pagesLine(good, now()) : 'No page needed'; tell({ did: { sources: line } }); say(good.length ? `Found ${line}` : mode === 'off' ? 'The fact check is off, so no page was looked for' : 'No page was found, and this everyday subject can be written without one'); if (found.said) say(found.said); if (good.some((s) => s.from === 'GDELT')) note('News pages found with the GDELT Project, https://www.gdeltproject.org');
     if (settings.trendWatch === true) onProgress('Watching how it is made', 0); const feel = await feelOf({ row, settings, fetchImpl }); say(feel.said); tell({ did: { energy: shortFeel(feel.style.words) } }); say(`Feel to match: ${feel.style.words}`);
     return { topic: about, angle: (String(take ?? '').trim() || row.takes[0] || '').slice(0, 2000), length: length ?? (shape === 'short' ? 'short' : row.length), sources: found.sources, said: found.said, loose, level, more, style: feel.style, questions: feel.questions, titles: row.titles, look: settings.trendLook === 'mine' ? settings.theme : AUTO, lean: key ? row.look : null, trend: { key: row.key, subject: !own && row.by === 'title' ? row.called : about, style: feel.style.words } };

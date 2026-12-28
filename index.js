@@ -27,6 +27,9 @@ import { setupRoutes } from './utils/setup-routes.js';
 import { factMode } from './utils/fact-mode.js';
 import { trendsRoutes } from './utils/trends-routes.js';
 import { DailyTrends } from './schedules/daily-trends.js';
+import { WeekRunner } from './schedules/week-runner.js';
+import { weekRoutes } from './utils/week-routes.js';
+import { weekLine } from './utils/week.js';
 import { mediaRoutes } from './utils/media-routes.js';
 import { soundRoutes } from './utils/sound-routes.js';
 import { checkSound, soundArgs } from './utils/sound-choices.js';
@@ -35,7 +38,9 @@ import { shortFrames, shortsRoutes } from './utils/shorts-routes.js';
 import { openingRoutes } from './utils/opening-routes.js';
 import { channelRoutes } from './utils/channel-routes.js';
 import { forgetNumbers } from './utils/channel.js';
+import { spanishRoutes } from './utils/spanish-routes.js';
 import { footageApi, footageFiles } from './utils/footage-routes.js';
+import { askParts } from './utils/ask-routes.js';
 import { planArgs } from './utils/media-plan.js';
 import { releaseApi, ReleaseJobs, releasePages } from './utils/release-parts.js';
 import { worked } from './utils/update-files.mjs';
@@ -44,7 +49,7 @@ import { Logger, UserError } from './utils/logger.js';
 const log = new Logger('dashboard');
 const VERSION = JSON.parse(fs.readFileSync(path.join(paths.root, 'package.json'), 'utf8')).version;
 const FONTS = ['Inter-Medium.otf', 'Inter-Bold.otf', 'ChakraPetch-SemiBold.woff2', 'ChakraPetch-Bold.woff2'];
-const FILES = { 'making.jpg': 'image/jpeg', 'video.mp4': 'video/mp4', 'thumbnail.jpg': 'image/jpeg', 'thumbnail-1.jpg': 'image/jpeg', 'thumbnail-2.jpg': 'image/jpeg', 'thumbnail-3.jpg': 'image/jpeg', 'thumbnail-own.jpg': 'image/jpeg', 'wave.json': 'application/json', 'contact-sheet.jpg': 'image/jpeg', 'captions.srt': 'text/plain; charset=utf-8', 'script.md': 'text/plain; charset=utf-8', 'sound-credits.txt': 'text/plain; charset=utf-8', 'paste-into-youtube.txt': 'text/plain; charset=utf-8' };
+const FILES = { 'making.jpg': 'image/jpeg', 'video.mp4': 'video/mp4', 'thumbnail.jpg': 'image/jpeg', 'thumbnail-1.jpg': 'image/jpeg', 'thumbnail-2.jpg': 'image/jpeg', 'thumbnail-3.jpg': 'image/jpeg', 'thumbnail-own.jpg': 'image/jpeg', 'wave.json': 'application/json', 'contact-sheet.jpg': 'image/jpeg', 'captions.srt': 'text/plain; charset=utf-8', 'captions.es.srt': 'text/plain; charset=utf-8', 'script.md': 'text/plain; charset=utf-8', 'sound-credits.txt': 'text/plain; charset=utf-8', 'paste-into-youtube.txt': 'text/plain; charset=utf-8' };
 
 // Making and uploading run in their own process, so the page stays quick and a
 // crash in a render can't take the dashboard down.
@@ -91,7 +96,7 @@ async function voiceSample(voice, say = null) {
   return file;
 }
 
-export function createApp({ db, jobs, token, port, sample = voiceSample, setup = {}, trends = {}, footage = {}, sound = {}, shorts = {}, channel = {}, openings = {}, release = new ReleaseJobs({ db, current: VERSION }), publisher = new PublishingSchedulingAgent({ db }), analytics = new AnalyticsOptimizationAgent({ db }) }) {
+export function createApp({ db, jobs, token, port, sample = voiceSample, setup = {}, trends = {}, week = {}, footage = {}, sound = {}, shorts = {}, channel = {}, openings = {}, asks = {}, release = new ReleaseJobs({ db, current: VERSION }), publisher = new PublishingSchedulingAgent({ db }), analytics = new AnalyticsOptimizationAgent({ db }) }) {
   const app = express(); app.disable('x-powered-by');
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   app.use((req, res, next) => {
@@ -106,7 +111,7 @@ export function createApp({ db, jobs, token, port, sample = voiceSample, setup =
   app.get('/', (req, res) => { res.type('html').send(fs.readFileSync(path.join(page, 'index.html'), 'utf8').replace('{{TOKEN}}', token)); });
   app.get('/app.js', (req, res) => { res.sendFile(path.join(page, 'app.js')); });
   app.get('/style.css', (req, res) => { res.sendFile(path.join(page, 'style.css')); });
-  for (const f of ['facts.js', 'look-picker.js', 'look-picker.css', 'trends.js', 'trends.css', 'thumbnail.js', 'thumbnail.css', 'footage.js', 'footage.css', 'sound.js', 'sound.css', 'shorts.js', 'boring.js', 'shorts.css', 'openings.js', 'openings.css', 'channel.js', 'channel.css']) app.get(`/${f}`, (req, res) => { res.sendFile(path.join(page, f)); });
+  for (const f of ['facts.js', 'look-picker.js', 'look-picker.css', 'trends.js', 'trends.css', 'week.js', 'week.css', 'thumbnail.js', 'thumbnail.css', 'footage.js', 'footage.css', 'sound.js', 'sound.css', 'shorts.js', 'boring.js', 'shorts.css', 'openings.js', 'openings.css', 'channel.js', 'channel.css', 'spanish.js', 'spanish.css']) app.get(`/${f}`, (req, res) => { res.sendFile(path.join(page, f)); });
 
   app.use(releasePages());
   app.get('/captions/:name', (req, res) => { if (!/^(?:pop|marker|big|sing|clean)\.(?:jpg|webp)$/.test(req.params.name)) throw new UserError('No such file.', 'not_found'); res.set('Cache-Control', 'max-age=86400'); res.sendFile(path.join(page, 'captions', req.params.name)); });
@@ -117,24 +122,24 @@ export function createApp({ db, jobs, token, port, sample = voiceSample, setup =
     const given = Buffer.from(req.get('X-Agent-Key') ?? '');
     if (given.length !== secret.length || !crypto.timingSafeEqual(given, secret)) { res.status(403).json({ error: 'Reload the dashboard page.' }); return; } next();
   });
-  const json = express.json({ limit: '100kb' }); api.use((req, res, next) => (req.path === '/setup/take' ? next() : json(req, res, next))); // a recording comes as it is
+  const json = express.json({ limit: '100kb' }); const long = express.json({ limit: '6mb' }); api.use('/talk/prices', long); api.use((req, res, next) => (req.path === '/setup/take' ? next() : json(req, res, next))); // a recording comes as it is
   api.use('/setup', setupRoutes({ jobs, onSignOut: () => forgetNumbers(db), ...setup })); api.use('/looks', lookApi());
   api.use('/sound', soundRoutes({ jobs, ...sound }));
-  api.use('/trends', trendsRoutes({ db, jobs, ...trends })); api.use(thumbnailRoutes({ db })); const film = { db, jobs, plans: new Map(), pictures: new Map(), ...footage }; api.use('/footage', footageApi(film)); app.use('/footage', footageFiles(film)); api.use(shortsRoutes({ db, jobs, ...shorts })); api.use(openingRoutes({ db, jobs, sample, ...openings })); api.use('/channel', channelRoutes({ db, ...channel }));
-  api.use(releaseApi({ db, jobs, release }));
+  api.use('/trends', trendsRoutes({ db, jobs, ...trends })); api.use('/week', weekRoutes({ db, jobs, ...week })); api.use(thumbnailRoutes({ db })); const film = { db, jobs, plans: new Map(), pictures: new Map(), ...footage }; api.use('/footage', footageApi(film)); app.use('/footage', footageFiles(film)); api.use(shortsRoutes({ db, jobs, ...shorts })); api.use(openingRoutes({ db, jobs, sample, ...openings })); api.use('/channel', channelRoutes({ db, ...channel }));
+  api.use(releaseApi({ db, jobs, release })); api.use(spanishRoutes({ db, jobs })); const heyAi = askParts({ db, jobs, more: asks }); api.use(heyAi.api); app.use(heyAi.files);
   const need = (id) => { const v = db.video(id); if (!v) throw new UserError('That video is gone.', 'not_found'); return v; };
 
   api.get('/state', (req, res) => {
     clearStale(db); const s = loadSettings();
     const scripts = scriptFiles();
-    res.json({ version: VERSION, youtube: signedIn(), videos: db.videos().map(({ upload_url: _, facts, details, ...v }) => ({ ...v, news: goodNews(v.missing), face: details?.face ?? null, seconds: details?.seconds ?? null, format: details?.format ?? null, step: details?.step ?? null, choose: details?.choose ?? null, voice: details?.voice ?? null, factsLine: facts?.figures ? factsLine(facts) : null, needsReview: Boolean(facts?.needsReview) })), topics: db.topics(), scripts, about: scripts.map((f) => ({ ...aboutScript(f), look: botLook(db, s, f) })), autoLook: botLook(db, s), themes: LOOK_IDS, looks: aboutLooks(s), faces: FACES.map((kind) => ({ kind, problem: faceProblem(kind) })), job: jobs.current, lastJob: jobs.last, voices: [...(myVoiceProblem() ? [] : ['mine']), ...(kokoroReady() ? Object.keys(KOKORO_VOICES) : []), ...(process.platform === 'win32' ? ['windows'] : [])], settings: { voice: s.voiceEngine === 'auto' || s.voiceEngine === 'kokoro' ? s.voice : s.voiceEngine, face: s.face, theme: s.theme, format: s.format, channelName: s.channelName, madeForKids: s.declareMadeForKids, paidPromotion: s.declarePaidPromotion, autoDraftCron: s.autoDraftCron, factCheck: factMode(s.factCheck) } });
+    res.json({ version: VERSION, week: weekLine(db), youtube: signedIn(), videos: db.videos().map(({ upload_url: _, facts, details, ...v }) => ({ ...v, news: goodNews(v.missing), face: details?.face ?? null, seconds: details?.seconds ?? null, format: details?.format ?? null, step: details?.step ?? null, choose: details?.choose ?? null, voice: details?.voice ?? null, factsLine: facts?.figures ? factsLine(facts) : null, needsReview: Boolean(facts?.needsReview) })), topics: db.topics(), scripts, about: scripts.map((f) => ({ ...aboutScript(f), look: botLook(db, s, f) })), autoLook: botLook(db, s), themes: LOOK_IDS, looks: aboutLooks(s), faces: FACES.map((kind) => ({ kind, problem: faceProblem(kind) })), job: jobs.current, lastJob: jobs.last, voices: [...(myVoiceProblem() ? [] : ['mine']), ...(kokoroReady() ? Object.keys(KOKORO_VOICES) : []), ...(process.platform === 'win32' ? ['windows'] : [])], settings: { voice: s.voiceEngine === 'auto' || s.voiceEngine === 'kokoro' ? s.voice : s.voiceEngine, face: s.face, theme: s.theme, format: s.format, channelName: s.channelName, madeForKids: s.declareMadeForKids, paidPromotion: s.declarePaidPromotion, autoDraftCron: s.autoDraftCron, factCheck: factMode(s.factCheck) } });
   });
   api.get('/doctor', async (req, res) => { res.json(await doctor()); });
   api.get('/videos/:id', (req, res) => {
     const v = need(req.params.id); const file = path.join(v.folder, 'youtube.json');
     const { plan, ...details } = v.details ?? {}; // the plan is long, and script.md has it
     const seen = v.status === 'uploaded' ? Object.fromEntries(Object.keys(EXTRAS).map((k) => [k, extraFile(v, k)?.seen ?? null])) : null; // names the exact files the page shows
-    res.json({ ...v, details, openings: openingsOf(v), news: goodNews(v.missing), seen, upload_url: undefined, youtube: fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null, stats: v.youtube_id ? db.stats(v.youtube_id) : [] });
+    res.json({ ...v, details, openings: openingsOf(v), asks: { list: fs.existsSync(path.join(v.folder, 'asks.json')), again: v.status === 'draft' && fs.existsSync(path.join(v.folder, 'plan.json')) }, news: goodNews(v.missing), seen, upload_url: undefined, youtube: fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null, stats: v.youtube_id ? db.stats(v.youtube_id) : [] });
   });
   api.post('/make', (req, res) => {
     const { script, topic, angle = '', sources = [], format, theme, length, voice, face, footage: clips, media, pickOpening, sound } = req.body ?? {}; const own = planArgs(media); const args = ['make', ...own.args, ...soundArgs(sound)];
@@ -199,8 +204,8 @@ if (import.meta.main ?? (process.argv[1] && path.resolve(process.argv[1]) === pa
     if (error) { log.error(error.code === 'EADDRINUSE' ? `Port ${port} is taken. Is the agent already running? Or set another PORT in .env.` : error.message); if (error.code === 'EADDRINUSE' && process.env.OPEN_PAGE) openBrowser(`http://localhost:${port}`); process.exit(1); }
     log.ok(`Dashboard: http://localhost:${port}   (Ctrl+C stops it)`); if (process.env.OPEN_PAGE) openBrowser(`http://localhost:${port}`);
   });
-  const automation = new DailyAutomation({ db, jobs }); automation.start(loadSettings()); const daily = new DailyTrends({ db, jobs }).start();
+  const automation = new DailyAutomation({ db, jobs }); automation.start(loadSettings()); const daily = new DailyTrends({ db, jobs }).start(); const weekly = new WeekRunner({ db, jobs }).start();
   release.start();
-  const stop = (code = 0) => { release.stop(); automation.stop(); daily.stop(); jobs.stop(); server.close(() => { db.close(); process.exit(code); }); server.closeAllConnections(); };
+  const stop = (code = 0) => { release.stop(); automation.stop(); daily.stop(); weekly.stop(); jobs.stop(); server.close(() => { db.close(); process.exit(code); }); server.closeAllConnections(); };
   process.on('SIGINT', () => stop()); process.on('SIGTERM', () => stop());
 }

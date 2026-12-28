@@ -9,7 +9,9 @@ import { UserError } from './logger.js';
 export const FACT_MODES = ['auto', 'on', 'off'];
 export function factMode(value) { const v = value ?? 'auto'; if (!FACT_MODES.includes(v)) throw new UserError('The fact check can be auto, on or off.'); return v; }
 
-const NEWS = /\b(?:breaking|news|latest|announc\w*|just (?:happened|said|dropped|announced|confirmed)|yesterday|this (?:week|month|year)|last (?:night|week|month|year)|arrest\w*|charged with|lawsuits?|sued|sues|hacked|breach\w*|leaked|banned|recall(?:s|ed)?|elections?|president|congress|senate|minister|parliament|war|wars|killed|died|dies|shooting|earthquakes?|hurricanes?|predict\w*|prophe\w*|warns?|warned|claims?|claimed|says|said|accus\w*|alleg\w*|scandal|happened to|shutting down|shut(?:s)? down|release date|rumou?rs?|wildfires?|erupt\w*|crash(?:es|ed|ing) (?:in|into|on)|super bowl|world cup|who won|step(?:s|ped)? down|explained why|exposed|layoffs?|strikes?|protest\w*|resign\w*|20[2-9]\d)\b/i;
+const NEWS = /\b(?:breaking|news|announc\w*|just (?:happened|said|dropped|announced|confirmed)|yesterday|last (?:night|week|month|year)|arrest\w*|charged with|lawsuits?|sued|sues|hacked|breach\w*|leaked|banned|recall(?:s|ed)?|elections?|congress|senate|minister|parliament|killed|died|dies|shooting|earthquakes?|hurricanes?|says|said|accus\w*|alleg\w*|scandal|happened to|shutting down|shut(?:s)? down|rumou?rs?|wildfires?|erupt\w*|crash(?:es|ed|ing) (?:in|into|on)|who won|step(?:s|ped)? down|layoffs?|protest\w*|resign\w*)\b/i;
+// Softer signs: somebody or something real, or recent. It looks for a page then, but with the check off it can go without.
+const REAL = /\b(?:latest|this (?:week|month|year)|president|war|wars|predict\w*|prophe\w*|warns?|warned|claims?|claimed|release date|super bowl|world cup|explained why|exposed|strikes?|20[2-9]\d)\b/i;
 const CARE = new RegExp(`\\b(?:${[
   'health\\w*|medic(?:al|ine|ines|ation|ations)|doctors?|diseases?|cancer|diabet\\w*|symptoms?|cures?|treatments?|pills?|drugs?|dos(?:e|es|age|ing)|vitamins?|supplements?|vaccin\\w*|pregnan\\w*|bab(?:y|ies)|diets?|fasting|weight loss|lose weight|blood|heart attack|pain|allerg\\w*|depress\\w*|anxiety|adhd|autis\\w*|suicid\\w*|detox\\w*|remed(?:y|ies)|heals?|healing|infect\\w*|virus(?:es)?',
   'money|invest\\w*|stocks?|crypto\\w*|bitcoin|btc|xrp|ethereum|tokens?|coins?|wallets?|bank(?:s|ing)?|loans?|mortgages?|credit|debts?|tax(?:es)?|irs|insurance|retire\\w*|401k|inflation|interest rates?|fed|fdic|dollars?|income|profits?|refunds?|social security|medicare|benefits',
@@ -25,17 +27,17 @@ const CARE = new RegExp(`\\b(?:${[
   'iphones?|tesla|boeing|titanic|iran|israel|gaza|ukrain\\w*|russia\\w*|china|taiwan|north korea|trump|biden|harris|elon musk|holocaust|slavery|epstein|serial killers?|murder\\w*|missing|cults?|islam\\w*|muslims?|jew(?:s|ish)?|christian\\w*|catholic\\w*|bible|god|end times|prophec(?:y|ies)|trans|black people|black americans|white people|immigrants?|chemtrails?|flat earth|ufos?|aliens?|moon landing|land on the moon',
 ].join('|')})\\b`, 'i');
 
-// 'news', 'care' or 'everyday'. A feel of news or a claim counts, whatever the words are. Two
+// 'news', 'care', 'real' or 'everyday'. A feel of news or a claim counts, whatever the words are. Two
 // names in a row in a plain sentence, like Dana Reyes, mean it is about somebody.
 export function levelOf(text, style = null) {
   const t = String(text ?? '').normalize('NFKC'); if (style?.kind === 'news' || style?.claim || NEWS.test(t)) return 'news'; const words = t.match(/[\p{L}][\p{L}'’]*/gu) ?? []; const capped = words.slice(1).filter((w) => /^\p{Lu}\p{Ll}/u.test(w)).length;
-  if (words.length > 3 && capped <= words.length / 3 && /(?<=\p{Ll},? )\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+/u.test(t)) return 'news'; return CARE.test(t) ? 'care' : 'everyday';
+  if (words.length > 3 && capped <= words.length / 3 && /(?<=\p{Ll},? )\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+/u.test(t)) return 'real'; return CARE.test(t) ? 'care' : REAL.test(t) ? 'real' : 'everyday';
 }
 export const needsPage = (mode, level) => (mode === 'on' ? true : mode === 'off' ? level === 'news' : level !== 'everyday');
 // Whether the writer may use what it knows. Not when real pages about the subject were found, and never when a page is needed.
 export const mayKnow = (mode, level, solid) => !needsPage(mode, level) && !solid;
 
-export const WHY = { news: 'it\'s about something that happened or something somebody said, and the AI can\'t know that by itself', care: 'it touches money, health, law, crime or safety' };
+export const WHY = { news: 'it\'s about something that happened or something somebody said, and the AI can\'t know that by itself', real: 'it\'s about something recent, or about a real person, company or product', care: 'it touches money, health, law, crime or safety' };
 export const noPage = (level, mode) => `I found no page to take the facts from, and this one needs one because ${mode === 'on' ? 'your fact check is set to On' : WHY[level] ?? WHY.care}. ${mode === 'on' ? 'Set it to Automatic, or paste' : 'Paste'} the address of an article about it, or pick another subject.`;
 
 // The line that goes with the finished video.

@@ -16,6 +16,8 @@ export const PACKS = {
   copy: { name: 'voice copier', folder: 'sherpa-onnx-pocket-tts-2026-01-26', url: `${RELEASE}/tts-models/sherpa-onnx-pocket-tts-2026-01-26.tar.bz2`, sha256: 'cb2eab02aa70db813129d6d601cd5134ab0fcf55b557d0ee12460f2332200321', mb: 168, needs: ['lm_flow.onnx', 'lm_main.onnx', 'encoder.onnx', 'decoder.onnx', 'text_conditioner.onnx', 'vocab.json', 'token_scores.json', 'LICENSE'] },
   copyfast: { name: 'quicker voice copier', folder: 'sherpa-onnx-pocket-tts-int8-2026-01-26', url: `${RELEASE}/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2`, sha256: 'f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293', mb: 94, needs: ['lm_flow.int8.onnx', 'lm_main.int8.onnx', 'encoder.onnx', 'decoder.int8.onnx', 'text_conditioner.onnx', 'vocab.json', 'token_scores.json', 'LICENSE'] },
   listener: { name: 'listen-back checker', folder: 'sherpa-onnx-whisper-base.en', url: `${RELEASE}/asr-models/sherpa-onnx-whisper-base.en.tar.bz2`, sha256: '475bc7052ce299c007f6d5d5407ba8601f819a2867f6eecee510ed17df581542', mb: 199, needs: ['base.en-encoder.int8.onnx', 'base.en-decoder.int8.onnx', 'base.en-tokens.txt'] },
+  // Says when each word is spoken, for "hey AI". From NVIDIA, CC BY 4.0. Its archive starts every name with "./".
+  timer: { name: 'word timer', folder: 'sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8', url: `${RELEASE}/asr-models/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8.tar.bz2`, sha256: 'f628312e9fdf8686374cb01a69425c41732529d540860311f16f37cbc32cfe9b', mb: 108, dot: './', needs: ['encoder.int8.onnx', 'decoder.int8.onnx', 'joiner.int8.onnx', 'tokens.txt'] },
 };
 export const packFile = (key, name) => path.join(paths.models, PACKS[key].folder, name);
 export const hasPack = (key) => PACKS[key].needs.every((f) => fs.existsSync(packFile(key, f)));
@@ -37,7 +39,7 @@ export async function installPack(key, { fetchImpl = fetch, print = console.log,
     // Windows 11 has its own tar. Name it in full, because Git's tar misreads "C:".
     const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
     // Into its own folder first, so closing the window halfway can't leave a broken voice behind.
-    fs.mkdirSync(half); await run(tar, ['-xjf', archive, '-C', half, ...pack.needs.map((n) => `${pack.folder}/${n}`)]);
+    fs.mkdirSync(half); await run(tar, ['-xjf', archive, '-C', half, ...pack.needs.map((n) => `${pack.dot ?? ''}${pack.folder}/${n}`)]);
     if (!pack.needs.every((n) => fs.existsSync(path.join(half, pack.folder, n)))) throw new Error('some files are missing after unpacking');
     fs.rmSync(path.join(paths.models, pack.folder), { recursive: true, force: true }); fs.renameSync(path.join(half, pack.folder), path.join(paths.models, pack.folder));
     print(`The ${pack.name} is ready.`);

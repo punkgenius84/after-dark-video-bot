@@ -1,5 +1,17 @@
 # What changed
 
+## 2.6
+- **Say "hey AI" while you talk.** Record your voice or yourself on camera, and ask for things out loud: a law, a price chart for any day, a clip, a picture, a number, a government page, or your own file. The bot cuts those words out and puts it on the screen at that spot. It's on Make, under **My recording**. You can type it in a script too, or add something to a finished video.
+- **Nothing covers your face.** With a video of you, things go beside you, or the screen is split. Full screen only when you ask for it.
+- **You look it over first.** One list shows everything it heard and found. Change it, take it out, or add more. Every law waits for your yes, and its words come from the official federal or Florida page.
+- **Old prices.** Charts for Bitcoin and Ethereum go back to June 2021. For other coins you can use a price file of your own.
+- Listening works on your PC and nothing you record leaves it. The first time it downloads about 300 MB.
+- **Your week.** Plan up to seven videos at once, on the new Week page, and have them made one after another. Fill the days with your own ideas and scripts, or let Trends do it. Swap, change or drop any day. Nothing goes on YouTube until you approve it and press Upload.
+- **Spanish subtitles.** Open a finished video and pick who writes them: your free Gemini key, or a free translator on your PC. You see the Spanish beside the English, with a mark where something doesn't match. Fix it, approve it, and it goes to YouTube with the video, or to one that is already up. It's a machine translation and says so. Off until you turn it on.
+- **The fact check holds back less.** With it off, a subject that only names a product or a year isn't treated as news anymore. If a page you gave can't be opened, the video says so.
+- **Smarter free Gemini.** Scripts are written by Google's newest free models, Helium and Hydrogen, first. Small jobs go to a simpler one, so the good ones last longer. When a simpler one had to write your script, the video's page says so and why.
+- **Clip searches follow the subject.** A video about software looks for screens, code and keyboards, not houses and screwdrivers. When nothing fits, the scene stays drawn. If the line to Gemini drops, it tries once more.
+
 ## 2.5.1
 - **You choose how strict the fact check is.** It's on Make under "What it says", and on Trends under the big button: Automatic, On or Off. It's saved at once and counts for every video, also the daily draft.
 - **Everyday subjects don't need a page anymore.** On Automatic, the standard, a subject like fixing a sink can be written from what the AI knows, without figures, prices, quotes or studies. News, money, health, law, crime and anything risky still need a page. A video written without a page says so beside Approve.

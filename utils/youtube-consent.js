@@ -7,12 +7,13 @@ import { loadSettings, paths, saveSettings } from './config.js';
 import { getAuth, signedIn } from './youtube-auth.js';
 import { Logger, UserError } from './logger.js';
 
-const log = new Logger('youtube'); export const POLICY = '2026-12-28'; // change it when PRIVACY.md changes in a way people have to agree to again
+const log = new Logger('youtube'); export const POLICY = '2026-12-28-2'; // change it when PRIVACY.md changes in a way people have to agree to again
 export const agreed = () => loadSettings().agreedPolicy === POLICY;
 export const agree = () => saveSettings({ agreedPolicy: POLICY, agreedAt: new Date().toISOString() });
 export function needAgreement() { if (!agreed()) throw new UserError('First read the privacy policy and tick the box in Setup, in the YouTube part. In the command window: node cli.js signin --agree yes', 'needs_answer'); }
 
 function forgetNumbers(db) { db.db.exec('DELETE FROM stats'); for (const t of ['trend_looks', 'trend_names', 'trend_now', 'channel_numbers', 'channel_who']) try { db.db.exec(`DELETE FROM ${t}`); } catch { /* that page was never opened */ }
+  try { db.db.exec("UPDATE week_days SET data = json_remove(data, '$.key')"); } catch { /* no week was ever planned */ }
   // Topics that came from the channel's own keywords, and which video a trend draft began with.
   if (loadSettings().trendTopicsBy === 'channel') saveSettings({ trendTopics: [], trendTopicsBy: '' });
   for (const v of db.videos()) { const d = v.details; if (!d?.trend?.key && !d?.plan?.trend?.key) continue; const next = structuredClone(d); delete next.trend?.key; delete next.plan?.trend?.key; db.update(v.id, { details: next }); }

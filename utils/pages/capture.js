@@ -10,7 +10,7 @@ const problem = (message, code) => Object.assign(new Error(message), { code });
 
 // Runs inside the page, in a world of its own that the page's scripts can't reach.
 /* c8 ignore start */
-function look(words, where) {
+function look(words, where, plainPage) {
   const plain = (c) => (/[\u2018\u2019\u02bc\u2032]/.test(c) ? '\'' : /[\u201c\u201d\u2033]/.test(c) ? '"' : /[\u2010-\u2015\u2212]/.test(c) ? '-' : /[\u200b-\u200d\u2060\ufeff\u00ad]/.test(c) ? '' : /\s/.test(c) ? ' ' : c === '\u2026' ? '...' : c.toLowerCase());
   const folded = (e) => { for (let d = e.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) if (!d.querySelector(':scope > summary')?.contains(e)) return true; return false; };
   const seen = (e) => !folded(e) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: false });
@@ -33,6 +33,8 @@ function look(words, where) {
   const inside = (i) => { const e = from[i][0].parentElement; return e.closest('nav,header,footer,aside') ? 2 : e.closest('main,article') ? 0 : 1; };
   const best = finds.map((i) => ({ i, rank: inside(i), lines: lines(i) })).filter((f) => f.lines.length && f.lines.every((l) => l.x >= 0 && l.x + l.w <= innerWidth + 1)).sort((a, b) => a.rank - b.rank || a.i - b.i)[0];
   const pictures = [...document.querySelectorAll('img,picture,video,canvas,iframe,object,embed,svg,[style*="background"],figure,div,section,a,span')].filter((e) => (/^(?:IMG|VIDEO|CANVAS|IFRAME|OBJECT|EMBED|svg)$/.test(e.tagName) || /url\(/.test(getComputedStyle(e).backgroundImage)) && seen(e)).map((e) => e.getBoundingClientRect()).filter((q) => q.width > 150 && q.height > 110).map((q) => ({ x: q.left, y: q.top, w: q.width, h: q.height }));
+  // Only the text of the page: its banner, menus and foot stay out of the picture too.
+  if (plainPage) for (const e of document.querySelectorAll('header,footer,nav,[role=banner],[role=contentinfo],[data-role=header],[data-role=footer]')) { const q = e.getBoundingClientRect(); if (seen(e) && q.width > 40 && q.height > 10 && !(best && e.contains(from[best.i][0]))) pictures.push({ x: q.left, y: q.top, w: q.width, h: q.height }); }
   // Is the line itself on top, at three points of each row of it?
   const nodes = best ? new Set(from.slice(best.i, best.i + want.length).filter(Boolean).map(([n]) => n.parentElement)) : null;
   const free = Boolean(best) && best.lines.every((l) => l.y >= 0 && l.y + l.h <= innerHeight && [0.04, 0.5, 0.96].every((k) => { const e = document.elementFromPoint(l.x + l.w * k, l.y + l.h / 2); return e && [...nodes].some((n) => n.contains(e)); }));
@@ -61,7 +63,7 @@ async function cut(png, r, scale) { const im = await loadImage(png); const c = c
 export function pageDate(text) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(text); const at = m ? Date.UTC(+m[1], m[2] - 1, +m[3]) : /[A-Za-z]{3,} \d{1,2}, \d{4}/.test(text) ? Date.parse(`${/[A-Za-z]{3,} \d{1,2}, \d{4}/.exec(text)[0]} UTC`) : NaN; return Number.isFinite(at) && at > Date.UTC(1995, 0, 1) && at < Date.now() + 2 * 86400000 ? at : null; }
 
 // Several lines of the same page share one visit. Gives one answer for each: a picture or an error.
-export async function capturePage(url, wanted, { format = 'wide', program, gate: gateOptions, extra, seconds = 60 } = {}) {
+export async function capturePage(url, wanted, { format = 'wide', program, gate: gateOptions, extra, seconds = 60, plainPage = false } = {}) {
   const view = VIEWS[format]; const gate = await openGate(gateOptions); let browser; let clock;
   const late = new Promise((_, no) => { clock = setTimeout(() => no(problem('the page took too long', 'slow')), seconds * 1000); }); late.catch(() => {});
   try { return await Promise.race([visit(), late]); } finally { clearTimeout(clock); await browser?.close(); gate.close(); }
@@ -81,7 +83,7 @@ export async function capturePage(url, wanted, { format = 'wide', program, gate:
     main = (await tab('Page.getFrameTree')).frameTree.frame.id; const went = await tab('Page.navigate', { url }); if (went.errorText) throw problem(gate.refused.size ? 'its address was refused, or it is on a private network' : `it didn't open (${went.errorText.replace('net::', '')})`, 'no_page');
     await Promise.race([done, wait(20000)]); if (status >= 400) throw problem(`the site answered ${status}`, 'no_page'); if (type && !/html|text\/plain/.test(type)) throw problem(type.includes('pdf') ? 'it is a PDF, and only web pages can be shown' : `it is ${type}, not a web page`, 'no_page');
     for (const until = Date.now() + 5000; Date.now() < until && (busy > 0 || Date.now() - quiet < 500);) await wait(100);
-    const at = async (words, where = null) => { const { executionContextId } = await tab('Page.createIsolatedWorld', { frameId: main, worldName: 'agent' }); const r = await tab('Runtime.evaluate', { contextId: executionContextId, returnByValue: true, awaitPromise: true, expression: `document.fonts.ready.then(() => (${look})(${JSON.stringify(words)}, ${JSON.stringify(where)}))` }); if (r.exceptionDetails) throw new Error(`the page couldn't be read (${r.exceptionDetails.exception?.description?.split('\n')[0] ?? 'unknown'})`); return r.result.value; };
+    const at = async (words, where = null) => { const { executionContextId } = await tab('Page.createIsolatedWorld', { frameId: main, worldName: 'agent' }); const r = await tab('Runtime.evaluate', { contextId: executionContextId, returnByValue: true, awaitPromise: true, expression: `document.fonts.ready.then(() => (${look})(${JSON.stringify(words)}, ${JSON.stringify(where)}, ${plainPage}))` }); if (r.exceptionDetails) throw new Error(`the page couldn't be read (${r.exceptionDetails.exception?.description?.split('\n')[0] ?? 'unknown'})`); return r.result.value; };
     const shoot = async () => Buffer.from((await tab('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'); const settle = () => wait(450);
     const landed = (await tab('Page.getFrameTree')).frameTree.frame.url; await at('', 0); await settle();
     const top = await at('no such words'); if (top.shown < 200) throw problem('the page has almost no text to show', 'no_page'); const topCrop = cropAround(view, top.pictures, null); const topShot = topCrop && topCrop.h > view.height * 0.3 && topCrop.y < view.height * 0.25 ? { ...await cut(await shoot(), topCrop, view.scale), w: topCrop.w, h: topCrop.h } : null;

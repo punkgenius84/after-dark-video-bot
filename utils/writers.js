@@ -4,20 +4,27 @@ import { env } from './config.js';
 import { plain } from './youtube-says.js';
 import { UserError } from './logger.js';
 
-// Tried in order. Google changes its free models often, so a model that is gone
-// (404) or out of free requests (429) moves on to the next one.
-export const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
+// Tried in order, the best free one first. Google changes its free models often, so a model that is
+// gone (404) or out of free requests (429) moves on to the next one. Each model has its own free
+// requests, and the best ones have few a day, so small jobs like naming a list start on a Lite one.
+const LITE = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']; const FLASH = ['gemini-3.8-flash', 'gemini-3.6-flash']; const BEST = ['gemini-helium', 'gemini-4-hydrogen'];
+export const GEMINI_MODELS = [...BEST, ...FLASH, ...LITE];
+export const SMALL_JOBS = [...LITE, ...FLASH];
+export const LOOKING = [...FLASH, ...LITE]; // pictures and videos: many requests, so the best are left for scripts
 
 export const NO_WRITER = 'No AI writer is set up, so I can\'t write a script from a topic. Two free ways: open Setup on the page and add a free Gemini key, or install Ollama and pull a model. Or write the script yourself and run: node cli.js make --script my-scripts/your-file.md';
 
+// A connection that drops for a moment is common, so a lost one is tried once more after 3 seconds.
+const nap = () => new Promise((r) => { setTimeout(r, Number(process.env.WRITER_WAIT ?? 3000)); }); // the tests don't wait
+export async function again(work) { try { return await work(); } catch (error) { if (error.why !== 'offline') throw error; await nap(); return work(); } }
+
 async function post(fetchImpl, url, headers, body, timeout = 180000) {
-  let response;
+  let response; let text;
   try {
-    response = await fetchImpl(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) });
+    response = await fetchImpl(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) }); text = await response.text();
   } catch (error) {
     throw Object.assign(new Error(`no answer (${error.cause?.code ?? error.message})`), { why: ['TimeoutError', 'AbortError'].includes(error.name) ? 'slow' : 'offline' });
   }
-  const text = await response.text();
   if (!response.ok) {
     let reason = text.slice(0, 200);
     try { reason = JSON.parse(text).error?.message ?? reason; } catch { /* not JSON */ }
@@ -39,23 +46,29 @@ const WHY = {
 };
 export const whyNot = (error) => ({ why: reasonFor(error), text: WHY[reasonFor(error)] });
 
-// quick: a small job, where Gemini 3 needn't think for long.
-async function gemini(prompt, schema, { fetchImpl, video = null, timeout, quick = false }) {
-  const models = env.geminiModel ? [env.geminiModel] : video ? GEMINI_MODELS.slice(0, 2) : GEMINI_MODELS;
+// A model that Google won't give this key is no reason to stop: only a refused key is.
+const stops = (error) => error.why === 'offline' || error.status === 401 || (error.status === 403 && !/\bmodel/i.test(error.message)) || (error.status === 400 && /api key/i.test(error.message));
+const LET_DOWN = { limit: 'their free requests are used up for now', busy: 'Google is too busy right now', slow: 'they took too long to answer' };
+// Said on the page when the best ones didn't come through and a simpler one wrote it.
+const simpler = (model, reasons) => `Gemini's best free models didn't write this (${LET_DOWN[reasons[0]] ?? 'they gave no usable answer'}), so a simpler one did: ${model}. Read it closely, or make it again later for a better script.`;
+
+// quick: the model needn't think for long. small: a job a Lite model does well.
+async function gemini(prompt, schema, { fetchImpl, video = null, timeout, quick = false, small = false }) {
+  const models = env.geminiModel ? [env.geminiModel] : video ? FLASH : small ? SMALL_JOBS : GEMINI_MODELS;
   const failures = []; const reasons = [];
   for (const model of models) {
     try {
-      const ask = (light) => post(fetchImpl, `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'x-goog-api-key': env.geminiKey }, {
+      const ask = (light) => again(() => post(fetchImpl, `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'x-goog-api-key': env.geminiKey }, {
         contents: [{ role: 'user', parts: [...(video ? [video] : []), { text: prompt }] }],
         generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, ...(video ? { mediaResolution: 'MEDIA_RESOLUTION_LOW' } : {}), ...(light ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) },
-      }, timeout);
-      let data; const light = quick && /^gemini-3/.test(model); try { data = await ask(light); } catch (error) { if (!light || error.status !== 400 || /api key/i.test(error.message)) throw error; data = await ask(false); } // a model that doesn't know that setting
+      }, timeout));
+      let data; const light = quick && !/^gemini-2/.test(model); try { data = await ask(light); } catch (error) { if (!light || error.status !== 400 || /api key/i.test(error.message)) throw error; data = await ask(false); } // a model that doesn't know that setting
       const text = data.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join('');
       if (!text) throw new Error(`empty answer (${data.promptFeedback?.blockReason ?? data.candidates?.[0]?.finishReason ?? 'no reason given'})`);
-      return { text, by: `Gemini (${model})` };
+      return { text, by: `Gemini (${model})`, ...(models === GEMINI_MODELS && models.indexOf(model) >= BEST.length ? { simpler: simpler(model, reasons) } : {}) };
     } catch (error) {
       failures.push(`${model}: ${error.message}`); reasons.push(reasonFor(error));
-      if (error.status === 400 || error.status === 401 || error.status === 403) break;
+      if (stops(error)) break; // the other models have the same key and address
     }
   }
   // The one that helps most: a bad key first, then what the best model said.
@@ -87,6 +100,8 @@ async function openai(prompt, schema, { fetchImpl }) {
 // For small jobs nobody asked for by name, like naming a list. Never the paid one, whatever is set.
 export async function freeWriter({ fetchImpl = fetch } = {}) { if (env.writer === 'openai') return env.geminiKey ? gemini : null; const writer = await pickWriter({ fetchImpl }); return writer === openai ? null : writer; }
 export const isPaid = (writer) => writer === openai;
+// Gemini itself, for a job where somebody picked it by name, whatever WRITER says.
+export const geminiWriter = () => (env.geminiKey ? gemini : null);
 // Google's own Gemini can look at a public YouTube address. The other writers can't.
 export const watcher = (writer) => (writer === gemini && env.geminiKey ? gemini : null);
 

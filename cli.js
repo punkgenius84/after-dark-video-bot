@@ -14,6 +14,7 @@ import { checkVideo, printCheck } from './utils/boring-check.js';
 import { clock } from './utils/timeline.js';
 import { signIn } from './utils/youtube-auth.js';
 import { doctor, setupQuestions } from './utils/setup.js';
+import { KINDS } from './utils/trend-names.js';
 import { installPack } from './utils/packs.js';
 import { addMyVoice, copierPack, forgetMyVoice, folder as myVoiceFolder, myVoiceProblem, READ_THIS } from './utils/my-voice.js';
 import { RATE, chooseEngine, speakLine, withVoice } from './utils/tts.js';
@@ -32,6 +33,7 @@ import { loadSettings, paths, saveSettings } from './utils/config.js';
 import { aboutLooks, AUTO, colorsFrom, LOOK_IDS } from './utils/looks.js';
 import { look, prepare } from './utils/update.js';
 import { agree, needAgreement } from './utils/youtube-consent.js';
+import { spanishCommand } from './utils/spanish-command.js';
 import { Logger, UserError } from './utils/logger.js';
 
 const HELP = `After Dark Video Bot
@@ -57,6 +59,7 @@ const HELP = `After Dark Video Bot
   node cli.js make --topic "..." --fact-check off   auto, on or off, for this video only
   node cli.js make --trend=VIDEO_ID               the same for one row of the Trends page
         --subject "..."                           change what it is about. --angle, --source and the rest work too
+        --way howto|mistakes|story|compare|...    how it is told
   node cli.js make --over-video trip.mp4 --script words.txt --title "My trip"
                                                   your voice over one video. A blank line is a pause
         --fit fill|whole   --sound off|low|on     for your files: cut to fit or all of it, and their own sound
@@ -66,6 +69,9 @@ const HELP = `After Dark Video Bot
         --footage on|off                          real clips from free sites, found for each part of the script
   node cli.js footage --script x.md               only find the clips, so you can look at them first
         --again                                   look for other ones
+  node cli.js talk recording.m4a                  a recording or video of you, with "hey AI, show ..." said in it
+  node cli.js asked ID                            make it, after you looked over what it heard
+  node cli.js old-prices                          test the Bitcoin and Ethereum prices from before March 2024
   node cli.js spend ID 1.25                       say yes to a paid face, up to that many dollars
   npm start                                       dashboard, to watch, approve and upload
 
@@ -75,6 +81,11 @@ const HELP = `After Dark Video Bot
   node cli.js shorts ID                           the parts of a finished video that work as a Short
   node cli.js shorts ID 1 3                       make Shorts of numbers 1 and 3 on that list
   node cli.js boring ID                           spots that may lose viewers, with a fix for each
+  node cli.js spanish use pc|gemini|off           Spanish subtitles: a free translator on this PC, your free Gemini key, or none
+  node cli.js spanish ID                          write them for a finished video, and show what to check
+  node cli.js spanish approve ID                  after you read them. Then they go up with the video
+        --spanish-read                            also when some lines still have a note, because you read those
+  node cli.js spanish send ID                     send them to a video that is already on YouTube
   node cli.js list                                all videos
   node cli.js topic add "..." [--angle "..."]     add to the topic list
   node cli.js next                                draft the next topic on the list
@@ -92,8 +103,8 @@ const HELP = `After Dark Video Bot
 const SAMPLE_LINE = 'Hey, this is how I sound. Your next video starts right here.';
 
 const options = {
-  script: { type: 'string' }, topic: { type: 'string' }, trend: { type: 'string' }, subject: { type: 'string' }, angle: { type: 'string' }, source: { type: 'string', multiple: true }, length: { type: 'string' }, format: { type: 'string' }, theme: { type: 'string' }, colors: { type: 'string' },
-  privacy: { type: 'string' }, at: { type: 'string' }, kids: { type: 'string' }, paid: { type: 'string' }, ai: { type: 'string' }, 'facts-reviewed': { type: 'boolean' }, voice: { type: 'string' }, face: { type: 'string' }, mine: { type: 'string' }, seen: { type: 'string' }, from: { type: 'string' }, media: { type: 'string', multiple: true }, 'over-video': { type: 'string' }, title: { type: 'string' }, fit: { type: 'string' }, sound: { type: 'string' }, 'pick-opening': { type: 'boolean' }, say: { type: 'string' }, show: { type: 'string' }, new: { type: 'boolean' }, music: { type: 'string' }, volume: { type: 'string' }, effects: { type: 'string' }, captions: { type: 'string' }, credit: { type: 'string' }, footage: { type: 'string' }, 'fact-check': { type: 'string' }, 'or-next': { type: 'boolean' }, again: { type: 'boolean' }, json: { type: 'boolean' }, agree: { type: 'string' }, help: { type: 'boolean', short: 'h' },
+  script: { type: 'string' }, topic: { type: 'string' }, trend: { type: 'string' }, subject: { type: 'string' }, way: { type: 'string' }, not: { type: 'string', multiple: true }, angle: { type: 'string' }, source: { type: 'string', multiple: true }, length: { type: 'string' }, format: { type: 'string' }, theme: { type: 'string' }, colors: { type: 'string' },
+  privacy: { type: 'string' }, at: { type: 'string' }, kids: { type: 'string' }, paid: { type: 'string' }, ai: { type: 'string' }, 'facts-reviewed': { type: 'boolean' }, 'spanish-read': { type: 'boolean' }, voice: { type: 'string' }, face: { type: 'string' }, mine: { type: 'string' }, seen: { type: 'string' }, from: { type: 'string' }, media: { type: 'string', multiple: true }, 'over-video': { type: 'string' }, title: { type: 'string' }, name: { type: 'string' }, fit: { type: 'string' }, sound: { type: 'string' }, 'pick-opening': { type: 'boolean' }, say: { type: 'string' }, show: { type: 'string' }, new: { type: 'boolean' }, music: { type: 'string' }, volume: { type: 'string' }, effects: { type: 'string' }, captions: { type: 'string' }, credit: { type: 'string' }, footage: { type: 'string' }, 'fact-check': { type: 'string' }, 'or-next': { type: 'boolean' }, again: { type: 'boolean' }, json: { type: 'boolean' }, agree: { type: 'string' }, help: { type: 'boolean', short: 'h' },
 };
 const oneOf = (name, value, list) => { if (value !== undefined && !list.includes(value)) throw new UserError(`--${name} must be one of: ${list.join(', ')}`); return value; };
 const yesNo = (name, value) => { if (value === undefined) return undefined; return oneOf(name, value, ['yes', 'no']) === 'yes'; };
@@ -155,6 +166,7 @@ async function main() {
     // Sentence by sentence, the way the video speaks it, so a line heard here is kept for the video.
     if (v.say && engine === 'elevenlabs') throw new UserError('ElevenLabs charges for each line, so it isn\'t played here.'); for (const line of v.say ? sentences(v.say) : [SAMPLE_LINE]) { if (parts.length) parts.push(new Int16Array(Math.round(RATE * 0.28))); parts.push((await speakLine(line, { engine, settings, cacheDir: path.join(paths.data, 'voice-cache') })).samples); }
     const all = new Int16Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { all.set(p, at); at += p.length; } writeWav(rest[1], all, RATE); return; }
+  if (command === 'old-prices') { const { tryOld } = await import('./utils/ask/old-prices.js'); for (const c of await tryOld()) { console.log(`\n${c.name}, from trades recorded on Ethereum`); for (const x of c.points) console.log(`  ${new Date(x.at).toISOString().slice(0, 10)}  $${x.value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`); } console.log('\nCompare December 15, 2023 with any price site. It should be close.'); return; }
   if (command === 'songs') { const c = soundChoices(loadSettings()); for (const s of c.songs) console.log(`${s.id.padEnd(21)} ${s.name.padEnd(14)} ${s.about}`); for (const s of c.own) console.log(`own:${s.id.padEnd(17)} ${s.name}`); console.log('\nUse one with: node cli.js make ... --music calm'); return; }
   if (command === 'my-music') {
     if (rest[0] === 'forget' && rest[1]) { removeSong(rest[1].replace(/^own:/, '')); console.log('That song is deleted from this PC. Finished videos keep it.'); return; } if (!rest[0]) throw new UserError('Give me a music file: node cli.js my-music "C:\\path\\to\\song.mp3" --mine yes   (--mine yes means you may use it in videos that earn money)');
@@ -179,8 +191,13 @@ async function main() {
   try {
     clearStale(db); const publisher = new PublishingSchedulingAgent({ db }); const onProgress = progress(v.json); const id = rest[0];
     const choices = { length: oneOf('length', v.length, ['short', 'medium', 'long']), format: oneOf('format', v.format, ['wide', 'short']), theme: oneOf('theme', v.theme, [AUTO, ...LOOK_IDS]), ...(v.colors ? { colors: colorsFrom(v.colors) } : {}), voice: v.voice, face: oneOf('face', v.face, FACES), footage: oneOf('footage', v.footage, ['on', 'off']), factCheck: oneOf('fact-check', v['fact-check'], FACT_MODES), sound: soundFlags(v) }; withVoice(loadSettings(), v.voice);
+    if (command === 'talk' || command === 'asked') {
+      const { startTalk, goOn } = await import('./agents/talk-agent.js'); const { loadList, needsYou, sayAsk } = await import('./utils/ask/list.js'); if (command === 'talk' && !id) throw new UserError('Give me your recording: node cli.js talk "C:\\path\\to\\recording.m4a"'); if (command === 'asked' && !id) throw new UserError('Say which video: node cli.js asked VIDEO-ID');
+      if (command === 'talk') { const video = await startTalk({ db, file: path.resolve(id), name: v.name ?? path.basename(id), title: v.title, ...choices, onProgress }); if (v.json) { console.log(`@@${JSON.stringify({ done: video.id })}`); return; } const list = loadList(video.folder); console.log(`\n${video.title}\n  id      ${video.id}`); for (const a of list.asks.filter((x) => x.state !== 'cut')) console.log(`  ${a.state === 'on' ? ' ' : a.state === 'maybe' ? '?' : '-'} "${a.text}"\n       ${sayAsk(a.want)}: ${a.got?.problem ?? a.got?.about ?? a.why ?? ''}`); const left = needsYou(list); console.log(left.length ? `\n${left.length} need you. Open the dashboard (npm start) to look them over.` : `\nTo make it: node cli.js asked ${video.id}`); return; }
+      const video = await goOn({ db, id, onProgress }); if (v.json) console.log(`@@${JSON.stringify({ done: video.id })}`); else console.log(`\n${video.title}\n  video   ${path.join(video.folder, 'video.mp4')}\n\nWatch it, then approve it in the dashboard (npm start).`); return;
+    }
     if (command === 'make' || command === 'next' || command === 'spend' || command === 'opening') {
-      const video = command === 'opening' ? await pickOpening({ db, id, ...(v.say ? { own: { say: v.say, show: v.show } } : { n: Number(rest[1] ?? NaN) - 1 }), another: v.new === true, onProgress }) : command === 'spend' ? await carryOn({ db, id, dollars: Number(String(rest[1] ?? '').replace('$', '')), onProgress }) : command === 'next' ? await draftFromTopicList(db, { ...choices, onProgress }) : await makeVideo({ db, scriptFile: v.script, topic: v.topic, trend: v.trend === undefined ? undefined : { key: v.trend, subject: v.subject, orNext: v['or-next'] === true }, angle: v.angle, sourceUrls: v.source, openings: v['pick-opening'] === true, ...choices, onProgress, ...await planFromFlags({ media: v.media, over: v['over-video'], script: v.script, title: v.title, fit: oneOf('fit', v.fit, ['fill', 'whole']), sound: oneOf('sound', v.sound, ['off', 'low', 'on']) }, onProgress) });
+      const video = command === 'opening' ? await pickOpening({ db, id, ...(v.say ? { own: { say: v.say, show: v.show } } : { n: Number(rest[1] ?? NaN) - 1 }), another: v.new === true, onProgress }) : command === 'spend' ? await carryOn({ db, id, dollars: Number(String(rest[1] ?? '').replace('$', '')), onProgress }) : command === 'next' ? await draftFromTopicList(db, { ...choices, onProgress }) : await makeVideo({ db, scriptFile: v.script, topic: v.topic, trend: v.trend === undefined ? undefined : { key: v.trend, subject: v.subject, orNext: v['or-next'] === true, way: oneOf('way', v.way, KINDS), not: v.not }, angle: v.angle, sourceUrls: v.source, openings: v['pick-opening'] === true, ...choices, onProgress, ...await planFromFlags({ media: v.media, over: v['over-video'], script: v.script, title: v.title, fit: oneOf('fit', v.fit, ['fill', 'whole']), sound: oneOf('sound', v.sound, ['off', 'low', 'on']) }, onProgress) });
       if (!video) return;
       if (v.json) console.log(`@@${JSON.stringify({ done: video.id })}`);
       if (video.details.choose === 'opening') { console.log(`\n${video.title}\n  Pick the opening:`); for (const [i, o] of video.details.plan.openings.list.entries()) console.log(`  ${i + 1}  ${o.say}\n     On screen: ${o.show}`); console.log(`  To go on: node cli.js opening ${video.id} 1`); return; }
@@ -198,6 +215,7 @@ async function main() {
       for (const [i, p] of picks.entries()) { const a = aboutPick(finished, p); console.log(`${i + 1}. ${a.title}\n   ${clock(a.start)} to ${clock(a.end)}, ${Math.round(a.seconds)} seconds\n   starts: ${finished.lines[p.from].text}\n   ends:   ${finished.lines[p.to].text}`); }
     } else if (command === 'boring') { const parent = db.video(id); if (!parent) throw new UserError(`There is no video "${id}"`, 'not_found'); printCheck(await checkVideo(parent));
     } else if (command === 'list') { for (const x of db.videos()) console.log(`${x.status.padEnd(10)} ${x.id}  ${x.title}${x.youtube_id ? `  https://youtu.be/${x.youtube_id}` : ''}${x.error ? `\n           ${x.error}` : ''}${x.missing ? `\n           ${goodNews(x.missing)} ${x.missing.map((m) => m.text).join(' ')}` : ''}`);
+    } else if (command === 'spanish') { await spanishCommand({ rest, v, db, publisher, onProgress });
     } else if (command === 'topic') { if (rest[0] === 'add' && rest[1]) console.log(db.addTopic(rest[1], v.angle) ? 'Added.' : 'That topic is already on the list.'); else for (const t of db.topics()) console.log(`${t.status.padEnd(8)} ${t.topic}`);
     } else if (command === 'approve') {
       await publisher.approve(id, { privacy: v.privacy, publishAt: v.at, madeForKids: yesNo('kids', v.kids), paidPromotion: yesNo('paid', v.paid), realisticAi: yesNo('ai', v.ai), factsReviewed: v['facts-reviewed'] }); console.log(`Approved. Send it with: node cli.js upload ${id}`);
@@ -215,7 +233,7 @@ async function main() {
 }
 
 main().catch((error) => {
-  if (process.argv.includes('--json')) console.log(`@@${JSON.stringify({ error: error.message, code: error.code })}`);
+  if (process.argv.includes('--json')) console.log(`@@${JSON.stringify({ error: error.message, code: error.code, why: error.why })}`);
   new Logger('agent').error(error.message, error instanceof UserError ? undefined : error);
   process.exitCode = 1;
 });

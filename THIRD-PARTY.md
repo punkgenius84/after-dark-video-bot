@@ -4,6 +4,7 @@
 - **The original project:** darkzOGx/youtube-automation-agent, MIT. Its license is `LICENSE`.
 - **Fonts**, all under the SIL Open Font License 1.1, which allows use in videos that earn. Each has its license in `assets/fonts` as `LICENSE-` and its name: Anton, Archivo Black, Bangers, Barlow Condensed, Caveat Brush, Chakra Petch, Cinzel, Courier Prime, Exo 2, Fraunces, Inter, JetBrains Mono, Josefin Sans, Lora, Nunito, Orbitron, Oswald, Patrick Hand, Playfair Display, Quicksand, Racing Sans One, Rajdhani, Share Tech Mono, Space Grotesk and Tilt Neon. The bot reads them as smaller files made from the originals.
 - **Instrument recordings** for the music and sound effects: Versilian Community Sample Library, by Versilian Studios, CC0 1.0. Details are in `assets/sound/LICENSE.txt`. The songs are written by this program, new for each video.
+- **The parts that find a face or a person** in a video of you, in `assets/look`, with their licenses in `LICENSES.txt` there: YuNet by Shiqi Yu, from the OpenCV Model Zoo, MIT. YOLOX nano by Megvii, Apache 2.0. ONNX Runtime Web by Microsoft, MIT, with one import path changed. They run on your PC and tell where a face is, never whose it is.
 - **The moving samples of the looks** in `dashboard/looks` are drawn by this program.
 
 ## Fetched by EZSetup.bat from npm, each with its license in its own folder
@@ -18,6 +19,9 @@
 - **Kokoro 82M**, the free voices, Apache 2.0. The same download has pronunciation data from eSpeak NG, GPL 3.0
 - **Kyutai Pocket TTS**, which copies your voice, model files under CC BY 4.0, by Kyutai, converted by the k2-fsa project. Kyutai doesn't allow copying a voice without its owner's clear consent, or passing the result off as a real recording
 - **OpenAI Whisper base.en**, which listens back, MIT
+- **Firefox Translations, the English to Spanish model**, by Mozilla, MPL 2.0. [Its source](https://github.com/mozilla/firefox-translations-models)
+- **Bergamot translator**, the engine that runs it, by the Bergamot project, MPL 2.0. [Its source](https://github.com/browsermt/bergamot-translator)
+- **Parakeet TDT 110M**, which hears the time of each word in your recording, by NVIDIA, CC BY 4.0, converted by the k2-fsa project
 
 ## Found on the internet while a video is made
 What a video used is written down in its folder, in `footage.json`, `sound-credits.txt` and `sources`. Credits that a license asks for go in the description by themselves.
@@ -29,7 +33,9 @@ What a video used is written down in its folder, in `footage.json`, `sound-credi
 - **Wikipedia** text for background, CC BY-SA 4.0. Facts from it are written in new words.
 - **[Google Trends](https://www.google.com/trends)**, the public list of top searches.
 - **Pictures of source pages** are only taken of US federal sites, and of sites you add yourself. An agency's name or seal on a page doesn't mean that it backs the video.
-- **Crypto prices** come from [exchange-api](https://github.com/fawazahmed0/exchange-api), CC0.
+- **Crypto prices** come from [exchange-api](https://github.com/fawazahmed0/exchange-api), CC0. Older Bitcoin and Ethereum prices are worked out by the bot from trades in two Uniswap pools, read from the public record of Ethereum.
+- **Laws** come from the [US Code](https://uscode.house.gov) and the [Florida Senate](https://www.flsenate.gov). Laws belong to nobody and may be shown freely.
+- **Pictures** for "hey AI" come from Pixabay, Pexels and Wikimedia Commons, under the same rules as the clips.
 - **YouTube API Services**, under [YouTube's Terms of Service](https://www.youtube.com/t/terms).
 
 ## Installed on Windows if you say yes

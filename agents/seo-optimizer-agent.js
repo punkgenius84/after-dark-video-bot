@@ -20,11 +20,11 @@ export function fitTags(tags) {
 export class SEOOptimizerAgent {
   constructor({ settings }) { this.settings = settings; }
 
-  build(script, timeline, { ownVoice = false, face = false, footage = [], music = '' } = {}) {
+  build(script, timeline, { ownVoice = false, real = false, face = false, footage = [], music = '' } = {}) {
     const marks = chapters(script, timeline); const parts = [script.description];
     if (marks.length) parts.push(`Chapters\n${marks.map((c) => `${c.at} ${c.title}`).join('\n')}`);
     if (script.sources.length) parts.push(`Sources\n${script.sources.map((s) => `${s.name}: ${s.url}`).join('\n')}`);
-    parts.push(ownVoice ? 'Narrated in my own voice, copied with my OK by the Pocket TTS software from Kyutai (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/).' : 'Narrated with a computer voice.');
+    if (!real) parts.push(ownVoice ? 'Narrated in my own voice, copied with my OK by the Pocket TTS software from Kyutai (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/).' : 'Narrated with a computer voice.');
     if (face) parts.push('The talking face is AI-made.');
     if (music) parts.push(music); // the credit a song's license asks for
     // Some licenses need the credit, so when it gets too long the rest is cut and the credits stay.

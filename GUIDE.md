@@ -5,7 +5,7 @@ Turns a script or a topic into a narrated video on your own PC, checks its figur
 You get a 1080p video (wide or a Short), captions, three thumbnails to pick from, a title, description and tags, and a file you can paste from if you'd rather upload by hand.
 
 In this guide:
-[Your PC](#what-your-pc-needs), [setup](#set-it-up-on-windows-11), [the Make page](#the-make-page), [your own voice](#use-your-own-voice), [scripts](#three-ways-to-get-a-script), [Trends](#let-trends-find-the-idea), [your own files](#use-your-own-pictures-and-videos), [YouTube](#connect-youtube), [before you approve](#before-you-approve), [Shorts](#cut-shorts-from-a-long-video), [your channel](#see-where-viewers-leave), [Discord](#post-new-videos-to-discord), [updates](#updates), [talking face](#add-a-talking-face-optional), [YouTube's rules](#youtubes-rules-that-matter-here), [commands and settings](#commands-and-settings), [fixing things](#if-something-goes-wrong)
+[Your PC](#what-your-pc-needs), [setup](#set-it-up-on-windows-11), [the Make page](#the-make-page), [your own voice](#use-your-own-voice), [scripts](#three-ways-to-get-a-script), [Trends](#let-trends-find-the-idea), [your week](#plan-your-week), [your own files](#use-your-own-pictures-and-videos), [hey AI](#say-hey-ai-while-you-talk), [YouTube](#connect-youtube), [before you approve](#before-you-approve), [Spanish subtitles](#spanish-subtitles), [Shorts](#cut-shorts-from-a-long-video), [your channel](#see-where-viewers-leave), [Discord](#post-new-videos-to-discord), [updates](#updates), [talking face](#add-a-talking-face-optional), [YouTube's rules](#youtubes-rules-that-matter-here), [commands and settings](#commands-and-settings), [fixing things](#if-something-goes-wrong)
 
 ## What your PC needs
 
@@ -109,6 +109,8 @@ After writing, it reads the script once more as if out loud and says stiff lines
 
 If Gemini doesn't answer, the page says why: too busy, your free requests are used up for now, a key it didn't accept, or no internet. Nothing is made up in its place.
 
+It asks Google's best free models first. They have few free requests a day, so when those run out a simpler model writes the script. The video's page says so, and you can make it again the next day.
+
 The same from a command window:
 
 ```
@@ -193,6 +195,16 @@ If it finds none, an everyday subject can be written without a page. For anythin
 
 Add your own take when you can. YouTube doesn't pay for videos that only copy others.
 
+## Plan your week
+
+1. Open **Week** and pick the days, up to 7, and the time each video should go public.
+2. Type your ideas, add your own scripts, or let Trends fill it. Each day gets another subject, another look and another way of telling it.
+3. Look the whole plan over. Swap, change or drop any day. Add your own take, because that's what makes it yours, and YouTube wants to see that.
+4. Press **Make all**. The bot makes one draft after another. Leave its window open and the PC awake. If the PC restarts, open the bot again and it goes on.
+5. Watch each one and approve it. Its day and time are filled in when you pick **Everyone**. Then press **Upload**, and YouTube makes it public on time.
+
+When your free Gemini requests run out, it waits and says until when. Your own scripts go on meanwhile. A paid writer or voice never runs for a whole week. Three failures in a row that aren't about the subject pause the week.
+
 ## Use your own pictures and videos
 
 On the Make page, drop files into **Your pictures and videos**. JPG, PNG, WebP, GIF (its first picture), HEIC from an iPhone, MP4, MOV and WebM all work. A picture can be 60 MB and a video 2 GB. They stay on this PC, in `data/media`.
@@ -204,6 +216,52 @@ Tick the ones for this video and they are spread over the scenes in order. Or dr
 Only use pictures and videos you made or have the right to use. A realistic AI-made one still needs your Yes to YouTube's question when you approve.
 
 Commands: `node cli.js make --script my-scripts/x.md --media photo.jpg --media 3:clip.mp4` puts the clip on scene 3. `node cli.js make --over-video trip.mp4 --script words.txt --title "My trip"` talks over a video. To make an older video again with the same files, give `--media` the `media.json` in its folder.
+
+## Say "hey AI" while you talk
+
+Record yourself, and when you want something on the screen, ask for it out loud: "Hey AI, show the law on wire fraud." The bot cuts those words out and puts that law on the screen right there. The rest is you, in your own voice.
+
+1. Press **Make** and pick **My recording**.
+2. Press **Record my voice** or **Record with my camera**, or drop in a file from your phone. The first time it downloads about 300 MB so it can hear you. After that it listens on this PC, and your recording never leaves it.
+3. Talk like you normally do. To ask for something, say "hey AI", say what you want, then wait a second and go on.
+4. Press **Listen to it**. The bot listens and shows you everything it heard, with a picture of each thing it found.
+5. Look it over. Change one, take it out, or add something at any line you like. Every law waits for your yes, because a wrong law on the screen is worse than none.
+6. Press **Make the video**. It's a draft like any other, and nothing is uploaded until you approve it.
+
+You can say:
+
+| Say "hey AI" and then | What you get |
+|---|---|
+| find the law on that and put it on screen | up to three laws that may fit what you just said, for you to pick from |
+| show the law on wire fraud | the same, for a subject you name |
+| show 18 USC 1343 | that federal law, with its own words |
+| show Florida statute 817.034 | that Florida law |
+| give me a chart for BTC on December 15th 2023, daily | real daily prices around that day, with the day marked |
+| show a chart of XRP for the last 90 days | a price chart up to now |
+| show a clip of the ocean at night | a free video clip |
+| show a picture of the White House | a free picture |
+| put the number 16.6 billion on screen | one big number |
+| show the FTC page on gift cards | the real page of that agency |
+| show the words never share your seed phrase | your words in big letters |
+| put my picture called truck here | a file you added on **Make**, by its name |
+
+Add "full screen", "on the left", "on the right" or "for five seconds" to say how it shows.
+
+**With a video of you,** the bot finds your face and puts things beside you. Nothing goes over your face or over anybody else in the picture, unless you ask for full screen. When there's no room beside you, the screen is split: you on one side, the thing you asked for on the other. Sit a bit to one side if you want bigger pictures.
+
+**Typed works too.** In a script, write it as a sentence of its own, like `Hey AI, show a clip of an old phone.` The voice never reads it out. On a finished video you can press **Add something with "hey AI"** and pick a line. The old version stays until the new one is made.
+
+Good to know:
+
+- It hears English only.
+- If it isn't sure that you meant it, it asks and keeps your words in. If it cut too much or too little, tap the last word of your request.
+- When it can't find the real thing, it says so and leaves it out. It never puts in something made up.
+- Laws come from the official federal site and from the Florida Senate's site. Other states aren't in yet. It shows the law, it doesn't give legal advice.
+- Daily prices from March 6, 2024 on come from the free price list. For Bitcoin and Ethereum back to June 2021 the bot works them out from trades recorded on the Ethereum network: the last one of each day, in UTC. So they can differ a little from the price site you know. For any other coin, or older days, choose a price file of your own on the list.
+- Clips follow the rules of [real footage](#real-footage): nothing from YouTube, and nobody's face beside a story about a crime. Your own files are always fine.
+- A number you ask for goes through the fact check like any other.
+
+Command: `node cli.js talk "C:\Videos\me.mp4"` lists what it heard, and `node cli.js asked ID` makes the video.
 
 ## Connect YouTube
 
@@ -230,7 +288,7 @@ It can't judge a sentence with no figure in it. Read those yourself.
 
 You choose how strict it is, on **Make** under **What it says**, or on **Trends** under the big button. It's one setting for every video, also for **Pick one and make it** and the daily draft, and it's saved as soon as you press it.
 
-- **Automatic** is the standard. An everyday subject, like fixing a sink, can be written without a page. Then the script has no figures, prices, quotes or studies. News, money, health, law, crime and anything risky, like wiring or gas, still need a page.
+- **Automatic** is the standard. An everyday subject, like fixing a sink, can be written without a page. Then the script has no figures, prices, quotes or studies. News, money, health, law, crime, real people and products, and anything risky, like wiring or gas, still need a page.
 - **On:** every subject needs a page. Without one, no video is made.
 - **Off:** it doesn't look for pages and doesn't hold a video up. Only news still needs a page, because the AI can't know what happened. The video's page still says how many figures aren't backed by a page.
 
@@ -239,6 +297,15 @@ A video written without a page says so beside **Approve**. Nothing in it was com
 ### The boring check
 
 It lists spots that may lose viewers: a slow opening, a stretch where nothing new comes on screen, a line that drags, the same point twice, too much on one screen. Each has a fix, and pressing it takes you there. Leave out what you don't agree with. It's advice, and it can't know how many people will watch. With a Gemini key you can ask for a second opinion on the wording. That sends the script to Google.
+
+### Spanish subtitles
+
+1. Open a finished video and go to **Spanish subtitles**.
+2. Pick who writes them. **Gemini** writes better Spanish and sends the words to Google. **The translator on this PC** sends nothing, and needs more fixing.
+3. Press **Write the Spanish subtitles**. Read them, or let somebody who speaks Spanish read them. Marked lines don't match the English.
+4. Press **Approve the Spanish**. It goes up with the video.
+
+A video that is already on YouTube works too. Then the button is **Approve and send to YouTube**. Once it's on, new videos get their Spanish by themselves, and it still waits for your yes. YouTube gives each project a number of free units a day. If they run out, the Spanish waits and the page says to try again tomorrow. The video itself is up.
 
 ### Approve and upload
 
@@ -360,6 +427,8 @@ These are only in `config/settings.json`. Close the bot before you change them:
 - **"I went through 8 subjects on your list":** none of them could be backed with a page. Add another topic, look again later, or press **Change it first** on a subject and paste the address of an article.
 - **"The AI writer says this one can't be written honestly without a page":** paste the address of an article about it, or pick another subject.
 - **Few or no real clips:** add a free Pixabay key in Setup, or type simpler search words, like "phone" or "bank building". A clip that doesn't fit the words is left out, and the scene stays drawn.
+- **It didn't hear my "hey AI":** say it at the start of a sentence, not too fast, and a bit closer to the mic. You can also add it by hand at that line on the list.
+- **"Hey AI" can't get a price from before March 2024:** the free places it asks may be busy. Press **Try again** later, or choose a price file of your own.
 - **A page shows up as a quote:** the video's page says why. The site may refuse a program, or it isn't a US government site.
 - **"A Short can be 3 minutes at most":** pick Wide, or cut the script.
 - **"This text doesn't fit on screen":** shorten that heading or bullet.

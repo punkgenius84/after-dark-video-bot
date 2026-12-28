@@ -149,7 +149,7 @@ export class ScriptWriterAgent {
       if (trend.doubts.length) { facts.warnings.push(...trend.doubts); facts.needsReview = true; facts.summary = `${facts.summary} Look at ${trend.doubts.length === 1 ? 'one more point' : `${trend.doubts.length} more points`} about its claims.`; } return { facts, trend };
     };
     for (let attempt = 1; attempt <= 3; attempt += 1) {
-      const { text, by } = await writer(ask, free ? FREE_SCHEMA : SCHEMA, { fetchImpl: this.fetchImpl });
+      const { text, by, simpler } = await writer(ask, free ? FREE_SCHEMA : SCHEMA, { fetchImpl: this.fetchImpl });
       let issue;
       try {
         if (free && saysNo(text)) throw new UserError('The AI writer says this one can\'t be written honestly without a page to take the facts from. Paste the address of an article about it, or pick another subject.', 'needs_page');
@@ -157,7 +157,7 @@ export class ScriptWriterAgent {
         const { facts, trend } = judge(script);
         if (trend.copied.length) { copying = true; const again = new Error(trend.copied.join('\n- ')); again.code = 'copied'; throw again; }
         const count = facts.warnings.length + facts.figures.filter((f) => f.status !== 'in source').length;
-        if (!best || count < best.count) best = { script, facts, by, count, openings };
+        if (!best || count < best.count) best = { script, facts, by, simpler, count, openings };
         if (!facts.needsReview || mode === 'off') break;
         issue = [...facts.figures.filter((f) => f.status !== 'in source').map((f) => `"${f.figure}" is not in the sources: ${f.sentence}`), ...facts.warnings.map((w) => `${w.sentence}: ${w.why}`)].join('\n- ');
       } catch (error) {
@@ -177,7 +177,7 @@ export class ScriptWriterAgent {
     const starts = openingsFor(best.script, ways, sources, { copied: openingIssue(style, titles, sources) }); let { script, facts } = best;
     // The first line it wrote was too long to start with, so the best of the others is in the script.
     if (starts && !script.scenes[0].narration.startsWith(starts.list[0].say)) { script = withOpening(script, starts, 0); facts = { ...judge(script).facts, ...(facts.readAloud ? { readAloud: facts.readAloud } : {}) }; }
-    return { script, facts, writtenBy: best.by, sources, openings: starts, loose: free };
+    return { script, facts, writtenBy: best.by, simpler: best.simpler, sources, openings: starts, loose: free };
   }
 
   // Other first lines for a script the owner wrote. Free writers only, because nobody asked a paid one for this.
