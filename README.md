@@ -28,12 +28,12 @@ Next, try your own script, or add the free Gemini key in Setup and press **Trend
 
 ## What it does
 
-- **Finds ideas.** Trends shows what people are watching on your topics. One press finds news pages about it, writes an original script and makes a draft.
+- **Finds ideas.** Trends shows what people are watching on your topics. One press finds pages about it, writes an original script and makes a draft.
 - **Speaks** with 13 free voices that run on your PC, or a copy of your own voice.
 - **Draws** wide videos and Shorts in 32 moving looks, with music, sound effects and captions that light up word by word.
 - **Shows real things:** free video clips, the real page behind a fact, moving charts, and your own pictures and videos.
 - **Sounds like a person.** It reads each script it wrote once more as if out loud, and says stiff lines the way you would.
-- **Checks** every figure in the script against your sources and shows you what it can't find.
+- **Checks** every figure in the script against your sources and shows you what it can't find. You choose how strict it is.
 - **Uploads only what you watched and approved.** Then it can post it to your Discord, cut Shorts from it, and show you where viewers left.
 - **Updates with one button,** and goes back if a new version doesn't work.
 

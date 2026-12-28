@@ -15,6 +15,7 @@ import { withLock } from '../utils/lock.js';
 import { note, tell } from '../utils/live.js';
 import { savedSources } from '../utils/finished.js';
 import { PACE, canCut, cutScript, readFinished, readPlan, savePlan, shortSeconds } from '../utils/shorts.js';
+import { applyMode } from '../utils/fact-mode.js';
 import { checkVideo } from '../utils/boring-check.js';
 import { dropCuts, footageFor, remember } from '../utils/footage.js';
 import { checkFacts } from './fact-check-agent.js';
@@ -50,7 +51,7 @@ export async function planShort(video, finished, pick, settings = loadSettings()
 }
 
 function factsOf(video, script) { // the same check, on the Short's own words
-  const sources = savedSources(video, script); const facts = checkFacts(script, sources); const used = new Set(facts.figures.map((f) => f.source).filter(Boolean));
+  const sources = savedSources(video, script); const facts = applyMode(checkFacts(script, sources), video.facts?.off ? 'off' : 'auto', { basis: video.facts?.basis ?? null }); const used = new Set(facts.figures.map((f) => f.source).filter(Boolean));
   return { facts, sources: used.size ? script.sources.filter((s) => used.has(s.name)) : facts.figures.length ? script.sources : [] };
 }
 

@@ -78,6 +78,12 @@ async function readThem(found, words, { fetchImpl, checkHost, want, good = [], u
   return out;
 }
 
+// Words for doing something. They are in every how-to, so they don't say what it is about.
+const DOING = new Set('change changing changes upgrade upgrades upgrading replace replacing fix fixes fixing repair repairing install installing build building clean cleaning improve improving remove removing choose choosing buy buying easy easily simple cheap best better quick quickly fast right wrong good great new old way ways tip tips trick tricks hack hacks step steps guide mistake mistakes diy home everything anyone everyone really actually without stop start keep making people need needs know'.split(' '));
+export const thingWords = (words) => { const things = words.filter((w) => !DOING.has(w.toLowerCase())); return things.length ? things : words; };
+
+const one = (w) => w.toLowerCase().replace(/(?:es|s)$/, ''); // "cat" is not Catalonia
+
 // Up to "want" readable pages, each from another site, official ones first. An empty list is a fair answer.
 export async function newsSources(subject, { search = '', fetchImpl = fetch, checkHost, want = 4, days = 30, language = 'en', now = Date.now(), pause = wait, until = Date.now() + 120000 } = {}) {
   const words = newsWords(search).length > 1 ? newsWords(search) : newsWords(subject); if (!words.length) return [];
@@ -89,10 +95,11 @@ export async function newsSources(subject, { search = '', fetchImpl = fetch, che
 }
 
 // Wikipedia for the background, only when the article is truly about the subject, and the pages it cites when news is thin.
-export async function backgroundSources(subject, { search = '', fetchImpl = fetch, checkHost, language = 'en', cited = 0, good = [], until = Date.now() + 60000 } = {}) {
-  const words = newsWords(search).length > 1 ? newsWords(search) : newsWords(subject); if (!words.length) return []; let articles; try { articles = await wikipediaSources(words.slice(0, 4).join(' '), { fetchImpl, language, count: 3 }); } catch (error) { log.info(`No background on Wikipedia: ${error.message.replace(/ Name your own source.*$/, '')}`); return []; }
+export async function backgroundSources(subject, { search = '', fetchImpl = fetch, checkHost, language = 'en', cited = 0, good = [], until = Date.now() + 60000, wide = false } = {}) {
+  const all = newsWords(search).length > 1 ? newsWords(search) : newsWords(subject); const words = wide ? thingWords(all) : all; if (!words.length) return []; let articles; try { articles = await wikipediaSources(words.slice(0, 4).join(' '), { fetchImpl, language, count: 3 }); } catch (error) { log.info(`No background on Wikipedia: ${error.message.replace(/ Name your own source.*$/, '')}`); return []; }
   // Its name has to hold one of the words, and its first lines enough of them. A page that only mentions them isn't about them.
-  const [article] = articles.filter((a) => a.text.length >= 400 && isAbout(`${a.title} ${a.text.slice(0, 1500)}`, words) && words.slice(0, 3).some((w) => isAbout(a.title, [w]))); if (!article) return [];
+  // For an everyday subject the page on the thing itself will do: "Sink", for changing a sink stopper.
+  const [article] = articles.filter((a) => a.text.length >= 400 && (isAbout(`${a.title} ${a.text.slice(0, 1500)}`, words) || (wide && newsWords(a.title).length > 0 && newsWords(a.title).every((w) => words.some((x) => one(w) === one(x))))) && (wide ? newsWords(a.title).some((w) => words.slice(0, 6).some((x) => one(w) === one(x))) : words.slice(0, 3).some((w) => isAbout(a.title, [w])))); if (!article) return [];
   const { name, url, text, page: id } = article; const own = { name, url, text, at: null, kind: 'background' }; if (!cited) return [own]; let links = []; try { links = await citedLinks(id, { fetchImpl, language }); } catch (error) { log.info(`The article's own sources didn't load: ${error.message}`); }
   const seen = new Set(good.map((g) => new URL(g.url).hostname.replace(/^www\./, ''))); const found = links.map((u) => page(u, '', NaN, 'Wikipedia')).filter((p) => { if (!p || seen.has(p.host)) return false; seen.add(p.host); return true; }).map((p, i) => ({ ...p, kind: 'cited', rank: (words.some((w) => isAbout(p.url.replace(/[-_/%.=+]/g, ' '), [w])) ? -100 : 0) + i })).sort((a, b) => a.rank - b.rank).slice(0, 12);
   return [own, ...await readThem(found, words, { fetchImpl, checkHost, want: cited, good: [...good, own], until })];

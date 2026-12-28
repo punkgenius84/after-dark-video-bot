@@ -23,6 +23,10 @@ test('other websites can\'t read or press anything', async () => {
   const page = await d.call('GET', '/'); assert.equal(page.status, 200); assert.ok(page.text.includes('k'.repeat(43))); assert.match(page.headers['content-security-policy'], /default-src 'none'/); assert.equal((await d.call('GET', '/api/state')).status, 200);
   const cross = { headers: { 'Sec-Fetch-Site': 'cross-site' } }; assert.equal((await d.call('GET', '/preview/ink/wide/0/sample', cross)).status, 403); assert.equal((await d.call('GET', '/api/job', { key: null })).status, 403); d.close();
 });
+test('the fact check switch is saved at once, shown again, and takes nothing else', async () => {
+  const d = await start(); assert.equal((await d.call('POST', '/api/fact-check', { key: null, body: { mode: 'off' } })).status, 403); assert.equal((await d.call('POST', '/api/fact-check', { body: { mode: 'off' } })).status, 200); assert.equal(JSON.parse((await d.call('GET', '/api/state')).text).settings.factCheck, 'off');
+  for (const mode of ['maybe', undefined, 'constructor']) assert.equal((await d.call('POST', '/api/fact-check', { body: { mode } })).status, 400, String(mode)); assert.equal((await d.call('POST', '/api/fact-check', { body: { mode: 'auto' } })).status, 200); assert.equal((await d.call('GET', '/facts.js')).status, 200); assert.equal(((await d.call('GET', '/')).text.match(/class="fact-switch"/g) ?? []).length, 2); d.close();
+});
 test('only a video\'s own files are served', async () => {
   const d = await start(); const v = d.db.createVideo({ title: 'T', writtenBy: 'you' }); fs.mkdirSync(v.folder, { recursive: true }); fs.writeFileSync(path.join(v.folder, 'script.md'), SMALL);
   assert.equal((await d.call('GET', `/files/${v.id}/script.md`)).text, SMALL); for (const bad of ['../../agent.db', '..%2f..%2fagent.db', 'uploading.lock', 'constructor']) assert.equal((await d.call('GET', `/files/${v.id}/${bad}`)).status, 404, bad); d.close();

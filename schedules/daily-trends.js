@@ -23,7 +23,7 @@ export class DailyTrends {
     const s = loadSettings(); const day = at.toDateString(); const had = draftedAt(this.db); if (s.trendDaily !== true || s.trendAutoDraft !== true || !this.jobs || this.jobs.current || (had && new Date(had).toDateString() === day)) return null;
     const { looked, pick, busy } = listTrends({ db: this.db, now: at.getTime() }); if (busy || !pick || !looked || new Date(looked).toDateString() !== day) return null; const paid = env.writer === 'openai' ? 'writer' : s.voiceEngine === 'elevenlabs' ? 'voice' : null; const { ok, why } = await this.ready({ free: true });
     markDrafted(this.db, at.getTime()); if (paid || !ok) { log.info(`No draft by itself today: ${paid ? `your ${paid} is a paid one, and that runs only when you press a button.` : why}`); return null; }
-    return this.jobs.start('Making a video', ['make', `--trend=${pick}`, ...(s.face === 'heygen' ? ['--face=off'] : [])], { title: 'Today\'s trend', writing: true, trend: pick, media: [], face: null, format: null });
+    return this.jobs.start('Making a video', ['make', `--trend=${pick}`, '--or-next', ...(s.face === 'heygen' ? ['--face=off'] : [])], { title: 'Today\'s trend', writing: true, trend: pick, media: [], face: null, format: null });
   }
   stop() { this.task?.stop(); }
 }

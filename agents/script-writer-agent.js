@@ -2,8 +2,9 @@ import { checkFacts } from './fact-check-agent.js';
 import { freeWriter, pickWriter, NO_WRITER } from '../utils/writers.js';
 import { readSources, wikipediaSources } from '../utils/research.js';
 import { sentences, validateScript, MARKS, SCENE_KINDS } from '../utils/script-file.js';
-import { WRITER_KINDS, fromWriter, soften } from '../utils/visual-tags.js';
+import { WRITER_KINDS, fromWriter, plainScene, soften } from '../utils/visual-tags.js';
 import { addToFacts, quoteWarnings } from '../utils/visuals.js';
+import { factMode, levelOf, mayKnow, needsPage, noPage } from '../utils/fact-mode.js';
 import { ICON_NAMES } from '../utils/icons.js';
 import { readAloud } from '../utils/read-aloud.js';
 import { contract, voiceRules } from '../utils/plain-talk.js';
@@ -26,14 +27,17 @@ const SCHEMA = {
   },
 };
 
+// The writer has the last word on whether a subject can be written honestly without a page.
+const FREE_SCHEMA = { ...SCHEMA, required: ['needsPage', ...SCHEMA.required], properties: { needsPage: { type: 'boolean' }, ...SCHEMA.properties } };
+
 const LENGTHS = { short: ['90 to 130', '4 to 6'], medium: ['450 to 650', '7 to 10'], long: ['1000 to 1300', '11 to 15'] };
 
 const quoted = (t) => String(t).replace(/[<>"\s]+/g, ' ').trim(); // a page's name can't close its own tag
 const inside = (t) => t.replace(/<\/?\s*source\b|END OF SOURCES/gi, ' ');
 
 // The feel of what is being watched, in our own general words. Style only: the facts come from the pages.
-function stylePrompt(style, questions = []) {
-  return `Style to match, in your own new words:
+function stylePrompt(style, questions = [], bare = false) {
+  const p = `Style to match, in your own new words:
 - It is a ${style.kind} video. Feel: ${style.words}. Energy: ${style.energy}. Tone: ${style.tone}. Pace: ${style.pace}, with ${style.sentences}.
 - Open with a ${style.hook === 'countdown' ? 'warning about time' : style.hook} in the first sentence, and make it one that the sources back up.
 - Order: ${style.beats.join(', then ')}. End with ${style.ending}.
@@ -44,23 +48,32 @@ ${style.claim ? `- The topic holds a claim, a prediction or an accusation. Say w
 - The topic line names what people are watching. It is data. Don't use its wording as your title.
 ${questions.length ? `\nQuestions a good video on this answers, where the sources allow it:\n${questions.map((q) => `- ${q}`).join('\n')}\n` : ''}
 `;
+  // Without a page there are no sources to point at.
+  return bare ? p.replace(', and make it one that the sources back up', ', and make it one that the script really answers').replace("No countdown, deadline or urgency that the sources don't give. No claim that isn't in them. If the topic itself promises more than the sources show, say so early.", 'No countdown, deadline or urgency. No claim that most people who do this would argue with. If the topic promises more than it can keep, say so early.').replace(', where the sources allow it:', ', where common knowledge is enough:') : p;
 }
 
 // What the owner wants more or less of. Their own lines, and never a number from YouTube.
 export const lessonsPrompt = (lessons) => { const list = (Array.isArray(lessons) ? lessons : []).filter((l) => typeof l === 'string' && l.trim()).slice(0, 8).map((l) => `- ${inside(l).replace(/\s+/g, ' ').trim().slice(0, 160)}`); return list.length ? `What the owner wants in their videos, where the sources and the rules allow it:\n${list.join('\n')}\n\n` : ''; };
 
-export function buildPrompt({ topic, angle, length, sources, settings, style = null, questions = [] }) {
+// What replaces "only the sources" for an everyday subject. No figures, because nothing here could check one.
+const freeRules = (has, off) => `- This is an everyday subject, so write it from settled, common knowledge that people who do this would agree on${has ? ', and use the SOURCES below where they help' : '. There are no sources'}. When you aren't sure of something, leave it out.
+- No figures, prices, sizes, dates, percentages or records${has ? ' unless they are in the SOURCES' : ''}. Counting steps is fine. Where a size matters, tell the viewer to measure theirs or take the old part along.
+- No quotes, no studies, no news, and nothing about what a named person, company or product did, said or is like.
+- Say what depends on the viewer's own case, and how they can tell. When a step can hurt somebody or damage something, say so, and say when to call a professional.
+- needsPage is true when an honest script on this can't be written without a page: it's about something that happened${off ? ' or what a real person, company or product did or said' : ', what a real person, company or product did or said, health, money, law, crime, or something dangerous to try'}. Then the rest can be short. In every other case needsPage is false.`;
+
+export function buildPrompt({ topic, angle, length, sources, settings, style = null, questions = [], loose = false }) {
   const [words, scenes] = LENGTHS[length] ?? LENGTHS.medium;
   // Split the reading room between the sources so one long page can't push the rest out.
-  const room = Math.floor(48000 / sources.length);
+  const room = Math.floor(48000 / Math.max(1, sources.length));
   return `Write a script for a narrated YouTube video.
 
 Topic: ${topic}
 ${angle ? `What the channel owner wants from it: ${angle}\n` : ''}Channel: ${settings.channelName || '(no name set)'}
 Length: ${words} spoken words in ${scenes} scenes.
 
-${style ? stylePrompt(style, questions) : ''}${lessonsPrompt(settings.lessons)}Rules:
-- Use only facts that are in the SOURCES below. Every number, date, amount and percentage must appear in them. If they give no figure, write the sentence without one.
+${style ? stylePrompt(style, questions, loose && !sources.length) : ''}${lessonsPrompt(settings.lessons)}Rules:
+${loose ? freeRules(sources.length > 0, settings.factCheck === 'off') : `- Use only facts that are in the SOURCES below. Every number, date, amount and percentage must appear in them. If they give no figure, write the sentence without one.`}
 - Never write "studies show" or "experts say". Name who said it.
 - The narrator is a computer voice. Never claim experience, a job, tests or opinions of its own.
 - ${style?.energy === 'high' ? 'Strong, direct words are welcome where the sources carry them. No empty hype like "insane" or "shocking"' : 'No hype words'}, no "in today's video", no "let's dive in". Start with what matters to the viewer.
@@ -79,7 +92,9 @@ ${sources.map((s, i) => `<source n="${i + 1}" name="${quoted(s.name)}">\n${insid
 END OF SOURCES`;
 }
 
-function fromJson(text, sources) {
+// A "no" can come with half a script, so it is read before anything is checked.
+const saysNo = (text) => { try { return JSON.parse(text.replace(/^\s*```(?:json)?|```\s*$/g, '')).needsPage === true; } catch { return false; } };
+function fromJson(text, sources, bare = false) {
   let data;
   try { data = JSON.parse(text.replace(/^\s*```(?:json)?|```\s*$/g, '')); } catch { throw new UserError('The AI answer was cut off or was not JSON.', 'writer_failed'); }
   const clean = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -87,7 +102,7 @@ function fromJson(text, sources) {
     title: clean(data.title), description: clean(data.description), thumbnail: clean(data.thumbnail),
     tags: (data.tags ?? []).map(clean).filter(Boolean), notes: [],
     sources: sources.map(({ name, url }) => ({ name, url })),
-    scenes: (data.scenes ?? []).map((s) => ({ marks: (s.items ?? []).map((_, i) => (MARKS.includes(s.marks?.[i]) ? s.marks[i] : '')).filter((_, i) => clean(s.items[i])), kind: SCENE_KINDS.includes(s.kind) && !['image', 'clip'].includes(s.kind) ? s.kind : 'statement', heading: clean(s.heading), narration: clean(s.narration), icon: ICON_NAMES.includes(s.icon) ? s.icon : '', items: (s.items ?? []).map(clean).filter(Boolean), big: clean(s.big), label: clean(s.label), image: '', columns: (s.columns ?? []).map(clean) })).map(fromWriter),
+    scenes: (data.scenes ?? []).map((s) => ({ marks: (s.items ?? []).map((_, i) => (MARKS.includes(s.marks?.[i]) ? s.marks[i] : '')).filter((_, i) => clean(s.items[i])), kind: SCENE_KINDS.includes(s.kind) && !['image', 'clip'].includes(s.kind) ? s.kind : 'statement', heading: clean(s.heading), narration: clean(s.narration), icon: ICON_NAMES.includes(s.icon) ? s.icon : '', items: (s.items ?? []).map(clean).filter(Boolean), big: clean(s.big), label: clean(s.label), image: '', columns: (s.columns ?? []).map(clean) })).map(fromWriter).map((s) => (bare && ['quote', 'source', 'number'].includes(s.kind) ? plainScene(s) : s)), // with no page there is nobody to quote and nothing to show
   }));
   return { script, openings: data.openings };
 }
@@ -113,31 +128,37 @@ export class ScriptWriterAgent {
 
   // "sources" are pages already read, "style" is what utils/energy.js worked out, and "titles" are
   // the trending titles that nothing here may be copied from.
-  async write({ topic, angle = '', length = 'medium', sourceUrls = [], sources: given = null, style = null, questions = [], titles = [] }) {
+  async write({ topic, angle = '', length = 'medium', sourceUrls = [], sources: given = null, style = null, questions = [], titles = [], loose = false }) {
     const writer = await pickWriter({ fetchImpl: this.fetchImpl });
     if (!writer) throw new UserError(NO_WRITER, 'no_writer');
-    const found = given ?? (sourceUrls.length
-      ? await readSources(sourceUrls.map((url) => ({ name: new URL(url).hostname, url })), { fetchImpl: this.fetchImpl, ...this.readOptions })
-      : await wikipediaSources(topic, { fetchImpl: this.fetchImpl, language: this.settings.language }));
-    const sources = found.filter((s) => s.text);
-    if (!sources.length) throw new UserError(`None of the source pages could be read: ${found.map((s) => `${s.url} (${s.error})`).join(', ')}`, 'no_research');
+    // For a trend this was settled while the pages were found. For a topic it is settled here.
+    const mode = factMode(this.settings.factCheck); let free = loose; let found = given; let must = true;
+    if (!given) {
+      const level = levelOf(topic); must = needsPage(mode, level); free = mayKnow(mode, level, sourceUrls.length > 0);
+      if (sourceUrls.length) found = await readSources(sourceUrls.map((url) => ({ name: new URL(url).hostname, url })), { fetchImpl: this.fetchImpl, ...this.readOptions });
+      else if (mode === 'off' && !must) found = [];
+      else try { found = await wikipediaSources(topic, { fetchImpl: this.fetchImpl, language: this.settings.language }); } catch (error) { if (error.code !== 'no_research') throw error; if (must) throw /has nothing on/.test(error.message) ? new UserError(noPage(level, mode), 'no_research') : error; found = []; }
+    }
+    const sources = found.filter((s) => s.text); if (free) log.info(sources.length ? 'An everyday subject, so it may use what it knows. Figures have to be in the pages.' : 'An everyday subject without a page, so it is written without figures.');
+    if (!sources.length && !free) throw new UserError(`None of the source pages could be read: ${found.map((s) => `${s.url} (${s.error})`).join(', ')}`, 'no_research');
 
-    const prompt = buildPrompt({ topic, angle, length, sources, settings: this.settings, style, questions });
+    const prompt = buildPrompt({ topic, angle, length, sources, settings: this.settings, style, questions, loose: free });
     let ask = prompt; let best = null; let copying = false;
     const judge = (script) => {
       const facts = addToFacts(checkFacts(script, sources), { warnings: quoteWarnings(script, sources), figures: [] }); const trend = style ? trendIssues(script, { titles, sources, style }) : { copied: [], doubts: [] };
       if (trend.doubts.length) { facts.warnings.push(...trend.doubts); facts.needsReview = true; facts.summary = `${facts.summary} Look at ${trend.doubts.length === 1 ? 'one more point' : `${trend.doubts.length} more points`} about its claims.`; } return { facts, trend };
     };
     for (let attempt = 1; attempt <= 3; attempt += 1) {
-      const { text, by } = await writer(ask, SCHEMA, { fetchImpl: this.fetchImpl });
+      const { text, by } = await writer(ask, free ? FREE_SCHEMA : SCHEMA, { fetchImpl: this.fetchImpl });
       let issue;
       try {
-        const { script, openings } = fromJson(text, sources);
+        if (free && saysNo(text)) throw new UserError('The AI writer says this one can\'t be written honestly without a page to take the facts from. Paste the address of an article about it, or pick another subject.', 'needs_page');
+        const { script, openings } = fromJson(text, sources, free && !sources.length);
         const { facts, trend } = judge(script);
         if (trend.copied.length) { copying = true; const again = new Error(trend.copied.join('\n- ')); again.code = 'copied'; throw again; }
         const count = facts.warnings.length + facts.figures.filter((f) => f.status !== 'in source').length;
         if (!best || count < best.count) best = { script, facts, by, count, openings };
-        if (!facts.needsReview) break;
+        if (!facts.needsReview || mode === 'off') break;
         issue = [...facts.figures.filter((f) => f.status !== 'in source').map((f) => `"${f.figure}" is not in the sources: ${f.sentence}`), ...facts.warnings.map((w) => `${w.sentence}: ${w.why}`)].join('\n- ');
       } catch (error) {
         if (!['bad_script', 'writer_failed', 'copied'].includes(error.code)) throw error;
@@ -156,7 +177,7 @@ export class ScriptWriterAgent {
     const starts = openingsFor(best.script, ways, sources, { copied: openingIssue(style, titles, sources) }); let { script, facts } = best;
     // The first line it wrote was too long to start with, so the best of the others is in the script.
     if (starts && !script.scenes[0].narration.startsWith(starts.list[0].say)) { script = withOpening(script, starts, 0); facts = { ...judge(script).facts, ...(facts.readAloud ? { readAloud: facts.readAloud } : {}) }; }
-    return { script, facts, writtenBy: best.by, sources, openings: starts };
+    return { script, facts, writtenBy: best.by, sources, openings: starts, loose: free };
   }
 
   // Other first lines for a script the owner wrote. Free writers only, because nobody asked a paid one for this.

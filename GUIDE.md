@@ -103,7 +103,7 @@ Open **Setup**, find **The AI writer**, follow the link to Google's page, make a
 
 The key goes in the file `.env` on this PC and is never shown again. Don't paste it into a chat, a script or GitHub. Google sets the free limits and may use what you send on the free tier to improve its products. If you turned on billing for the key's Google project, Google charges for what it uses.
 
-For **A topic** it writes from the pages you name, or from Wikipedia, and nothing else. Good sources make good scripts, so name them, and type your own take.
+For **A topic** it writes from the pages you name, or looks on Wikipedia. An everyday subject, like fixing a sink, can also be written from what the AI knows. [The fact check](#the-fact-check) setting decides that. Good sources make good scripts, so name them, and type your own take.
 
 After writing, it reads the script once more as if out loud and says stiff lines the way a person would. Then it checks the facts again. That takes one more free request. A script you wrote yourself is never changed.
 
@@ -180,7 +180,9 @@ This needs the [YouTube sign-in](#connect-youtube) and an AI writer. Both are fr
 2. Press **Look now**. Each card says in plain words what people are watching, with the views and subscribers as YouTube gives them. Videos in other languages are left out.
 3. Press **Pick one and make it**, and the bot takes the best one you haven't covered. Or open a card, change the subject, your take, the look or the length, and press **Make this video**.
 
-Then it finds news pages from the last month, adds Wikipedia for background, writes a new script with a matching energy, and makes a draft with three thumbnails. It says how many pages it found. If there are none, it writes nothing and asks you for the address of an article.
+Then it finds news pages from the last month, or the last 90 days for an everyday subject. It adds Wikipedia for background, writes a new script with a matching energy, and makes a draft with three thumbnails. It says how many pages it found.
+
+If it finds none, an everyday subject can be written without a page. For anything else, **Pick one and make it** goes on down your list, up to 8 subjects, and so does the daily draft. If you picked the subject yourself, it writes nothing and asks you for the address of an article. How strict it is about this is up to you, with [the fact check](#the-fact-check) under the big button.
 
 - **It never copies.** Not the title, the words, the picture or a clip. Words from a trending title are caught before they get into yours. It also doesn't watch the video, because YouTube's rules for programs don't allow that. The energy comes from the titles and the length.
 - **A claim stays a claim.** If a trend is somebody's prediction or accusation, the script says who says so.
@@ -225,6 +227,14 @@ Open the video under **Videos** and watch it.
 It compares every figure in the script with the text of your sources. "$17.4 million" passes if a source says $17,366,758. A figure in no source, a source that won't open, "studies show" and made-up experience are all flagged, and you can't approve until you confirm that you checked them.
 
 It can't judge a sentence with no figure in it. Read those yourself.
+
+You choose how strict it is, on **Make** under **What it says**, or on **Trends** under the big button. It's one setting for every video, also for **Pick one and make it** and the daily draft, and it's saved as soon as you press it.
+
+- **Automatic** is the standard. An everyday subject, like fixing a sink, can be written without a page. Then the script has no figures, prices, quotes or studies. News, money, health, law, crime and anything risky, like wiring or gas, still need a page.
+- **On:** every subject needs a page. Without one, no video is made.
+- **Off:** it doesn't look for pages and doesn't hold a video up. Only news still needs a page, because the AI can't know what happened. The video's page still says how many figures aren't backed by a page.
+
+A video written without a page says so beside **Approve**. Nothing in it was compared with a page, so listen for anything that sounds wrong. If the AI writer says a subject can't be written honestly without a page, that video isn't made.
 
 ### The boring check
 
@@ -332,6 +342,8 @@ Checked December 27, 2026: [monetization rules](https://support.google.com/youtu
 
 You never need a command. `node cli.js` lists them all if you like them. A few: `node cli.js make --script my-scripts/x.md`, `node cli.js make --trend`, `node cli.js looks`, `node cli.js songs`, `node cli.js shorts ID`, `node cli.js boring ID`, `node cli.js doctor`.
 
+Add `--fact-check auto`, `on` or `off` to a `make` command to set [the fact check](#the-fact-check) for that one video. The setting itself is `factCheck` in `config/settings.json`, and the page changes it for you.
+
 These are only in `config/settings.json`. Close the bot before you change them:
 
 - `"autoDraftCron": "0 6 * * *"` makes a draft each morning at 6 from your topic list, while the bot is open. It only makes drafts.
@@ -344,8 +356,10 @@ These are only in `config/settings.json`. Close the bot before you change them:
 
 - **"The agent isn't running"** on the page: the black window has to stay open while you use it. Open `EZSetup.bat` again, then reload the page.
 - **The AI writer didn't answer:** the page says why. When Google is busy, wait a few minutes. When your free requests are used up, some come back within a minute and the daily ones overnight.
-- **"I found no page to take the facts from":** pick a wider subject, or paste the address of an article about it.
-- **Few or no real clips:** add a free Pixabay key in Setup, or type simpler search words, like "phone" or "bank building".
+- **"I found no page to take the facts from":** the message says why this subject needs one. Paste the address of an article about it, or pick another subject. If your fact check is set to **On**, set it to **Automatic**.
+- **"I went through 8 subjects on your list":** none of them could be backed with a page. Add another topic, look again later, or press **Change it first** on a subject and paste the address of an article.
+- **"The AI writer says this one can't be written honestly without a page":** paste the address of an article about it, or pick another subject.
+- **Few or no real clips:** add a free Pixabay key in Setup, or type simpler search words, like "phone" or "bank building". A clip that doesn't fit the words is left out, and the scene stays drawn.
 - **A page shows up as a quote:** the video's page says why. The site may refuse a program, or it isn't a US government site.
 - **"A Short can be 3 minutes at most":** pick Wide, or cut the script.
 - **"This text doesn't fit on screen":** shorten that heading or bullet.

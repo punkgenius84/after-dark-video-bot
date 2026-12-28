@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { FACT_MODES } from './utils/fact-mode.js';
 import { parseArgs } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,6 +54,7 @@ const HELP = `After Dark Video Bot
         --captions pop|marker|big|sing|look|clean|off
         --media photo.jpg --media 3:clip.mp4      your own files on its scenes, in order or on scene 3
   node cli.js make --trend                        pick what is trending on your topics, find pages, write it and make a draft
+  node cli.js make --topic "..." --fact-check off   auto, on or off, for this video only
   node cli.js make --trend=VIDEO_ID               the same for one row of the Trends page
         --subject "..."                           change what it is about. --angle, --source and the rest work too
   node cli.js make --over-video trip.mp4 --script words.txt --title "My trip"
@@ -91,7 +93,7 @@ const SAMPLE_LINE = 'Hey, this is how I sound. Your next video starts right here
 
 const options = {
   script: { type: 'string' }, topic: { type: 'string' }, trend: { type: 'string' }, subject: { type: 'string' }, angle: { type: 'string' }, source: { type: 'string', multiple: true }, length: { type: 'string' }, format: { type: 'string' }, theme: { type: 'string' }, colors: { type: 'string' },
-  privacy: { type: 'string' }, at: { type: 'string' }, kids: { type: 'string' }, paid: { type: 'string' }, ai: { type: 'string' }, 'facts-reviewed': { type: 'boolean' }, voice: { type: 'string' }, face: { type: 'string' }, mine: { type: 'string' }, seen: { type: 'string' }, from: { type: 'string' }, media: { type: 'string', multiple: true }, 'over-video': { type: 'string' }, title: { type: 'string' }, fit: { type: 'string' }, sound: { type: 'string' }, 'pick-opening': { type: 'boolean' }, say: { type: 'string' }, show: { type: 'string' }, new: { type: 'boolean' }, music: { type: 'string' }, volume: { type: 'string' }, effects: { type: 'string' }, captions: { type: 'string' }, credit: { type: 'string' }, footage: { type: 'string' }, again: { type: 'boolean' }, json: { type: 'boolean' }, agree: { type: 'string' }, help: { type: 'boolean', short: 'h' },
+  privacy: { type: 'string' }, at: { type: 'string' }, kids: { type: 'string' }, paid: { type: 'string' }, ai: { type: 'string' }, 'facts-reviewed': { type: 'boolean' }, voice: { type: 'string' }, face: { type: 'string' }, mine: { type: 'string' }, seen: { type: 'string' }, from: { type: 'string' }, media: { type: 'string', multiple: true }, 'over-video': { type: 'string' }, title: { type: 'string' }, fit: { type: 'string' }, sound: { type: 'string' }, 'pick-opening': { type: 'boolean' }, say: { type: 'string' }, show: { type: 'string' }, new: { type: 'boolean' }, music: { type: 'string' }, volume: { type: 'string' }, effects: { type: 'string' }, captions: { type: 'string' }, credit: { type: 'string' }, footage: { type: 'string' }, 'fact-check': { type: 'string' }, 'or-next': { type: 'boolean' }, again: { type: 'boolean' }, json: { type: 'boolean' }, agree: { type: 'string' }, help: { type: 'boolean', short: 'h' },
 };
 const oneOf = (name, value, list) => { if (value !== undefined && !list.includes(value)) throw new UserError(`--${name} must be one of: ${list.join(', ')}`); return value; };
 const yesNo = (name, value) => { if (value === undefined) return undefined; return oneOf(name, value, ['yes', 'no']) === 'yes'; };
@@ -176,9 +178,9 @@ async function main() {
   const db = new Database();
   try {
     clearStale(db); const publisher = new PublishingSchedulingAgent({ db }); const onProgress = progress(v.json); const id = rest[0];
-    const choices = { length: oneOf('length', v.length, ['short', 'medium', 'long']), format: oneOf('format', v.format, ['wide', 'short']), theme: oneOf('theme', v.theme, [AUTO, ...LOOK_IDS]), ...(v.colors ? { colors: colorsFrom(v.colors) } : {}), voice: v.voice, face: oneOf('face', v.face, FACES), footage: oneOf('footage', v.footage, ['on', 'off']), sound: soundFlags(v) }; withVoice(loadSettings(), v.voice);
+    const choices = { length: oneOf('length', v.length, ['short', 'medium', 'long']), format: oneOf('format', v.format, ['wide', 'short']), theme: oneOf('theme', v.theme, [AUTO, ...LOOK_IDS]), ...(v.colors ? { colors: colorsFrom(v.colors) } : {}), voice: v.voice, face: oneOf('face', v.face, FACES), footage: oneOf('footage', v.footage, ['on', 'off']), factCheck: oneOf('fact-check', v['fact-check'], FACT_MODES), sound: soundFlags(v) }; withVoice(loadSettings(), v.voice);
     if (command === 'make' || command === 'next' || command === 'spend' || command === 'opening') {
-      const video = command === 'opening' ? await pickOpening({ db, id, ...(v.say ? { own: { say: v.say, show: v.show } } : { n: Number(rest[1] ?? NaN) - 1 }), another: v.new === true, onProgress }) : command === 'spend' ? await carryOn({ db, id, dollars: Number(String(rest[1] ?? '').replace('$', '')), onProgress }) : command === 'next' ? await draftFromTopicList(db, { ...choices, onProgress }) : await makeVideo({ db, scriptFile: v.script, topic: v.topic, trend: v.trend === undefined ? undefined : { key: v.trend, subject: v.subject }, angle: v.angle, sourceUrls: v.source, openings: v['pick-opening'] === true, ...choices, onProgress, ...await planFromFlags({ media: v.media, over: v['over-video'], script: v.script, title: v.title, fit: oneOf('fit', v.fit, ['fill', 'whole']), sound: oneOf('sound', v.sound, ['off', 'low', 'on']) }, onProgress) });
+      const video = command === 'opening' ? await pickOpening({ db, id, ...(v.say ? { own: { say: v.say, show: v.show } } : { n: Number(rest[1] ?? NaN) - 1 }), another: v.new === true, onProgress }) : command === 'spend' ? await carryOn({ db, id, dollars: Number(String(rest[1] ?? '').replace('$', '')), onProgress }) : command === 'next' ? await draftFromTopicList(db, { ...choices, onProgress }) : await makeVideo({ db, scriptFile: v.script, topic: v.topic, trend: v.trend === undefined ? undefined : { key: v.trend, subject: v.subject, orNext: v['or-next'] === true }, angle: v.angle, sourceUrls: v.source, openings: v['pick-opening'] === true, ...choices, onProgress, ...await planFromFlags({ media: v.media, over: v['over-video'], script: v.script, title: v.title, fit: oneOf('fit', v.fit, ['fill', 'whole']), sound: oneOf('sound', v.sound, ['off', 'low', 'on']) }, onProgress) });
       if (!video) return;
       if (v.json) console.log(`@@${JSON.stringify({ done: video.id })}`);
       if (video.details.choose === 'opening') { console.log(`\n${video.title}\n  Pick the opening:`); for (const [i, o] of video.details.plan.openings.list.entries()) console.log(`  ${i + 1}  ${o.say}\n     On screen: ${o.show}`); console.log(`  To go on: node cli.js opening ${video.id} 1`); return; }

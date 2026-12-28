@@ -24,6 +24,7 @@ import { myVoiceKey, myVoiceProblem } from './utils/my-voice.js';
 import { FACES, chooseFace, faceProblem } from './utils/faces.js';
 import { openBrowser, signedIn } from './utils/youtube-auth.js';
 import { setupRoutes } from './utils/setup-routes.js';
+import { factMode } from './utils/fact-mode.js';
 import { trendsRoutes } from './utils/trends-routes.js';
 import { DailyTrends } from './schedules/daily-trends.js';
 import { mediaRoutes } from './utils/media-routes.js';
@@ -105,7 +106,7 @@ export function createApp({ db, jobs, token, port, sample = voiceSample, setup =
   app.get('/', (req, res) => { res.type('html').send(fs.readFileSync(path.join(page, 'index.html'), 'utf8').replace('{{TOKEN}}', token)); });
   app.get('/app.js', (req, res) => { res.sendFile(path.join(page, 'app.js')); });
   app.get('/style.css', (req, res) => { res.sendFile(path.join(page, 'style.css')); });
-  for (const f of ['look-picker.js', 'look-picker.css', 'trends.js', 'trends.css', 'thumbnail.js', 'thumbnail.css', 'footage.js', 'footage.css', 'sound.js', 'sound.css', 'shorts.js', 'boring.js', 'shorts.css', 'openings.js', 'openings.css', 'channel.js', 'channel.css']) app.get(`/${f}`, (req, res) => { res.sendFile(path.join(page, f)); });
+  for (const f of ['facts.js', 'look-picker.js', 'look-picker.css', 'trends.js', 'trends.css', 'thumbnail.js', 'thumbnail.css', 'footage.js', 'footage.css', 'sound.js', 'sound.css', 'shorts.js', 'boring.js', 'shorts.css', 'openings.js', 'openings.css', 'channel.js', 'channel.css']) app.get(`/${f}`, (req, res) => { res.sendFile(path.join(page, f)); });
 
   app.use(releasePages());
   app.get('/captions/:name', (req, res) => { if (!/^(?:pop|marker|big|sing|clean)\.(?:jpg|webp)$/.test(req.params.name)) throw new UserError('No such file.', 'not_found'); res.set('Cache-Control', 'max-age=86400'); res.sendFile(path.join(page, 'captions', req.params.name)); });
@@ -126,7 +127,7 @@ export function createApp({ db, jobs, token, port, sample = voiceSample, setup =
   api.get('/state', (req, res) => {
     clearStale(db); const s = loadSettings();
     const scripts = scriptFiles();
-    res.json({ version: VERSION, youtube: signedIn(), videos: db.videos().map(({ upload_url: _, facts, details, ...v }) => ({ ...v, news: goodNews(v.missing), face: details?.face ?? null, seconds: details?.seconds ?? null, format: details?.format ?? null, step: details?.step ?? null, choose: details?.choose ?? null, voice: details?.voice ?? null, factsLine: facts?.figures ? factsLine(facts) : null, needsReview: Boolean(facts?.needsReview) })), topics: db.topics(), scripts, about: scripts.map((f) => ({ ...aboutScript(f), look: botLook(db, s, f) })), autoLook: botLook(db, s), themes: LOOK_IDS, looks: aboutLooks(s), faces: FACES.map((kind) => ({ kind, problem: faceProblem(kind) })), job: jobs.current, lastJob: jobs.last, voices: [...(myVoiceProblem() ? [] : ['mine']), ...(kokoroReady() ? Object.keys(KOKORO_VOICES) : []), ...(process.platform === 'win32' ? ['windows'] : [])], settings: { voice: s.voiceEngine === 'auto' || s.voiceEngine === 'kokoro' ? s.voice : s.voiceEngine, face: s.face, theme: s.theme, format: s.format, channelName: s.channelName, madeForKids: s.declareMadeForKids, paidPromotion: s.declarePaidPromotion, autoDraftCron: s.autoDraftCron } });
+    res.json({ version: VERSION, youtube: signedIn(), videos: db.videos().map(({ upload_url: _, facts, details, ...v }) => ({ ...v, news: goodNews(v.missing), face: details?.face ?? null, seconds: details?.seconds ?? null, format: details?.format ?? null, step: details?.step ?? null, choose: details?.choose ?? null, voice: details?.voice ?? null, factsLine: facts?.figures ? factsLine(facts) : null, needsReview: Boolean(facts?.needsReview) })), topics: db.topics(), scripts, about: scripts.map((f) => ({ ...aboutScript(f), look: botLook(db, s, f) })), autoLook: botLook(db, s), themes: LOOK_IDS, looks: aboutLooks(s), faces: FACES.map((kind) => ({ kind, problem: faceProblem(kind) })), job: jobs.current, lastJob: jobs.last, voices: [...(myVoiceProblem() ? [] : ['mine']), ...(kokoroReady() ? Object.keys(KOKORO_VOICES) : []), ...(process.platform === 'win32' ? ['windows'] : [])], settings: { voice: s.voiceEngine === 'auto' || s.voiceEngine === 'kokoro' ? s.voice : s.voiceEngine, face: s.face, theme: s.theme, format: s.format, channelName: s.channelName, madeForKids: s.declareMadeForKids, paidPromotion: s.declarePaidPromotion, autoDraftCron: s.autoDraftCron, factCheck: factMode(s.factCheck) } });
   });
   api.get('/doctor', async (req, res) => { res.json(await doctor()); });
   api.get('/videos/:id', (req, res) => {
@@ -157,6 +158,8 @@ export function createApp({ db, jobs, token, port, sample = voiceSample, setup =
   });
   api.get('/job', (req, res) => { res.json(jobs.live ?? { startedAt: null, log: [], wave: [] }); });
   api.post('/job/stop', (req, res) => { if (!jobs.current) throw new UserError('Nothing is running.', 'wrong_state'); const { topicId } = jobs.current; jobs.stop(); if (topicId) db.returnTopic(topicId); res.json({ ok: true }); });
+  // One switch for every video. The Make page and the Trends page both show it.
+  api.post('/fact-check', (req, res) => { saveSettings({ factCheck: factMode(req.body?.mode ?? 'none') }); res.json({ ok: true }); });
   api.post('/defaults', (req, res) => {
     const { voice, theme, format, face, footage: clips } = req.body ?? {}; if (!isLook(theme) || !['wide', 'short'].includes(format)) throw new UserError('Pick a look and a shape first.');
     const { voiceEngine, voice: name } = withVoice(loadSettings(), voice); chooseFace(face); saveSettings({ theme, format, face, voiceEngine, voice: name, ...(['on', 'off'].includes(clips) ? { footage: clips } : {}) }); res.json({ ok: true });

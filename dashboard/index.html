@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="agent-key" content="{{TOKEN}}">
-<title>After Dark Video Bot</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/media.css"><link rel="stylesheet" href="/look-picker.css"><link rel="stylesheet" href="/trends.css"><link rel="stylesheet" href="/thumbnail.css"><link rel="stylesheet" href="/footage.css"><link rel="stylesheet" href="/sound.css"><link rel="stylesheet" href="/release.css"><link rel="stylesheet" href="/shorts.css"><link rel="stylesheet" href="/openings.css"><link rel="stylesheet" href="/channel.css"><script src="/app.js" defer></script><script src="/media.js" defer></script><script src="/look-picker.js" defer></script><script src="/trends.js" defer></script><script src="/thumbnail.js" defer></script><script src="/footage.js" defer></script><script src="/release.js" defer></script><script src="/shorts.js" defer></script><script src="/boring.js" defer></script><script src="/openings.js" defer></script><script src="/channel.js" defer></script><script src="/sound.js" defer></script>
+<title>After Dark Video Bot</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/media.css"><link rel="stylesheet" href="/look-picker.css"><link rel="stylesheet" href="/trends.css"><link rel="stylesheet" href="/thumbnail.css"><link rel="stylesheet" href="/footage.css"><link rel="stylesheet" href="/sound.css"><link rel="stylesheet" href="/release.css"><link rel="stylesheet" href="/shorts.css"><link rel="stylesheet" href="/openings.css"><link rel="stylesheet" href="/channel.css"><script src="/app.js" defer></script><script src="/media.js" defer></script><script src="/look-picker.js" defer></script><script src="/trends.js" defer></script><script src="/thumbnail.js" defer></script><script src="/footage.js" defer></script><script src="/release.js" defer></script><script src="/shorts.js" defer></script><script src="/boring.js" defer></script><script src="/facts.js" defer></script><script src="/openings.js" defer></script><script src="/channel.js" defer></script><script src="/sound.js" defer></script>
 </head>
 <body>
 <header>
@@ -46,6 +46,7 @@
               <div class="wide"><p class="label" id="length-label">Length</p><div class="chips" id="length" role="radiogroup" aria-labelledby="length-label"></div></div>
             </div>
             <div class="pick-first" id="pick-first" hidden><label class="check"><input type="checkbox" id="pick-first-on"><span>Let me pick the opening first</span></label><p class="hint" id="pick-first-hint"></p></div>
+            <div class="fact-switch"></div>
           </div></details>
           <details class="group" id="group-looks"><summary><strong>How it looks</strong><span class="now" id="now-looks"></span></summary><div>
             <fieldset class="look-now"><legend>Look</legend><div class="look-row">
@@ -110,8 +111,9 @@
     <p class="trend-alert" id="trends-problem" role="alert" hidden><span id="trends-problem-text"></span> <a href="#setup/youtube" id="trends-fix" hidden>Open Setup</a></p>
     <div class="ride" id="trends-ride" hidden>
       <button type="button" class="go" id="trends-pick">Pick one and make it</button>
-      <div><p id="ride-next"></p><p class="hint" id="ride-about">It picks the best trend you haven't covered, gets the facts from news pages, writes it in that energy, and makes a draft for you to check. Nothing goes on YouTube until you approve it.</p><p class="ride-stop" id="ride-stop" role="alert" hidden><span id="ride-why"></span> <a class="button" id="ride-fix" href="#setup" hidden>Open Setup</a></p></div>
+      <div><p id="ride-next"></p><p class="hint" id="ride-about">It picks the best trend you haven't covered, finds its facts, writes it in that energy, and makes a draft for you to check. Nothing goes on YouTube until you approve it.</p><p class="ride-stop" id="ride-stop" role="alert" hidden><span id="ride-why"></span> <a class="button" id="ride-fix" href="#setup" hidden>Open Setup</a></p></div>
     </div>
+    <div class="fact-switch"></div>
     <div class="first" id="trends-first" hidden>
       <h2>What is your channel about?</h2><p>Tap a few topics. Then see what people are watching on them this week.</p>
       <div class="starters" id="trends-starters"></div>

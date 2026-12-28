@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { checkFacts, findFigures } from '../agents/fact-check-agent.js';
+import { applyMode } from './fact-mode.js';
 import { sentences } from './script-file.js';
 import { UserError } from './logger.js';
 
@@ -51,5 +52,6 @@ export function checkAgain(script, folder, had) {
   const kept = names.map((f) => { const [name, url, , ...text] = fs.readFileSync(path.join(at, f), 'utf8').split('\n'); return { name, url, text: text.join('\n') }; }); const facts = checkFacts(script, [...kept, ...(had?.unreadSources ?? [])]);
   // Warnings about the rest of the script that only the writing step can see stay as they were.
   const doubts = (had?.warnings ?? []).filter((w) => w.where === 'script'); if (doubts.length) { facts.warnings.push(...doubts); facts.needsReview = true; facts.summary = `${facts.summary} Look at ${doubts.length === 1 ? 'one more point' : `${doubts.length} more points`} about its claims.`; }
+  if (had?.off || had?.basis) return applyMode(facts, had.off ? 'off' : 'auto', { basis: had.basis ?? null });
   return had?.sourceNote ? { ...facts, sourceNote: had.sourceNote, summary: `${facts.summary} ${had.sourceNote}` } : facts;
 }

@@ -43,3 +43,8 @@ a.button { display: inline-block; margin-left: 8px; padding: 6px 12px; font: 600
 
 .narrow { margin: 10px 0 0; padding: 10px 14px; border-left: 3px solid var(--gold); background: rgba(255, 182, 63, .07); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .narrow[hidden] { display: none; }
+
+/* the fact check, on Make and on Trends */
+.fact-switch fieldset { min-width: 0; margin: 0; padding: 0; border: 0; } .fact-switch .hint { margin-top: 7px; } .fact-switch .error:empty { display: none; }
+#page-trends > .fact-switch { padding: 12px 16px; background: var(--rack); border: 1px solid var(--edge); border-radius: 6px; } .ride[hidden] + .fact-switch { display: none; }
+.unchecked { padding: 10px 14px; color: var(--silver); background: var(--rack); border: 1px solid var(--gold); border-radius: 5px; font-size: 14px; }

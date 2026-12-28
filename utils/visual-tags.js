@@ -91,6 +91,7 @@ export function fromWriter(scene) {
   if (next.chart?.file) { next.chart.title = [next.chart.title, next.chart.file].filter(Boolean).join(' | '); next.chart.file = ''; }
   return wrong ? simple(scene) : next;
 }
+export const plainScene = simple; // hoisted
 function simple(scene) { const items = scene.items.map((x) => x.replace(/\s*\|\s*/g, ': ')).slice(0, 6); return { ...scene, page: undefined, chart: undefined, kind: items.length > 1 ? 'points' : 'statement', items: items.length > 1 ? items : [], marks: [], big: '', label: '' }; }
 // A chart or page that the writer got wrong becomes a plain scene, so one slip doesn't cost the whole draft.
 export const soften = (script) => ({ ...script, scenes: script.scenes.map((s) => (VISUAL_KINDS.includes(s.kind) && visualProblems(s, script).length ? simple(s) : s)) });

@@ -1,5 +1,13 @@
 # What changed
 
+## 2.5.1
+- **You choose how strict the fact check is.** It's on Make under "What it says", and on Trends under the big button: Automatic, On or Off. It's saved at once and counts for every video, also the daily draft.
+- **Everyday subjects don't need a page anymore.** On Automatic, the standard, a subject like fixing a sink can be written from what the AI knows, without figures, prices, quotes or studies. News, money, health, law, crime and anything risky still need a page. A video written without a page says so beside Approve.
+- **"Pick one and make it" doesn't stop at the first subject it can't make.** It goes on down your list, up to 8 subjects. So does the daily draft.
+- **It finds better pages for everyday subjects.** It takes the Wikipedia page on the thing itself, and looks back 90 days for articles in place of 30.
+- **The AI writer can say no.** When it says a subject can't be written honestly without a page, that video isn't made, and the bot tells you or tries the next subject.
+- **Clips fit the words better.** When nothing fits, the scene stays drawn and you don't get an unrelated clip. It also knows more search words for house, tools, cooking, cleaning, garden and pets.
+
 ## 2.5
 - **Trends makes the video for you.** Press "Pick one and make it", or "Make this video" on a subject you like. It finds news pages about it, writes a new script with the same energy, and makes a draft with three thumbnails. It never copies titles, words, pictures or clips, and it doesn't watch the other videos.
 - Trends is easier to read: subjects in plain words, starts with ideas from your own channel, and leaves out videos in other languages. If you want, it looks once a day and makes one draft by itself. It never uploads.

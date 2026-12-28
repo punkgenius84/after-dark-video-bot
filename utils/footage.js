@@ -31,10 +31,17 @@ function recent(leaveOut) { try { return new Set(JSON.parse(fs.readFileSync(used
 export function remember(video, keys) { if (!keys.length) return; let all = []; try { all = JSON.parse(fs.readFileSync(usedFile(), 'utf8')); } catch { /* the first */ } writeJsonFile(usedFile(), [...all.filter((v) => v.video !== video), { video, keys }].slice(-60)); }
 
 /* choosing */
-const stem = (w) => w.replace(/(?:ing|ies|es|ed|s)$/, '');
-function match(words, c) { const want = words.toLowerCase().split(/\s+/).filter((w) => !LOOSE.has(w)).map(stem); if (!want.length) return 0.5; const has = new Set((c.words ?? '').split(/[^\p{L}\p{N}]+/u).map(stem)); return want.filter((w) => has.has(w)).length / want.length; }
-export function score(c, { words, rank, tall, sharp, seconds, seen, used }) {
-  const paid = ['pexels', 'pixabay'].includes(c.source); let n = match(words, c) * 1.4 + (paid ? 0.7 : 0.2) + (1 - Math.min(rank, 24) / 24) * 0.6 - (c.old ? 0.3 : 0);
+const stem = (w) => w.replace(/^(.{3,}?)(?:ing|ies|es|ed|s)$/, '$1').replace(/^(.{3,})[ey]$/, '$1');
+// Words that mean the same thing on these sites, and words that only say how something is filmed.
+const SAME = ['phone smartphone telephone mobile cellphone iphone', 'cash money dollar bill banknote currency', 'lock padlock', 'computer laptop pc notebook', 'code coding programming programmer', 'court courthouse courtroom', 'house home', 'photo picture photograph', 'crypto cryptocurrency bitcoin', 'stock trading market', 'lab laboratory', 'writing write handwriting', 'typing type', 'car vehicle automobile', 'sea ocean', 'road highway street', 'jail prison', 'paper paperwork document', 'space universe galaxy'];
+const FILMED = new Set(['old', 'hands', 'hand', 'screen', 'animation', 'aerial', 'timelapse', 'glowing', 'quiet', 'slow', 'motion', 'table', 'desk', 'ringing', 'vibrating']); const same = new Map(SAME.flatMap((g) => g.split(' ').map((w) => [stem(w), stem(g.split(' ')[0])]))); const root = (w) => same.get(stem(w)) ?? stem(w);
+// How much of what was asked for the clip's own words name, from 0 to 1.
+export function match(words, c) { const all = words.toLowerCase().split(/\s+/).filter((w) => w && !LOOSE.has(w)); const main = all.filter((w) => !FILMED.has(w)); const want = [...new Set((main.length ? main : all).map(root))]; if (!want.length) return 0; const has = new Set((c.words ?? '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(root)); return want.filter((w) => has.has(w)).length / want.length; }
+// Good enough to go in by itself. The clip's words have to name the thing, or Gemini has to say
+// it clearly shows it. Anything less stays in the list for the owner to press, and the scene is drawn.
+const NAMED = 0.6; export function fitsWell(c, seen, typed = false) { const m = match(c.asked ?? '', c); if (seen?.fits === 0) return false; return m >= (typed ? 0.5 : NAMED) || (seen?.fits === 2 && m > 0.3); }
+export function score(c, { words, rank, turn = 0, tall, sharp, seconds, seen, used }) {
+  const paid = ['pexels', 'pixabay'].includes(c.source); const named = match(words, c); let n = named * 1.4 + (named >= NAMED ? 1 : 0) - turn * 0.3 + (paid ? 0.7 : 0.2) + (1 - Math.min(rank, 24) / 24) * 0.6 - (c.old ? 0.3 : 0);
   if (c.w) n += ((c.h > c.w) === tall ? 0.35 : 0) + (Math.min(c.w, c.h) >= sharp * 0.95 ? 0.25 : -0.2); if (c.seconds) n += c.seconds >= seconds ? 0.25 : -0.5; if (seen) n += [-3, 0, 1.2][seen.fits] - (seen.face ? 0.2 : 0); return n - (used.has(c.key) ? 1.6 : 0);
 }
 const enough = (c, seconds) => (!c.seconds || (c.seconds >= Math.max(3, seconds * 0.7) && c.seconds <= 1500)) && (!c.w || Math.min(c.w, c.h) >= 360);
@@ -55,7 +62,7 @@ class Finder {
   }
   // Pexels and Pixabay first, when there is a key. The open collections fill in, or do it alone.
   async forShot(shot, words, careful) {
-    const all = new Map(); const eyes = canSee(); const add = (list, w) => { let good = 0; for (const [rank, c] of list.entries()) { if (all.has(c.key) || !enough(c, shot.seconds)) continue; const no = refuse(c, { careful, eyes }); if (no) { if (no in this.left) this.left[no] += 1; continue; } const open = !['pexels', 'pixabay'].includes(c.source); if (open && match(w, c) < 0.5) continue; all.set(c.key, { ...c, rank, asked: w }); good += 1; } return good; };
+    const all = new Map(); const eyes = canSee(); const add = (list, w) => { const turn = words.indexOf(w); let good = 0; for (const [rank, c] of list.entries()) { const had = all.get(c.key); if (had) { if (match(w, c) > match(had.asked, c)) Object.assign(had, { asked: w, turn, rank }); continue; } if (!enough(c, shot.seconds)) continue; const no = refuse(c, { careful, eyes }); if (no) { if (no in this.left) this.left[no] += 1; continue; } const open = !['pexels', 'pixabay'].includes(c.source); if (open && match(w, c) < 0.5) continue; all.set(c.key, { ...c, rank, turn, asked: w }); good += match(w, c) >= NAMED ? 1 : 0; } return good; };
     const shop = ['pixabay', 'pexels'].filter((s) => ready(s)); const space = nasaFits(shot.text, this.scriptText); let good = 0;
     for (const w of words) {
       if (space) good += add(await this.ask('nasa', w), w); if (shop.length) for (const list of await Promise.all(shop.map((s) => this.ask(s, w)))) good += add(list, w);
@@ -66,14 +73,16 @@ class Finder {
 
 const pictureOf = async (c, how) => { const file = path.join(footageHome(), 'thumbs', `${clipId(c.key)}.img`); try { return fs.readFileSync(file); } catch { /* not here yet */ } const b = await askPicture(c.source, c.thumb, how); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, b); return b; };
 export const thumbOf = pictureOf;
-const slim = ({ rank, ...c }) => c;
+const slim = ({ rank, turn, ...c }) => c;
 
 // Cuts the script into shots, and gives the ones whose words didn't change what they had before.
 function carryOver(script, format, old, modes) {
   const shots = cutShots(script, { tall: format === 'short', modes }); const careful = touchyScenes(script); const before = new Map((old?.shots ?? []).map((s) => [s.text, s])); const ask = searchWords(shots, script); const clips = {};
   for (const [i, s] of shots.entries()) {
     const b = before.get(s.text); before.delete(s.text); Object.assign(s, { careful: careful[s.scene], words: b?.typed ? b.words : ask[i], typed: Boolean(b?.typed), none: Boolean(b?.none), pick: null, others: [] }); if (!b) continue;
-    if (b.pick?.own ? mediaItem(b.pick.own) : b.pick && old.clips[b.pick.key]) { s.pick = b.pick; s.words = b.words; } s.others = b.others.filter((k) => old.clips[k]); for (const k of [b.pick?.key, ...s.others]) if (k && old.clips[k]) clips[k] = old.clips[k];
+    // A plan made before clips had to fit (2.5.0) keeps only the ones that do.
+    const was = b.pick?.key && old.clips[b.pick.key]; const stays = was && (old.strict || b.pick.chosen || b.typed || (ask[i].includes(was.asked) && fitsWell(was)));
+    if (b.pick?.own ? mediaItem(b.pick.own) : stays) { s.pick = b.pick; s.words = b.words; } s.others = b.others.filter((k) => old.clips[k]); for (const k of [b.pick?.key, ...s.others]) if (k && old.clips[k]) clips[k] = old.clips[k];
   } return { shots, clips };
 }
 // The plan as it stands for the script as it is now. Asks nobody anything.
@@ -85,17 +94,17 @@ export async function findFootage({ script, format, old = null, modes = {}, vide
   const open = shots.filter((s) => s.mode !== 'off' && !s.pick && !s.none); onProgress('Finding footage', 0);
   if (ai && open.length) try { const got = await aiWords(shots, script, careful, how); if (got) { shots.forEach((s, i) => { if (!s.pick && !s.typed && got.words[i]) s.words = got.words[i]; }); note(`Search words by ${got.by}`); } } catch (error) { how.signal?.throwIfAborted(); note(`The AI didn't help with the search words (${say(error).slice(0, 120)}), so I used my own`); }
 
-  let done = 0; const lists = await some(open, 3, async (s) => { const list = await finder.forShot(s, s.words, s.careful); done += 1; onProgress('Finding footage', done / open.length); note(`${list.length ? `Found ${list.length} for` : 'Found nothing for'} "${s.words[0]}"`); return list; }); const seen = new Map();
-  const order = () => open.forEach((s, i) => { for (const c of lists[i]) c.score = score(c, { words: c.asked, rank: c.rank, tall, sharp: sharpFor(s.mode), seconds: s.seconds, seen: seen.get(c.key), used }); lists[i].sort((a, b) => b.score - a.score); }); order();
+  let done = 0; const lists = await some(open, 3, async (s) => { const list = await finder.forShot(s, s.words, s.careful); done += 1; onProgress('Finding footage', done / open.length); note(`${list.length ? `Found ${list.length} for` : 'Found nothing for'} "${s.words[0] ?? s.text.slice(0, 60)}"`); return list; }); const seen = new Map();
+  const order = () => open.forEach((s, i) => { for (const c of lists[i]) c.score = score(c, { words: c.asked, rank: c.rank, turn: c.turn, tall, sharp: sharpFor(s.mode), seconds: s.seconds, seen: seen.get(c.key), used }); lists[i].sort((a, b) => b.score - a.score); }); order();
   if (canSee() && lists.some((l) => l.length)) {
     onProgress('Looking at the clips', 0); const top = [...new Map(lists.flatMap((l) => l.slice(0, 4)).map((c) => [c.key, c])).values()]; const items = (await some(top, 6, async (c) => { try { return { c, picture: await pictureOf(c, how), words: c.asked }; } catch { return null; } })).filter(Boolean);
     try { (await lookAt(items, how)).forEach((x, i) => { if (x) seen.set(items[i].c.key, x); }); open.forEach((s, i) => { lists[i] = lists[i].filter((c) => { const no = refuseSeen(seen.get(c.key), s); if (no in finder.left) finder.left[no] += 1; return !no; }); }); order(); note(`Gemini looked at ${items.length} clips`); } catch (error) { how.signal?.throwIfAborted(); notes.push('Gemini couldn\'t look at the clips this time, so faces and company names were only checked by the words of each clip.'); note(`Gemini couldn't look: ${say(error)}`); for (const [i, s] of open.entries()) lists[i] = lists[i].filter((c) => !refuse(c, { careful: s.careful })); }
   }
   // Hardest first: the shot with the fewest choices picks before the ones with many.
-  const taken = new Set(shots.map((s) => s.pick?.key).filter(Boolean)); const makers = new Map(); const queue = open.map((s, i) => ({ s, list: lists[i] })).sort((a, b) => a.list.length - b.list.length); const next = (list) => { let best = null; for (const c of list) if (!taken.has(c.key)) { const n = c.score - (makers.get(`${c.source} ${c.by}`) ?? 0) * 0.35; if (!best || n > best.n) best = { c, n }; } return best?.c ?? null; };
-  for (const q of queue) { q.c = next(q.list); if (q.c) { taken.add(q.c.key); makers.set(`${q.c.source} ${q.c.by}`, (makers.get(`${q.c.source} ${q.c.by}`) ?? 0) + 1); } }
+  const taken = new Set(shots.map((s) => s.pick?.key).filter(Boolean)); const makers = new Map(); const queue = open.map((s, i) => ({ s, list: lists[i] })).sort((a, b) => a.list.length - b.list.length); const next = (list, typed) => { let best = null; for (const c of list) if (!taken.has(c.key) && fitsWell(c, seen.get(c.key), typed)) { const n = c.score - (makers.get(`${c.source} ${c.by}`) ?? 0) * 0.35; if (!best || n > best.n) best = { c, n }; } return best?.c ?? null; };
+  for (const q of queue) { q.c = next(q.list, q.s.typed); if (q.c) { taken.add(q.c.key); makers.set(`${q.c.source} ${q.c.by}`, (makers.get(`${q.c.source} ${q.c.by}`) ?? 0) + 1); } }
   const got = shots.filter((s) => s.pick?.key && !clipOf(clipId(s.pick.key))).map((s) => ({ s, list: s.others.map((k) => clips[k]), c: clips[s.pick.key] })); const fetchAll = [...got, ...queue]; let finished = 0; let bytes = 0; let full = false;
-  const any = fetchAll.some((q) => q.c); const step = () => { if (any) onProgress('Downloading the clips', Math.min(1, finished / fetchAll.length)); }; step(); const away = (q) => { q.list = q.list.filter((c) => c.key !== q.c.key); q.c = next(q.list); if (q.c) taken.add(q.c.key); };
+  const any = fetchAll.some((q) => q.c); const step = () => { if (any) onProgress('Downloading the clips', Math.min(1, finished / fetchAll.length)); }; step(); const away = (q) => { q.list = q.list.filter((c) => c.key !== q.c.key); q.c = next(q.list, q.s.typed); if (q.c) taken.add(q.c.key); };
   const fetchOne = async (q) => {
     for (let go = 0; q.c && go < 4 && !full; go += 1) {
       try { q.clip = await getClip(q.c, { need: q.s.seconds, sharp: sharpFor(q.s.mode), onBytes: (n) => { bytes += n; }, ...how }); q.s.pick = { key: q.c.key }; finished += 1; step(); return; } catch (error) {
@@ -112,8 +121,8 @@ export async function findFootage({ script, format, old = null, modes = {}, vide
   }
   for (const q of queue) { q.s.others = q.list.filter((c) => c.key !== q.s.pick?.key).slice(0, SHOWN).map((c) => c.key); for (const c of q.list.filter((x) => x.key === q.s.pick?.key || q.s.others.includes(x.key))) clips[c.key] = slim(c); } for (const q of got) if (q.s.pick?.key) q.s.others = q.s.others.filter((k) => k !== q.s.pick.key);
   notes.push(...finder.down.values()); const wanted = shots.filter((s) => s.mode !== 'off' && !s.none); const have = wanted.filter((s) => s.pick).length; if (bytes) note(`Downloaded ${Math.round(bytes / 1e6)} MB of clips`); note(`Footage: ${have} of ${wanted.length} shots`);
-  if (finder.left.people || finder.left.brand) notes.push(`Left out ${finder.left.people + finder.left.brand} clips that show a person next to a sensitive story, or a company's name.`); if (!ready('pexels') && !ready('pixabay') && have < wanted.length) notes.push('Add a free Pixabay key in Setup and there is a lot more to pick from. The other scenes use the moving look.');
-  return { version: 1, format, modes: wantModes, shots, clips, notes, eyes: canSee() && seen.size > 0, made: new Date().toISOString() };
+  if (finder.left.people || finder.left.brand) notes.push(`Left out ${finder.left.people + finder.left.brand} clips that show a person next to a sensitive story, or a company's name.`); if (!ready('pexels') && !ready('pixabay') && have < wanted.length) notes.push('Add a free Pixabay key in Setup and there is a lot more to pick from. The other scenes use the moving look.'); else if (have < wanted.length) notes.push(`${wanted.length - have} of ${wanted.length} shots keep the drawn look, because no clip fit their words well enough. Press one to pick a clip yourself.`);
+  return { version: 1, strict: true, format, modes: wantModes, shots, clips, notes, eyes: canSee() && seen.size > 0, made: new Date().toISOString() };
 }
 
 /* changing it by hand */
@@ -136,7 +145,7 @@ export async function choose(plan, n, what, how = {}) {
   }
   const c = plan.clips[what.key]; if (!c || ![...s.others, s.pick?.key].includes(what.key)) throw new UserError('That clip isn\'t in the list any more. Search again.', 'not_found'); if (plan.shots.some((x) => x !== s && x.pick?.key === what.key)) throw new UserError('That clip is already in this video. Pick another one, so nothing repeats.');
   try { await getClip(c, { need: s.seconds, sharp: sharpFor(s.mode), ...how }); } catch (error) { if (error.code === 'missing_program') throw error; throw new UserError(`That clip can't be used: ${say(error)}. Pick another one.`, 'bad_clip'); }
-  const old = s.pick?.key; s.pick = { key: what.key }; s.none = false; s.others = [...(old && old !== what.key ? [old] : []), ...s.others.filter((k) => k !== what.key)].slice(0, 16);
+  const old = s.pick?.key; s.pick = { key: what.key, chosen: true }; s.none = false; s.others = [...(old && old !== what.key ? [old] : []), ...s.others.filter((k) => k !== what.key)].slice(0, 16);
 }
 export function setMode(plan, scene, mode) { if (!MODES.includes(mode) || !Number.isInteger(scene)) throw new UserError('Pick how the clip shows.'); if (plan.format === 'short' && mode === 'window') throw new UserError('A tall video has no room for a frame beside the words.'); plan.modes[scene] = mode; }
 
@@ -165,7 +174,7 @@ export async function layFootage(script, timeline, plan, folder, { format, fits 
   const clips = [...all.values()].flat().map((s) => s.source.clip).filter(Boolean); const wanted = plan.shots.filter((s) => s.mode !== 'off' && !s.none).length; const about = { shots: proof, credits: creditLines(clips), have: plan.shots.filter((s) => s.mode !== 'off' && !s.none && sourceOf(s.pick)).length, wanted, notes: plan.notes, eyes: plan.eyes };
   writeJsonFile(path.join(folder, 'footage.json'), { ...about, made: new Date().toISOString() }); return { script: { ...script, scenes }, sounds, about, keys: clips.map((c) => c.key) };
 }
-export const footageLine = (about) => (about.have ? `${about.have} of ${about.wanted} shots with real footage` : 'no real footage was found');
+export const footageLine = (about) => (about.have ? `${about.have} of ${about.wanted} shots with real footage` : 'no clip fit the words, so every scene is drawn');
 
 // What the page gets. No addresses of files and nothing with a key in it.
 export function showPlan(plan, script) {

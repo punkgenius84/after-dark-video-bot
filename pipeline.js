@@ -18,6 +18,7 @@ import { note, tell } from './utils/live.js';
 import { AUTO, colorsOf, pickLook, recentLooks } from './utils/looks.js';
 import { soundFor } from './utils/sound-choices.js';
 import { variantOf } from './utils/looks/vary.js';
+import { applyMode, basisOf, factMode } from './utils/fact-mode.js';
 import { prepareTrend } from './utils/trend-make.js';
 import { checkAgain, ownOpening, withOpening } from './utils/openings.js';
 import { listTrends } from './utils/trends.js';
@@ -33,12 +34,12 @@ const log = new Logger('agent');
 const voiceOf = (s) => (s.voiceEngine === 'kokoro' || (s.voiceEngine === 'auto' && kokoroReady()) ? s.voice : s.voiceEngine === 'auto' ? null : s.voiceEngine);
 
 // "openings" lets the owner pick the first line: it writes, stops there and waits.
-export async function makeVideo({ db, scriptFile, topic, trend, angle, length, sourceUrls, format, theme, colors, voice, face, sound, footage, media, mediaRoot, openings: choose = false, onProgress = () => {}, speakWith, faceMaker, fetchImpl, readOptions, youtube, now, capture }) {
+export async function makeVideo({ db, scriptFile, topic, trend, angle, length, sourceUrls, format, theme, colors, voice, face, sound, footage, media, mediaRoot, openings: choose = false, factCheck: check, onProgress = () => {}, speakWith, faceMaker, fetchImpl, readOptions, youtube, now, capture }) {
   const own = checkPlan(media, mediaRoot); const words = own?.over?.words; if (own?.over && (topic || trend)) throw new UserError('Type the words for your video, or pick a script. A topic can\'t be used there.');
   if ([scriptFile, topic, trend, words].filter(Boolean).length !== 1) throw new UserError('Give me either a script file or a topic.');
   if (![undefined, null, 'on', 'off'].includes(footage)) throw new UserError('Real footage can be on or off.');
   return withLock(path.join(paths.data, 'making.lock'), 'Another video is being made. Wait for it to finish.', async () => {
-    const settings = withVoice(loadSettings(), voice); const clips = own?.over ? 'off' : footage ?? settings.footage; let script; let facts; let writtenBy; let sources = []; let picked = null; let openings = null; const writer = () => new ScriptWriterAgent({ settings, fetchImpl, readOptions });
+    const settings = { ...withVoice(loadSettings(), voice), ...(check ? { factCheck: factMode(check) } : {}) }; const mode = factMode(settings.factCheck); let basis = null; const clips = own?.over ? 'off' : footage ?? settings.footage; let script; let facts; let writtenBy; let sources = []; let picked = null; let openings = null; const writer = () => new ScriptWriterAgent({ settings, fetchImpl, readOptions });
     if (!speakWith) chooseEngine(settings); // find out now, not after the writing
     const withFace = own?.over ? 'off' : chooseFace(face ?? settings.face); if (withFace === 'local' && !faceMaker) await checkCard();
     const heard = soundFor(settings, sound); // a song that is gone is found out now too
@@ -56,16 +57,22 @@ export async function makeVideo({ db, scriptFile, topic, trend, angle, length, s
       // One question to the free writer. Your script is fine without it, so it never stops the video.
       if (choose && !own?.over) { onProgress('Writing openings', 0); try { openings = await writer().openings(script, sources); } catch (error) { note(`No other openings this time: ${error.message}`); } }
     } else if (trend) {
-      picked = await prepareTrend({ db, ...trend, take: angle, sources: sourceUrls, length, shape, settings, fetchImpl, readOptions, youtube, now, onProgress }); onProgress('Researching and writing', 0);
-      ({ script, facts, writtenBy, sources, openings } = await writer().write(picked)); fits();
+      // When it picks by itself and the writer says a subject can't be written honestly, the next one gets its turn.
+      const skip = new Set();
+      for (;;) {
+        picked = await prepareTrend({ db, ...trend, take: angle, sources: sourceUrls, length, shape, settings, fetchImpl, readOptions, youtube, now, onProgress, skip }); onProgress('Researching and writing', 0);
+        try { ({ script, facts, writtenBy, sources, openings } = await writer().write(picked)); break; } catch (error) { if (error.code !== 'needs_page' || !picked.more || skip.size >= 3) throw error; skip.add(picked.trend.key); note(`"${picked.topic}" needs a page, so I'm going on to the next one`); }
+      }
+      fits(); basis = basisOf({ loose: picked.loose, sources });
       if (picked.said) facts = { ...facts, sourceNote: picked.said, summary: `${facts.summary} ${picked.said}` };
     } else {
       onProgress('Researching and writing', 0);
-      ({ script, facts, writtenBy, sources, openings } = await writer().write({ topic, angle, length: length ?? (shape === 'short' ? 'short' : undefined), sourceUrls })); fits();
+      let loose; ({ script, facts, writtenBy, sources, openings, loose } = await writer().write({ topic, angle, length: length ?? (shape === 'short' ? 'short' : undefined), sourceUrls })); fits(); basis = basisOf({ loose, sources });
     }
     // The real pages and numbers for [source] and [chart] scenes, before anything is spoken.
     const visuals = own?.over ? null : await prepareVisuals(script, { sources, folder: scriptFile ? path.dirname(path.resolve(scriptFile)) : null, format: shape, settings, byOwner: Boolean(scriptFile), fetchImpl, capture, onProgress: (name) => onProgress(name, 0) });
     if (visuals && visuals.script !== script) { script = visuals.script; facts = { ...facts, ...addToFacts(checkFacts(script, [...sources, ...visuals.extra]), visuals), ...(facts.sourceNote ? { sourceNote: facts.sourceNote } : {}) }; if (picked?.said) facts.summary += ` ${picked.said}`; }
+    facts = applyMode(facts, mode, { basis }); if (basis) note(basis);
     const lines = script.scenes.reduce((n, s) => n + sentences(s.narration).length, 0); tell({ title: script.title, lines, face: withFace === 'off' ? null : withFace, clips: clips === 'on', did: { script: `${lines} lines`, facts: factsLine(facts) } });
     note(`Script: ${script.scenes.length} scenes, ${lines} lines`); for (const s of sources) note(s.text ? `Read source: ${s.name}` : `Couldn't read source: ${s.name}`); if (facts.readAloud) note(facts.readAloud); note(`Fact check: ${facts.summary}`); for (const n of visuals?.notes ?? []) { note(n); log.info(n); }
     // The look is picked now that the words are known. It stays with the video, like its variant.
@@ -87,7 +94,7 @@ export async function makeVideo({ db, scriptFile, topic, trend, angle, length, s
 }
 
 // "9 of 9 backed", short enough for one step of the page.
-export function factsLine(facts) { const n = facts.figures.length; return n ? `${facts.figures.filter((f) => ['in source', 'your note'].includes(f.status)).length} of ${n} backed` : 'No figures'; }
+export function factsLine(facts) { if (facts.off) return 'Off'; if (facts.basis && !facts.sourcesRead?.length && !facts.figures.length) return 'No page'; const n = facts.figures.length; return n ? `${facts.figures.filter((f) => ['in source', 'your note'].includes(f.status)).length} of ${n} backed` : 'No figures'; }
 
 // What became of your own pictures and videos, in a few words.
 function filesLine({ over, placed, unused }) { if (over) return 'your voice over your video'; if (!placed) return null; return `${placed.length} of your files${unused.length ? `, and ${unused.length} not used because there were no more scenes` : ''}`; }

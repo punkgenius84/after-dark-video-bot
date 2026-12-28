@@ -87,6 +87,8 @@ export const DEFAULT_SETTINGS = {
   statsCron: '0 9 * * *',
   // Stop after the writing, so you can pick the first line. The page keeps what you chose last.
   pickOpening: { topic: true, script: false },
+  // The fact check: 'auto' lets everyday subjects go without a page, 'on' asks one of every subject, 'off' doesn't look or check. See utils/fact-mode.js.
+  factCheck: 'auto',
   // Short lines the AI writer reads before each script, like "Open with a question". Yours to change.
   lessons: [],
   trendTopics: [],
