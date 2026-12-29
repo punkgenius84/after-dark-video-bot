@@ -11,7 +11,7 @@
 - **A button that waits says what for.** The bot does one thing at a time, so while it downloads a voice, the buttons that make something are off. They say so now, and come on by themselves.
 - **50 skins** for the app's pages, in ten kinds. It starts in Tech. Pick another one in Setup.
 - **"Hey AI" puts things where you say.** A clock on your left goes to the left of your head, small and without a box, and you stay in full size. For each thing you pick full screen, half or small, and the side. Small charts have big numbers.
-- **Your copied voice doesn't stop on a name anymore.** The part that listens back can't spell every name, and it took "Daudou" for "Daodu" as a mistake, ten times in a row. A name that sounds the same is fine now, and the line is listed for you to check. A line that comes out as its opposite, like "likely" for "unlikely", never gets through.
+- **Your copied voice doesn't stop on a name anymore.** The part that listens back can't spell every name, and it took "Raudou" for "Raodu" as a mistake, ten times in a row. A name that sounds the same is fine now, and the line is listed for you to check. A line that comes out as its opposite, like "likely" for "unlikely", never gets through.
 - **Pick your microphone and camera.** While you record, it says so when it hears nothing.
 - **Scripts worth watching.** The AI writer now plans the video, writes it, then edits it hard. It starts with the strongest fact, leaves out what anybody could have said, and ends on something you can use.
 - **Trends picks what fits your channel.** Subjects that aren't about your channel, or have nothing in them to tell, get passed over. So does an idea that turns out dull. The video's page says what was passed over and why.

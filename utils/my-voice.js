@@ -166,8 +166,8 @@ const NUMBER = /^(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|ten|ele
 // So do "five to ten dollars" and "five dollars to ten dollars".
 const plain = (t) => (sayNumbers(t).toLowerCase().replace(/ dollars? to (?=[a-z ]+ dollars?\b)/g, ' to ').replace(/[’']/g, '').match(/[a-z0-9]+/g) ?? []).map((w) => (w === 'dollars' ? 'dollar' : w === 'cents' ? 'cent' : w));
 
-// Nobody can spell every name from its sound, and the listener can't either: "Daodu" comes back as
-// "Daudou". So a word with a capital counts as heard when something that sounds the same stands in its
+// Nobody can spell every name from its sound, and the listener can't either: "Raodu" comes back as
+// "Raudou". So a word with a capital counts as heard when something that sounds the same stands in its
 // place, in one piece or in up to three. Figures never get that.
 const bones = (w) => { const t = w.replace(/^ps/, 's').replace(/^[kg]n/, 'n').replace(/^wr/, 'r').replace(/ph/g, 'f').replace(/gh/g, '').replace(/tch|ch|sh/g, 'j').replace(/th/g, 't').replace(/ck|q/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k').replace(/x/g, 'ks').replace(/z/g, 's').replace(/d/g, 't').replace(/b/g, 'p').replace(/g/g, 'k').replace(/v/g, 'f').replace(/(.)\1+/g, '$1'); return `${/^[aeiouy]/.test(t) ? 'a' : ''}${t.replace(/[aeiouyhw]/g, '')}`; };
 const steps = (a, b) => { let row = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i += 1) { const next = [i]; for (let j = 1; j <= b.length; j += 1) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = next; } return row[b.length]; };
