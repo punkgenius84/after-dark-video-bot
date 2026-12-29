@@ -1,11 +1,21 @@
 {
  "format": 1,
- "version": "2.8.0",
+ "version": "2.8.1",
  "date": "2026-12-29",
- "bytes": 22308482,
- "sha256": "c1feeeb0c0ed543c369bfdf3e5abffd538f1c76f47620e0197fdd49ce5c19939",
+ "bytes": 24418549,
+ "sha256": "c658918d5e5846f0daf834094f53d161f62033782b78b216a03a0ab45f5c672e",
  "minNode": "22.13.0",
  "history": [
+  {
+   "version": "2.8.1",
+   "points": [
+    "30 new skins for the app, in the style of the old music players: brushed metal, wood, glowing tubes, chrome, gauges and gears. Some are realistic, some are fun. Setup, \"Skin of this app\", kinds Player to Machines. That makes 80.",
+    "A small display at the top of the new skins. It fills up while a video is being made, and moves with the sound when you play one.",
+    "\"Go back to version\" is only there when it's right. After an update by hand it could offer an older version, and going back would have mixed two versions. Now it's gone then.",
+    "\"Update by hand\" says whose folder it means: your bot's own folder on this PC.",
+    "The link to the download page always opens the newest version."
+   ]
+  },
   {
    "version": "2.8.0",
    "points": [
