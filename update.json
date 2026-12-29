@@ -1,11 +1,44 @@
 {
  "format": 1,
- "version": "2.6.2",
- "date": "2026-12-28",
- "bytes": 21461787,
- "sha256": "31f5f4213207637230fc04cc679d49a02bea21b97ba4a31a0b4c150cbba82795",
+ "version": "2.7.0",
+ "date": "2026-12-29",
+ "bytes": 22150431,
+ "sha256": "54f097b214f5c61b324b93a04e4c7afe9154e9bf339972f331aa6b42166c4c5b",
  "minNode": "22.13.0",
  "history": [
+  {
+   "version": "2.7.0",
+   "points": [
+    "Make has a tab for each kind of video: Trends, A topic, My script, My recording and Voice over. Each one shows only what goes with it, and nothing was taken out. Voices, looks, music and the rest open with one press beside it.",
+    "Several YouTube channels. Press \"Add another channel\" in Setup. When you approve a video you pick the channel, and the button says its name. It never goes to another one by itself. With one channel, everything looks as before.",
+    "Lengths that fit YouTube. Shorts of 30, 60 or 90 seconds or just under 3 minutes, and wide videos of about 3, 6 or a little over 8.",
+    "Plain text works as a script. Drop a .txt file in my-scripts, or press \"Paste a script\". You see how it's cut into parts and can change them. Your words stay as they are. Before this, only .md files in the bot's own format showed up. A file it can't use says why.",
+    "Change it, at any stage. Another look, voice, length, shape or other words, on any video, also one that is being made. The old one stays until you delete it.",
+    "Its own window. From the icon, the bot opens without tabs or an address bar, and the black window stays small. It's in the Start menu too.",
+    "A Quit button. In the middle of something it asks. \"Save and quit\" keeps the script, the voice and the clips and offers to go on next time.",
+    "A button that waits says what for. The bot does one thing at a time, so while it downloads a voice, the buttons that make something are off. They say so now, and come on by themselves.",
+    "50 skins for the app's pages, in ten kinds. It starts in Tech. Pick another one in Setup.",
+    "\"Hey AI\" puts things where you say. A clock on your left goes to the left of your head, small and without a box, and you stay in full size. For each thing you pick full screen, half or small, and the side. Small charts have big numbers.",
+    "Your copied voice doesn't stop on a name anymore. The part that listens back can't spell every name, and it took \"Raudou\" for \"Raodu\" as a mistake, ten times in a row. A name that sounds the same is fine now, and the line is listed for you to check. A line that comes out as its opposite, like \"likely\" for \"unlikely\", never gets through.",
+    "Pick your microphone and camera. While you record, it says so when it hears nothing.",
+    "Scripts worth watching. The AI writer now plans the video, writes it, then edits it hard. It starts with the strongest fact, leaves out what anybody could have said, and ends on something you can use.",
+    "Trends picks what fits your channel. Subjects that aren't about your channel, or have nothing in them to tell, get passed over. So does an idea that turns out dull. The video's page says what was passed over and why.",
+    "It reads more before it writes, and it stops when the pages it found are about something else.",
+    "Your own views. On Trends, open \"Make it sound like your channel\". Say what your channel is about, what you think and how you talk. It never makes up an opinion for you.",
+    "A price chart no longer says \"Couldn't open\" when its prices did load. A page that really can't be opened still says so.",
+    "Numbers have to mean the same as on the page. Each one shows the page's own sentence beside it, and one that seems to be about something else gets flagged.",
+    "Fewer dead spots. The bot learns how fast your voice talks and cuts to a new clip in time for it. A slow voice used to leave one clip up for 15 seconds or more. The writer also hears which scenes would stand still, and splits them.",
+    "Looking over the clips is quicker. That step could take minutes when Google was slow.",
+    "An icon on your desktop. No folder needed. It's put there once. If you delete it, Setup has a button to bring it back.",
+    "Delete a video, at any stage. It asks first, and only deletes the files on your PC.",
+    "A How to page. What to press, in order, for each thing you can do: your first video, your own script, a topic, Trends, \"hey AI\", a week, Shorts, Spanish and more.",
+    "It says what is missing before you start. No voice or no key yet? Make shows that in place of the button, and takes you to the right spot in Setup.",
+    "Setup shows the way on. The steps that open up the most come first, and once you're ready a button takes you to your first video.",
+    "No YouTube connected? The video's page helps you upload it yourself, with buttons that copy the title, the description and the tags.",
+    "You can take an approval back until the video is uploaded, and a video that didn't finish has a button to make it again with the same script and choices.",
+    "Trends and Week say what they need, and every message is in plain words with no commands in it."
+   ]
+  },
   {
    "version": "2.6.2",
    "points": [
