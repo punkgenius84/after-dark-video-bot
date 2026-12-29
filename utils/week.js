@@ -68,7 +68,7 @@ const close = (a, b) => { const [x, y] = [wordsOf(a), wordsOf(b)]; return Math.m
 const tooClose = (item, others) => others.some((o) => close(item.subject, o.subject) || (o.key && o.key === item.key));
 
 // Trends you haven't covered, best first, and no more than a fair share for each of your topics.
-function openRows(db, now, settings) { return bestFirst(listTrends({ db, now, settings }).rows).map(fromRow); }
+function openRows(db, now, settings) { return bestFirst(listTrends({ db, now, settings }).rows, { all: settings?.factCheck === 'off' }).map(fromRow); }
 function choose(list, many, had) {
   const out = []; const left = [...list]; const uses = new Map(); while (out.length < many && left.length) { let best = -1; let least = Infinity; left.forEach((x, i) => { if (tooClose(x, [...had, ...out])) return; const cost = (uses.get(x.topic) ?? 0) * 6 + i; if (cost < least) { least = cost; best = i; } }); if (best < 0) break; const [x] = left.splice(best, 1); uses.set(x.topic, (uses.get(x.topic) ?? 0) + 1); out.push(x); } return out;
 }
@@ -141,7 +141,7 @@ export function weekView({ db, now = Date.now(), settings = loadSettings() }) {
   const week = currentWeek(db); if (!week) return null; const list = daysOf(db, week.id); const videos = db.videos(); const kinds = list.filter((d) => d.data.subject && d.data.from !== 'script').map((d) => d.data.kind); const top = [...new Set(kinds)].map((k) => [k, kinds.filter((x) => x === k).length]).sort((a, b) => b[1] - a[1])[0];
   const notes = [...(week.data.notes ?? [])]; if (top && top[1] > 2 && top[1] / kinds.length > 0.6) notes.push(`${top[1]} of these are told the same way: ${WAYS[top[0]].name.toLowerCase()}. A mix keeps your channel from looking mass-produced.`);
   return { id: week.id, state: week.state, notes, why: week.data.why ?? null, hold: week.data.hold && week.data.hold.until > now ? { until: week.data.hold.until, text: week.data.hold.text } : null, format: week.data.format, time: week.data.time, looks: week.data.looks,
-    days: list.map((d) => { const v = d.video ? videos.find((x) => x.id === d.video) : null; const { key, topicId, tries, failCode, startedAt, named, sendAt, ...x } = d.data; return { id: d.id, day: d.day, state: d.state, ...x, length: x.from === 'script' ? null : lengthFor(x.length, x.format).id, way: x.from === 'script' ? null : WAYS[x.kind]?.name ?? null, look: LOOKS[x.theme]?.name ?? (x.theme === AUTO ? 'The bot picks' : null), late: slotOf(d).getTime() < now + 15 * 60000, warn: d.state === 'planned' ? warnings(d, list, videos, now) : [],
+    days: list.map((d) => { const v = d.video ? videos.find((x) => x.id === d.video) : null; const { key, topicId, tries, startedAt, named, sendAt, ...x } = d.data; return { id: d.id, day: d.day, state: d.state, ...x, length: x.from === 'script' ? null : lengthFor(x.length, x.format).id, way: x.from === 'script' ? null : WAYS[x.kind]?.name ?? null, look: LOOKS[x.theme]?.name ?? (x.theme === AUTO ? 'The bot picks' : null), late: slotOf(d).getTime() < now + 15 * 60000, warn: d.state === 'planned' ? warnings(d, list, videos, now) : [],
       video: v ? { id: v.id, title: v.title, status: v.status, choose: v.details?.choose ?? null, publishAt: v.approval?.publishAt ?? null, privacy: v.approval?.privacy ?? null, channel: v.approval?.channel ?? null, seconds: v.details?.seconds ?? null, needsReview: Boolean(v.facts?.needsReview), basis: v.facts?.basis ?? null, error: v.error ?? null } : null }; }) };
 }
 // The few words every page gets: how far it is, and the time each finished video was planned for.

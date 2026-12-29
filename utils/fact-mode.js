@@ -2,7 +2,8 @@
 //   auto  the bot decides: an everyday subject, like fixing a sink, may be written from what the AI
 //         knows, without figures. News, money, health, law and anything dangerous needs a page.
 //   on    every subject needs a page.
-//   off   no search and no check. Only news still needs a page, because the AI can't know what happened.
+//   off   nothing about a subject or a script stops, skips or drops a video. Pages that fit are used.
+//         Without one it is written as commentary: opinion, explaining, questions, what it would take.
 // Either way the video says how it was written, so whoever approves it knows.
 import { UserError } from './logger.js';
 
@@ -14,7 +15,7 @@ const NEWS = /\b(?:breaking|news|announc\w*|just (?:happened|said|dropped|announ
 const REAL = /\b(?:latest|this (?:week|month|year)|president|war|wars|predict\w*|prophe\w*|warns?|warned|claims?|claimed|release date|super bowl|world cup|explained why|exposed|strikes?|20[2-9]\d)\b/i;
 const CARE = new RegExp(`\\b(?:${[
   'health\\w*|medic(?:al|ine|ines|ation|ations)|doctors?|diseases?|cancer|diabet\\w*|symptoms?|cures?|treatments?|pills?|drugs?|dos(?:e|es|age|ing)|vitamins?|supplements?|vaccin\\w*|pregnan\\w*|bab(?:y|ies)|diets?|fasting|weight loss|lose weight|blood|heart attack|pain|allerg\\w*|depress\\w*|anxiety|adhd|autis\\w*|suicid\\w*|detox\\w*|remed(?:y|ies)|heals?|healing|infect\\w*|virus(?:es)?',
-  'money|invest\\w*|stocks?|crypto\\w*|bitcoin|btc|xrp|ethereum|tokens?|coins?|wallets?|bank(?:s|ing)?|loans?|mortgages?|credit|debts?|tax(?:es)?|irs|insurance|retire\\w*|401k|inflation|interest rates?|fed|fdic|dollars?|income|profits?|refunds?|social security|medicare|benefits',
+  'money|invest\\w*|stocks?|crypto\\w*|bitcoin|btc|xrp|ethereum|eth|doge|litecoin|ltc|cardano|hbar|altcoins?|tokens?|coins?|wallets?|bank(?:s|ing)?|loans?|mortgages?|credit|debts?|tax(?:es)?|irs|insurance|retire\\w*|401k|inflation|interest rates?|fed|fdic|dollars?|income|profits?|refunds?|social security|medicare|benefits',
   'law|laws|legal|illegal|lawyers?|attorneys?|courts?|police|rights|contracts?|llc|trusts|living trust|wills|visas?|immigra\\w*|divorce|custody|evict\\w*',
   'scam\\w*|fraud\\w*|crim(?:e|es|inals?)|thie(?:f|ves)|theft|steal\\w*|stolen|identity|hackers?|hacking|malware|ransom\\w*|phish\\w*',
   'guns?|firearms?|ammo|ammunition|weapons?|explosi\\w*|fireworks?|bleach|ammonia|acids?|chemicals?|poison\\w*|toxic|mold|asbestos|gas (?:lines?|leaks?|stoves?|heaters?|pipes?)|propane|carbon monoxide|electric(?:al|ity)?|wiring|rewir\\w*|outlets?|breakers?|voltage|lithium|roof\\w*|chainsaws?|trees? (?:felling|removal|cutting)|airbags?|brakes?|jacks? stands?|climb\\w*|scuba|wild mushrooms?|forag\\w*|canning|botulism|car seats?|cribs?|child safety|seizures?|chok(?:e|es|ing)|cpr|first aid|emergenc(?:y|ies)|surviv\\w*',
@@ -33,19 +34,23 @@ export function levelOf(text, style = null) {
   const t = String(text ?? '').normalize('NFKC'); if (style?.kind === 'news' || style?.claim || NEWS.test(t)) return 'news'; const words = t.match(/[\p{L}][\p{L}'’]*/gu) ?? []; const capped = words.slice(1).filter((w) => /^\p{Lu}\p{Ll}/u.test(w)).length;
   if (words.length > 3 && capped <= words.length / 3 && /(?<=\p{Ll},? )\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+/u.test(t)) return 'real'; return CARE.test(t) ? 'care' : REAL.test(t) ? 'real' : 'everyday';
 }
-export const needsPage = (mode, level) => (mode === 'on' ? true : mode === 'off' ? level === 'news' : level !== 'everyday');
-// Whether the writer may use what it knows. Not when real pages about the subject were found, and never when a page is needed.
-export const mayKnow = (mode, level, solid) => !needsPage(mode, level) && !solid;
+export const needsPage = (mode, level) => (mode === 'on' ? true : mode === 'off' ? false : level !== 'everyday');
+// Whether the writer may use what it knows. Always with the check off. Else not when real pages about the subject were found, and never when a page is needed.
+export const mayKnow = (mode, level, solid) => mode === 'off' || (!needsPage(mode, level) && !solid);
+// Commentary: a subject the AI can't know the latest on, written anyway because the check is off.
+export const isOpen = (mode, level) => mode === 'off' && level !== 'everyday';
 
 export const WHY = { news: 'it\'s about something that happened or something somebody said, and the AI can\'t know that by itself', real: 'it\'s about something recent, or about a real person, company or product', care: 'it touches money, health, law, crime or safety' };
 export const noPage = (level, mode) => `I found no page to take the facts from, and this one needs one because ${mode === 'on' ? 'your fact check is set to On' : WHY[level] ?? WHY.care}. ${mode === 'on' ? 'Set it to Automatic, or paste' : 'Paste'} the address of an article about it, or pick another subject.`;
 
 // The line that goes with the finished video.
-export function basisOf({ loose, sources }) {
-  if (!loose) return null; const read = sources.filter((s) => s.text); return read.length ? `Written from what the AI knows, with ${read.length === 1 ? read[0].name : `${read.length} pages`} for background. Listen for anything that sounds wrong before you approve it.` : 'Written without a page, from what the AI knows. No figure or claim in it was checked, so listen for anything that sounds wrong before you approve it.';
+export function basisOf({ loose, sources, open = false }) {
+  if (!loose) return null; const read = sources.filter((s) => s.text && s.kind !== 'prices'); const prices = sources.find((s) => s.text && s.kind === 'prices');
+  if (open) return `Written ${read.length ? `as commentary, with ${read.length === 1 ? read[0].name : `${read.length} pages`} for background` : 'without a page, as commentary: opinion, questions and how things work'}.${prices ? ` The prices in it are real daily ones, from ${prices.name}.` : ''} What the AI says in it was not checked, so listen for anything that sounds wrong before you approve it.`;
+  return read.length ? `Written from what the AI knows, with ${read.length === 1 ? read[0].name : `${read.length} pages`} for background. Listen for anything that sounds wrong before you approve it.` : 'Written without a page, from what the AI knows. No figure or claim in it was checked, so listen for anything that sounds wrong before you approve it.';
 }
 // With the check off, nothing is held up. What isn't backed is still counted, never hidden.
 export function applyMode(facts, mode, { basis = null } = {}) {
   let next = basis ? { ...facts, basis } : facts; if (mode !== 'off') return next; const open = facts.figures.filter((f) => !['in source', 'your note'].includes(f.status)).length;
-  return { ...next, off: true, needsReview: false, summary: `The fact check was off for this video.${open ? ` ${open === 1 ? 'One figure in it isn\'t' : `${open} figures in it aren't`} backed by a page.` : ''}` };
+  return { ...next, off: true, needsReview: false, summary: `The fact check was off for this video.${open ? ` ${open === 1 ? 'One figure in it isn\'t' : `${open} figures in it aren't`} backed by a page and didn't come from you.` : ''}${facts.sourceNote ? ` ${facts.sourceNote}` : ''}` };
 }

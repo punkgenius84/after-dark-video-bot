@@ -1,5 +1,18 @@
 # What changed
 
+## 2.8.2
+- **Fact check Off means off.** Nothing about a subject or a script stops, skips or drops a video then: not news, not money or health, not a missing page, and not a script the bot finds dull. Before this, news still needed a page.
+- **Without a page it's written as commentary:** opinion, explaining, questions and what it would take. The AI still may not make up prices, quotes, dates or events. For a coin it gets the real daily prices. The video's page says beside Approve that it was written without sources.
+- **What you type yourself stays, in every setting.** Your topic, your take, your views and your own script keep their prices, predictions, dates and quotes exactly. They're said as your opinion.
+- **A title that hooks stays as it is.** "A coin to $1,000" keeps its words and its number, and the video explains what it would take.
+- **"Turn the fact check off and make it".** When the check stops a video on Automatic or On, one press turns it off and makes that same video, with every choice you made. A day in your week has the same button.
+- **On is as strict as before,** and Automatic stays the middle way: everyday subjects need no page, and news, money, health, law and risky things do.
+- **Updates go in by themselves.** The bot looks when you open it and every hour, checks each new version against the maker's public key, puts it in and starts again. It never does that while it works, you type or you record. Then the version waits until you open the bot again, or you press the button at the top.
+- **It tries each version once.** One that didn't work, or that you went back from, only goes in when you press Update. The switch for all of this is in Setup, under "Updates and the desktop icon".
+- **When Google's AI won't write something,** the bot says so and takes you to My script, where you write the words yourself.
+- **Trends shows its list right away.** Better names for the subjects come in by themselves while you use it. A slow answer from Google's AI no longer holds up the rest: the bot tries the next free model, and a row without a new name still works by its title.
+- **The credit on a reaction is plainly optional.** Leave it blank for a video of your own. Anything in it that isn't a web address no longer stops the video.
+
 ## 2.8.1
 - **30 new skins for the app,** in the style of the old music players: brushed metal, wood, glowing tubes, chrome, gauges and gears. Some are realistic, some are fun. Setup, "Skin of this app", kinds Player to Machines. That makes 80.
 - **A small display at the top of the new skins.** It fills up while a video is being made, and moves with the sound when you play one.

@@ -51,7 +51,7 @@ Everybody on this list sees your internet address, like any website you open. Mo
 - **Clip sites:** Pixabay, Pexels, NASA, the Internet Archive and Wikimedia Commons get the search words, for clips and for pictures. Pixabay and Pexels also get your key for them. The script isn't sent.
 - **Price charts:** jsDelivr, or Cloudflare Pages when that doesn't answer, get the coin and the dates. For Bitcoin and Ethereum prices from before March 2024, one of four public Ethereum services (PublicNode, dRPC, 1RPC or LlamaNodes) is asked for the trades of those days.
 - **Laws:** the site of the US Code (uscode.house.gov), GovInfo when that doesn't answer, and the Florida Senate (flsenate.gov) get the number of the law you asked for.
-- **GitHub:** for updates, for the voices when you press their button, and once for the parts that listen to your recording. The bot asks for the newest version when it starts and once a day. You can turn that off in Setup.
+- **GitHub:** for updates, for the voices when you press their button, and once for the parts that listen to your recording. The bot asks for the newest version when it starts and every hour while it's open, and downloads a new one by itself. It sends nothing about you. Setup, "Updates and the desktop icon", has a switch for looking and one for putting new versions in.
 - **The Spanish translator**, if you press Get it: the files come from Mozilla's storage at Google and from npm. After that it works on your PC and sends nothing.
 - **npm, and Microsoft's winget**, which gets Node.js and ffmpeg from their makers: when `EZSetup.bat` or an update installs parts.
 - **Discord**, if you add a webhook: the title and link of a video once it is public, and a test message when you press that button.

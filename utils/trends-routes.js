@@ -19,7 +19,8 @@ export function trendsRoutes({ db, jobs, youtube, fetchImpl, pick, voiceReady = 
   const make = () => canMake({ ...net, voiceReady }); const send = async (res, more = {}) => { res.json({ ...list(), notes: [], problem: null, ...more, make: await make() }); };
   r.get('/', async (req, res) => { await send(res, { problem: signIn() }); });
   // { again: true } asks YouTube again. { names: true } asks YouTube nothing and only names rows that still go by a title.
-  r.post('/look', async (req, res) => { const found = await findTrends({ db, again: req.body?.again === true, names: req.body?.names === true, now: now(), youtube, ...net, ...(pick ? { pick } : {}) }); res.json({ ...found, make: await make() }); });
+  // The names come after the answer, so the list is there to use while they are on their way.
+  r.post('/look', async (req, res) => { const found = await findTrends({ db, again: req.body?.again === true, names: req.body?.names === true, now: now(), youtube, ...net, wait: false, ...(pick ? { pick } : {}) }); res.json({ ...found, make: await make() }); });
   // Reads the keywords of the owner's own channel, once a week at most. They fill an untouched topic list.
   r.post('/suggest', async (req, res) => { let problem = signIn(); if (!problem) { const said = await suggestFromChannel({ db, now: now(), youtube }); if (said) problem = { text: said.message, setup: ['no_client', 'not_signed_in'].includes(said.code) }; } await send(res, { problem }); });
   r.post('/topics', async (req, res) => {

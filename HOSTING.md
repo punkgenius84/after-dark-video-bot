@@ -4,7 +4,7 @@ For the owner and for Claude. None of this is in the zip that people download.
 
 ## Where things are
 - The source and `docs/` go in one public GitHub repo. GitHub Pages shows `docs/` as the download page: branch `main`, folder `/docs`.
-- The zip isn't in the repo. It is attached to a **release**, with `update.json` and `update.json.sig`. The bot's Update button reads those three from the newest release.
+- The zip isn't in the repo. It is attached to a **release**, with `update.json` and `update.json.sig`. The bot reads those three from the newest release, by itself or when somebody presses Update.
 - `release-config.json` names the repo, the zip and the public key. After the first release, don't change `folder` or `zip`, and don't remove a key.
 
 ## Once, before the first release
@@ -25,10 +25,12 @@ For the owner and for Claude. None of this is in the zip that people download.
 6. Try it: unzip it into a new folder and open `EZSetup.bat`.
 7. On GitHub: Releases, Draft a new release, tag `v2.6.0`, paste `release-notes.md`, drop in the three files, and publish as the latest release. With `update.json.sig` missing, nobody gets the update.
 
+**From 2.8.2 on, publishing puts it on people's PCs.** Each bot looks when it's opened and every hour, checks the signature, the size, the hash and a trial start, and then puts the version in without a press (`AutoUpdate` in `utils/update-routes.js`). So do step 6 before step 7. People can turn it off in Setup. A version that failed on a PC, or that somebody went back from, isn't tried there again by itself.
+
 Commit and push the source too. Pages shows changes in `docs/` a minute or two later.
 
 ## If something goes wrong
-- **A bad version is out:** put out a higher number with the fix. Bots never go to a lower number by themselves. Deleting the release only stops new downloads.
+- **A bad version is out:** put out a higher number with the fix. Bots get it by themselves, and never go to a lower number. Deleting the release only stops new downloads.
 - **The key is lost:** make a new one, add its public half to `keys`, and tell people to download that version by hand. Older bots refuse it.
 - **Somebody else has the key:** the same, and take the old public key out.
 

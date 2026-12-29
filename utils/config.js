@@ -113,6 +113,7 @@ export const DEFAULT_SETTINGS = {
   // Views in an hour and times a channel's subscribers. YouTube allows these only for a project it approved for it.
   trendRatios: false,
   updateCheck: true,
+  updateAuto: true, // puts a new version in by itself, after every check. Off when updateCheck is off
   discordPosts: false,
   shareOn: false, // Shorts to other places, through the owner's Buffer account
   discordName: '',

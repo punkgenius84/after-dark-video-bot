@@ -25,12 +25,12 @@ function apart(scene, list) {
   return { say: lines.slice(0, n).join(' '), rest: lines.slice(n).join(' '), kind: said?.kind };
 }
 // "copied" finds words taken from a trending title or a doubt about a claim. It gives a reason, or nothing.
-export function openingsFor(script, given, sources, { copied = () => null, most = 3, yours = false } = {}) {
+export function openingsFor(script, given, sources, { copied = () => null, most = 3, yours = false, own = '' } = {}) {
   const [scene] = script.scenes; if (scene.kind === 'quote') return null; const read = []; // a quote's heading is somebody's exact words
   for (const o of Array.isArray(given) ? given.slice(0, 6) : []) {
     const say = ended(clean(o?.say)); const show = clean(o?.show); const lines = sentences(say); if (!Object.hasOwn(OPENINGS, o?.kind) || !show || lines.length > 2 || count(lines[0] ?? '') > FIRST || count(say) > WORDS || count(show) > SHOW || show.length > 90 || BLANK.test(`${say} ${show}`)) continue;
     const kind = (o.kind === 'question' && !say.includes('?')) || (o.kind === 'number' && !findFigures(say).length) ? kindOf(say) : o.kind; const one = { kind, say, show };
-    if (!checkFacts(alone(script, one), sources).needsReview && !copied(one)) read.push(one);
+    if (!checkFacts(alone(script, one), sources, own).needsReview && !copied(one)) read.push(one);
   }
   const now = apart(scene, read); const first = { kind: now.kind ?? kindOf(now.say), say: now.say, show: scene.heading, ...(yours ? { yours: true } : {}) }; const list = [first];
   for (const o of read) if (list.length < most && list.every((x) => bare(x.say) !== bare(o.say) && (x.yours || x.kind !== o.kind))) list.push(o);
@@ -49,7 +49,7 @@ export function withOpening(script, openings, n) { const o = openings.list[n]; r
 // The facts again, with what the pages said when it was written. They are kept in the video's folder.
 export function checkAgain(script, folder, had) {
   const at = path.join(folder, 'sources'); const names = fs.existsSync(at) ? fs.readdirSync(at).filter((f) => /^\d+\.txt$/.test(f)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)) : [];
-  const kept = names.map((f) => { const [name, url, , ...text] = fs.readFileSync(path.join(at, f), 'utf8').split('\n'); return { name, url, text: text.join('\n') }; }); const facts = checkFacts(script, [...kept, ...(had?.unreadSources ?? [])]);
+  const kept = names.map((f) => { const [name, url, , ...text] = fs.readFileSync(path.join(at, f), 'utf8').split('\n'); return { name, url, text: text.join('\n') }; }); const facts = checkFacts(script, [...kept, ...(had?.unreadSources ?? [])], had?.own);
   // Warnings about the rest of the script that only the writing step can see stay as they were.
   const doubts = (had?.warnings ?? []).filter((w) => w.where === 'script'); if (doubts.length) { facts.warnings.push(...doubts); facts.needsReview = true; facts.summary = `${facts.summary} Look at ${doubts.length === 1 ? 'one more point' : `${doubts.length} more points`} about its claims.`; }
   if (had?.off || had?.basis) return applyMode(facts, had.off ? 'off' : 'auto', { basis: had.basis ?? null });

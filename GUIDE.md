@@ -131,7 +131,9 @@ Open **Setup**, find **The AI writer**, follow the link to Google's page, make a
 
 The key goes in the file `.env` on this PC and is never shown again. Don't paste it into a chat, a script or GitHub. Google sets the free limits and may use what you send on the free tier to improve its products. If you turned on billing for the key's Google project, Google charges for what it uses.
 
-For **A topic** it writes from the pages you name, or looks on Wikipedia. An everyday subject, like fixing a sink, can also be written from what the AI knows. [The fact check](#the-fact-check) setting decides that. Good sources make good scripts, so name them, and type your own take.
+For **A topic** it writes from the pages you name, or looks on Wikipedia. An everyday subject, like fixing a sink, can also be written from what the AI knows. [The fact check](#the-fact-check) setting decides that, and with it off any subject can. Good sources make good scripts, so name them, and type your own take.
+
+What you type in **Your take on it** is yours. A price, a prediction, a date or a quote in it is said the way you typed it, as your opinion, and is never taken out. A title that hooks, like "A coin to $1,000", keeps its words and its number, and the video explains what it would take.
 
 It first plans what the video has to say, then writes it, then edits it hard. If stiff lines are left, it reads the script once more as if out loud. Then it checks the facts again. That takes three to five free requests in all. A script you wrote yourself is never changed.
 
@@ -226,11 +228,11 @@ This needs the [YouTube sign-in](#connect-youtube) and an AI writer. Both are fr
 
 Then it finds news pages from the last month, or the last 90 days for an everyday subject. It adds Wikipedia for background, writes a new script with a matching energy, and makes a draft with three thumbnails. It says how many pages it found.
 
-If it finds none, an everyday subject can be written without a page. For anything else, **Pick one and make it** goes on down your list, up to 8 subjects, and so does the daily draft. If you picked the subject yourself, it writes nothing and asks you for the address of an article. How strict it is about this is up to you, with [the fact check](#the-fact-check) under the big button.
+If it finds none, an everyday subject can be written without a page, and with the fact check off any subject can. For anything else, **Pick one and make it** goes on down your list, up to 8 subjects, and so does the daily draft. If you picked the subject yourself, it stops and says so. One button then turns the fact check off and makes it, and another takes you to the box for a page. How strict it is about this is up to you, with [the fact check](#the-fact-check) under the big button.
 
-**Make it sound like your channel.** Open that box on Trends and fill in what you want: what your channel is about, what you think, and how you talk. Trends that don't belong to your channel get passed over. When one of your views fits the subject, the video stands on it. Blank is fine too.
+**Make it sound like your channel.** Open that box on Trends and fill in what you want: what your channel is about, what you think, and how you talk. Trends that don't belong to your channel get passed over. When one of your views fits the subject, the video stands on it, with your numbers as you typed them. Blank is fine too.
 
-The bot also passes over a subject when it finds too little on it, or when the script would be dull. The video's page lists those, with the reason. A subject you pick yourself is always made.
+With the fact check on **Automatic** or **On**, the bot also passes over a subject when it finds too little on it, or when the script would be dull. The video's page lists those, with the reason. On **Off** it passes over nothing for that. A subject you pick yourself is always made.
 
 - **It never copies.** Not the title, the words, the picture or a clip. Words from a trending title are caught before they get into yours. It also doesn't watch the video, because YouTube's rules for programs don't allow that. The energy comes from the titles and the length.
 - **A claim stays a claim.** If a trend is somebody's prediction or accusation, the script says who says so.
@@ -368,11 +370,18 @@ It can't judge a sentence with no figure in it. Read those yourself.
 
 You choose how strict it is, on **Make** above **What it says**, or on **Trends** under the big button. It's one setting for every video, also for **Pick one and make it** and the daily draft, and it's saved as soon as you press it.
 
-- **Automatic** is the standard. An everyday subject, like fixing a sink, can be written without a page. Then the script has no figures, prices, quotes or studies. News, money, health, law, crime, real people and products, and anything risky, like wiring or gas, still need a page.
-- **On:** every subject needs a page. Without one, no video is made.
-- **Off:** it doesn't look for pages and doesn't hold a video up. Only news still needs a page, because the AI can't know what happened. The video's page still says how many figures aren't backed by a page.
+- **Automatic** is the standard. An everyday subject, like fixing a sink, can be written without a page. Then the script has no figures, prices, quotes or studies. News, money, health, law, crime, real people and products, and anything risky, like wiring or gas, need one. When it stops a video over that, one button makes it anyway.
+- **On:** every subject needs a page. Without one it stops.
+- **Off:** nothing about a subject or a script stops, skips or drops a video: not news, money or health, and not a missing page. Without a page it's written as commentary: opinion, explaining, questions and what it would take. The video's page still says how many figures aren't backed by a page.
 
-A video written without a page says so beside **Approve**. Nothing in it was compared with a page, so listen for anything that sounds wrong. If the AI writer says a subject can't be written honestly without a page, that video isn't made.
+A video written without a page says so beside **Approve**. Nothing in it was compared with a page, so listen for anything that sounds wrong.
+
+Two things are the same on all three:
+
+- **What you type yourself stays,** with your prices, predictions, dates and quotes as you typed them. It's said as your opinion.
+- **The AI may not make things up:** no price, quote, date or event of its own. It can still get something wrong, so watch the video before you approve it. For a coin it gets the real daily prices.
+
+When a video stops over the fact check, the red line at the top has the button **Turn the fact check off and make it**. It starts that same video again with every choice it had, and the check stays off until you change it. A day in your week has the same button.
 
 ### The boring check
 
@@ -440,14 +449,19 @@ Anyone who has the webhook address can post in that channel. It is kept in `.env
 
 ## Updates
 
-The bot looks for a new version when it starts and once a day. When there is one, a line at the top of the page says so. Open **Setup**, read what's new and press **Update**. It downloads the new version, checks that it is the real one, tries it, closes, swaps the files and starts again. Your keys, voice, sign-in, own scripts, videos, downloads and settings stay.
+The bot looks for a new version when you open it, and every hour while it's open. When there is one, it downloads it, checks it against the maker's public key, tries it, puts it in and starts again by itself. A line at the top of the page says what's happening. Your keys, voice, sign-in, own scripts, videos, downloads and settings stay.
+
+- **It never gets in your way.** It starts again by itself only in the first minutes after you opened it, with nothing running and nothing typed or recorded. At any other time the new version waits. It goes in the next time you open the bot, or when you press **Put it in now** at the top.
+- **It tries each version once.** If a download or a check goes wrong, if the version doesn't start, or if you went back from it, it never puts that one in by itself again. The **Update** button in Setup still can. A newer version goes in by itself again.
+- **Turning it off:** in Setup, under **Updates and the desktop icon**, take the tick off **Put new versions in by itself**. Then a line at the top tells you about a new version, once a day at most, and you press **Update**. Without the tick for looking, it does neither.
+- **No internet?** The bot opens as always.
 
 - If the new version doesn't start on your PC, the old one comes back by itself. To go back yourself, press **Go back to version ...** in Setup, or close the bot and open `Undo last update.bat`.
 - If you changed one of the example scripts, yours stays. If you changed a file of the program, it is replaced, and your copy goes in `.update\changed-by-you`.
 - **By hand:** close the black window, unzip the new version somewhere else, copy everything in its folder over your folder and choose **Replace**. Then open `EZSetup.bat`. It gets any new parts by itself.
 - Coming from 2.4 or older? Those have no Update button, so do it by hand this once.
 
-Every release is signed. The bot only takes an update that carries the maker's signature, so a changed or fake download is refused.
+Every release is signed. By itself or with the button, the bot only takes an update that carries the maker's signature, so a changed or fake download is refused.
 
 ## Add a talking face (optional)
 
@@ -523,9 +537,10 @@ These are only in `config/settings.json`. Close the bot before you change them:
 
 - **"The agent isn't running"** on the page: the black window has to stay open while you use it. Double-click the icon on your desktop, then reload the page.
 - **The AI writer didn't answer:** the page says why. When Google is busy, wait a few minutes. When your free requests are used up, some come back within a minute and the daily ones overnight.
-- **"I found no page to take the facts from":** the message says why this subject needs one. Paste the address of an article about it, or pick another subject. If your fact check is set to **On**, set it to **Automatic**. The red line at the top has a button that turns it off and one that takes you to the box for the page. News needs a page either way.
-- **"I went through 8 subjects on your list":** none of them could be backed with a page. Add another topic, look again later, or press **Change it first** on a subject and paste the address of an article.
-- **"The AI writer says this one can't be written honestly without a page":** paste the address of an article about it, or pick another subject.
+- **"I found no page to take the facts from":** the message says why this subject needs one. Press **Turn the fact check off and make it** in the red line at the top, and the same video is made without one. Or press **Paste a page** and give it the address of an article. With the fact check off this doesn't stop a video.
+- **"I went through 8 subjects on your list":** none of them could be backed with a page. Turn the fact check off with the button in the red line, or press **Change it first** on a subject and paste the address of an article.
+- **"The AI writer says this one can't be written honestly without a page":** press **Turn the fact check off and make it**, or paste the address of an article about it.
+- **The AI writer won't write about a subject at all:** that's Google's AI saying no, not the bot, and the bot doesn't try to get round it. Press **Use My script** in the red line and write or paste the words yourself.
 - **Few or no real clips:** add a free Pixabay key in Setup, or type simpler search words, like "phone" or "bank building". A clip that doesn't fit the words is left out, and the scene stays drawn.
 - **It didn't hear my "hey AI":** say it at the start of a sentence, not too fast, and a bit closer to the mic. You can also add it by hand at that line on the list.
 - **"Hey AI" can't get a price from before March 2024:** the free places it asks may be busy. Press **Try again** later, or choose a price file of your own.

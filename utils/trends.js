@@ -26,7 +26,7 @@ export { checkName, namesPrompt, wordsOf };
 const log = new Logger('trends');
 const HOUR = 3600000; const DAY = 24 * HOUR;
 export const MAX_TOPICS = 8; export const SEARCHES = 100; const UNITS = 10000;
-export const FRESH = 3 * HOUR; const WINDOW = 7 * DAY; const KEEP = 7 * DAY; const FLOOR = 2000; const ROWS = 20; const NAMED = 12; const LONG = 4; const PATIENCE = 90000;
+export const FRESH = 3 * HOUR; const WINDOW = 7 * DAY; const KEEP = 7 * DAY; const FLOOR = 2000; const ROWS = 20; const NAMED = 12; const LONG = 4; const PATIENCE = 110000; const MODEL_WAIT = 28000; // for one question, and for one model before the next is tried
 // Not topics, so they start with a colon: Google's list of top searches, and what your own channel says it is about.
 const GOOGLE = ':google'; const CHANNEL = ':channel'; const DRAFTED = ':drafted';
 
@@ -127,20 +127,30 @@ export function whyHot(v, { ratios = false } = {}) {
 /* names for the rows */
 const answer = (text) => JSON.parse(String(text).replace(/^\s*```(?:json)?|```\s*$/g, ''));
 const keepNames = (db, rows, text, now) => { const put = open(db).prepare('INSERT OR REPLACE INTO trend_names VALUES (?, ?, ?)'); let n = 0; const all = answer(text)?.subjects; for (const e of Array.isArray(all) ? all : []) { const row = rows[Number(e?.n) - 1]; const name = row && checkName(e, row); if (!name) continue; n += 1; for (const id of row.ids) put.run(id, now, JSON.stringify(name)); } return n; };
-// Up to 12 rows a question. Rows that already have a name are left alone, and one that has none is
-// asked about again on the next look. An answer that comes after the wait is still kept.
+// Up to 12 rows a question, all asked at once, and each has its own wait. So a slow one doesn't use up the
+// time of the next, and the whole of it never takes longer than one wait. Rows that already have a name are
+// left alone, and one that has none is asked about again on the next look. A late answer is still kept.
+const unnamed = new WeakMap(); const forgotten = new WeakMap(); // why some rows still go by a title, and how often the names were thrown away
+const TITLES = ' You can use them as they are, and the next look tries those again.';
+const SLOW = { slow: 'The AI writer took too long to name some subjects, so they go by a video\'s title for now.', busy: 'Google\'s AI is too busy right now to name some subjects, so they go by a video\'s title.' };
+function notNamed(db, error) {
+  const { why, text } = whyNot(error); const said = `${SLOW[why] ?? `${text} Until then, some subjects below come from the strongest title.`}${TITLES}`; unnamed.set(db, said);
+  log.info('Some subjects on Trends go by a video\'s title for now. The next look tries to name them again.', why === 'odd' ? error : { answer: error.message }); return said; // the exact answer goes in the log file only
+}
+// Gives back { done } as soon as the question is on its way, or null when there is nothing to ask. "done" never fails: it says what the page should say, or null.
 async function nameThem(db, rows, { now, fetchImpl, pick, language, about = '', patience = PATIENCE }) {
-  let left = rows.filter((r) => r.by === 'title'); if (!left.length) return null; const until = Date.now() + patience;
-  try {
-    const writer = await pick({ fetchImpl }); if (!writer) return null; nowAt(db, 'naming', left.length);
-    while (left.length) {
-      const some = left.slice(0, NAMED); left = left.slice(NAMED); let timer; const asked = Promise.resolve(writer(namesPrompt(some, language, about), NAMES, { fetchImpl, quick: true, small: true })).then(({ text }) => keepNames(db, some, text, now));
+  unnamed.delete(db); const left = rows.filter((r) => r.by === 'title'); if (!left.length) return null; let writer;
+  try { writer = await pick({ fetchImpl }); } catch (error) { return { done: Promise.resolve(notNamed(db, error)) }; } if (!writer) return null;
+  let waiting = left.length; nowAt(db, 'naming', waiting); const times = forgotten.get(db); const each = Math.max(1, Math.floor(Math.min(MODEL_WAIT, patience / 3)));
+  const name = async (some) => {
+    let timer; try {
+      const asked = Promise.resolve(writer(namesPrompt(some, language, about), NAMES, { fetchImpl, quick: true, small: true, timeout: patience, each })).then(({ text }) => { if (forgotten.get(db) === times) keepNames(db, some, text, now); });
       asked.catch(() => {}); // it may still fail after nobody waits for it anymore
-      try { await Promise.race([asked, new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('no answer in time'), { why: 'slow' })), Math.max(1, until - Date.now())); })]); } finally { clearTimeout(timer); }
-      nowAt(db, 'naming', left.length);
-    }
-    return null;
-  } catch (error) { log.warn(`The subjects weren't named by the AI writer: ${error.message}`); return `${whyNot(error).text} Until then, some subjects below come from the strongest title.`; }
+      await Promise.race([asked, new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('no answer in time'), { why: 'slow' })), patience); })]); return null;
+    } catch (error) { return error; } finally { clearTimeout(timer); waiting -= some.length; nowAt(db, 'naming', waiting); }
+  };
+  const parts = Array.from({ length: Math.ceil(left.length / NAMED) }, (_, i) => left.slice(i * NAMED, (i + 1) * NAMED));
+  return { done: Promise.all(parts.map(name)).then((all) => { const wrong = all.filter(Boolean); return wrong.length ? notNamed(db, wrong.find((e) => whyNot(e).why === 'key') ?? wrong[0]) : null; }) };
 }
 
 // What the bot takes when it picks by itself. A row that isn't about the channel, or that holds nothing
@@ -148,9 +158,10 @@ async function nameThem(db, rows, { now, fetchImpl, pick, language, about = '', 
 // judged from the words of the titles. YouTube's own order, newest and most watched, settles a tie.
 export const isOff = (r) => (r?.fits ?? 3) < 2 || (r?.pull ?? 3) < 1;
 const worth = (r) => (r.by === 'ai' ? 10 : 0) + (r.fits ?? 2) * 2 + (r.pull ?? 1.5) * 1.5;
-export const bestFirst = (rows) => rows.filter((r) => !r.made && !isOff(r)).map((r, i) => ({ r, i })).sort((a, b) => worth(b.r) - worth(a.r) || a.i - b.i).map(({ r }) => r);
+// all: with the fact check off nothing is left out, and those rows only come last.
+export const bestFirst = (rows, { all = false } = {}) => rows.filter((r) => !r.made && (all || !isOff(r))).map((r, i) => ({ r, i })).sort((a, b) => (isOff(a.r) - isOff(b.r)) || worth(b.r) - worth(a.r) || a.i - b.i).map(({ r }) => r);
 // After the owner changed what the channel is about, everything has to be judged again.
-export const forgetNames = (db) => { open(db).exec('DELETE FROM trend_names'); };
+export const forgetNames = (db) => { forgotten.set(db, (forgotten.get(db) ?? 0) + 1); open(db).exec('DELETE FROM trend_names'); }; // an answer still on its way was judged the old way, so it isn't kept
 
 // A topic that is really one video's title finds only that video. These are wider words to look for in its place.
 function wider(topic) { const said = topic.normalize('NFKC').split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').replace(/[\u2019']s$/iu, '')); const names = []; let run = []; said.forEach((w, i) => { if (i && /^\p{Lu}/u.test(w) && wordsOf(w).size) run.push(w); else { if (run.length) names.push(run.join(' ')); run = []; } }); if (run.length) names.push(run.join(' ')); const caps = said.filter((w) => /^\p{Lu}/u.test(w)).length; const words = said.filter((w) => wordsOf(w).size); return [...new Set([...(caps < said.length * 0.7 ? names : []), words.slice(0, 2).join(' ')])].filter((t) => t && wordsOf(t).size < LONG).slice(0, 3); }
@@ -177,13 +188,13 @@ function listed({ db, now, settings }) {
   return { rows, had, topics, ratios, foreign };
 }
 export function listTrends({ db, now = Date.now(), settings = loadSettings(), full = false }) {
-  const { rows: all, had, topics, ratios, foreign } = listed({ db, now, settings }); const doing = working(db); const naming = doing?.stage === 'naming' || doing?.stage === 'asking';
-  const rows = naming && doing.pending ? all.filter((r) => r.by === 'ai') : all; const open_ = rows.filter((r) => !r.made); const pick = bestFirst(rows)[0]?.key ?? null;
+  const { rows, had, topics, ratios, foreign } = listed({ db, now, settings }); const doing = working(db);
+  const open_ = rows.filter((r) => !r.made); const pick = bestFirst(rows, { all: settings.factCheck === 'off' })[0]?.key ?? null;
   const times = topics.map((t) => had.get(t)?.at).filter(Boolean); const about = topics.map(wordsOf); const google = had.get(GOOGLE);
   return { topics, max: MAX_TOPICS, auto: settings.trendTopicsBy === 'channel' && topics.length > 0, daily: settings.trendDaily === true, autoDraft: settings.trendAutoDraft === true, watch: settings.trendWatch === true, ratios,
     rows: full ? rows : rows.map(({ more, ...r }) => r), pick, hidden: { language: foreign }, about: ownerOf(settings).about, looked: times.length ? Math.min(...times) : null, fresh: topics.length > 0 && topics.every((t) => had.has(t) && now - had.get(t).at < FRESH), empty: topics.filter((t) => had.get(t)?.data.length === 0), narrow: topics.filter((t) => wordsOf(t).size >= LONG).map((topic) => ({ topic, instead: wider(topic).filter((w) => !topics.includes(w)) })), waiting: topics.filter((t) => !had.has(t)),
     suggest: suggestTopics({ channel: had.get(CHANNEL)?.data, videos: db.videos(), have: topics }), starters: STARTERS,
-    google: google ? { of: google.data.length, terms: google.data.filter((t) => { const w = wordsOf(t.term); return about.some((a) => [...a].some((x) => w.has(x))); }).slice(0, 6) } : null, left: searchesLeft(db, now), of: SEARCHES, resets: resetsAt(now), busy: Boolean(doing), stage: doing?.stage ?? null, pending: all.length - rows.length };
+    google: google ? { of: google.data.length, terms: google.data.filter((t) => { const w = wordsOf(t.term); return about.some((a) => [...a].some((x) => w.has(x))); }).slice(0, 6) } : null, left: searchesLeft(db, now), of: SEARCHES, resets: resetsAt(now), busy: Boolean(doing), stage: doing?.stage ?? null, pending: doing?.pending ?? 0, later: !doing && rows.some((r) => r.by === 'title') ? unnamed.get(db) ?? null : null };
 }
 
 // Your own channel's keywords, read once a week. They fill the topic list by themselves only while
@@ -197,9 +208,10 @@ export async function suggestFromChannel({ db, now = Date.now(), youtube }) {
 }
 
 // One look. Topics read in the last 3 hours are left alone unless "again" is true. With "names" it
-// asks YouTube nothing and only names the rows that still go by a title.
-export async function findTrends({ db, topics, again = false, names = false, full = false, now = Date.now(), settings, youtube, fetchImpl = fetch, pick = freeWriter, patience }) {
-  if (!start(db)) throw new UserError('Still looking. Wait a moment.', 'busy'); const notes = []; let problem = null; let all;
+// asks YouTube nothing and only names the rows that still go by a title. Without "wait" the list comes
+// back at once, and the names follow in the background: listTrends has them when they are there.
+export async function findTrends({ db, topics, again = false, names = false, full = false, now = Date.now(), settings, youtube, fetchImpl = fetch, pick = freeWriter, patience, wait = true }) {
+  if (!start(db)) throw new UserError('Still looking. Wait a moment.', 'busy'); const notes = []; let problem = null; let all; let naming = null;
   try {
     all = topics ? { ...(settings ?? loadSettings()), trendTopics: topics } : settings ?? loadSettings(); if (!settings && !topics && !names && untouched(all)) { problem = await suggestFromChannel({ db, now, youtube }); all = loadSettings(); }
     const list = cleanTopics(all.trendTopics); if (!list.length) throw problem ?? new UserError('Add a topic first. Pick one from the ideas, or type your own.', 'no_topics'); problem = null;
@@ -211,12 +223,12 @@ export async function findTrends({ db, topics, again = false, names = false, ful
         // A search that fails halfway keeps what the ones before it found.
         try { count(db, 'searches', now); const { data } = await youtube.search.list({ part: ['snippet'], fields: 'items/id/videoId', q: topic, type: ['video'], order: 'viewCount', publishedAfter: new Date(now - WINDOW).toISOString(), relevanceLanguage: all.language || 'en', regionCode: all.region || 'US', maxResults: 25 }, ONCE); found.set(topic, (data.items ?? []).map((i) => i.id?.videoId).filter(Boolean)); } catch (error) { problem = explain(error, db, now); break; }
       }
-      const videos = found.size ? await readVideos(youtube, db, now, [...new Set([...found.values()].flat())]) : new Map(); nowAt(db, 'asking', 1); for (const [topic, ids] of found) keepLook(db, topic, now, ids.map((id) => videos.get(id)).filter(Boolean));
+      const videos = found.size ? await readVideos(youtube, db, now, [...new Set([...found.values()].flat())]) : new Map(); nowAt(db, 'asking'); for (const [topic, ids] of found) keepLook(db, topic, now, ids.map((id) => videos.get(id)).filter(Boolean));
     } catch (error) { problem = explain(error, db, now); }
     if (!problem && !names && (again || now - old(GOOGLE) >= FRESH)) try { keepLook(db, GOOGLE, now, await readGoogle(all.region || 'US', fetchImpl)); } catch (error) { log.warn(`Google's top searches didn't load: ${error.message}`); notes.push('Google\'s list of top searches didn\'t load this time.'); }
     // Also when a search went wrong: what was found before still needs a name.
-    const said = await nameThem(db, listed({ db, now, settings: all }).rows.map((r) => ({ ...r, called: r.more.called, ids: r.more.ids })), { now, fetchImpl, pick, language: all.language, about: ownerOf(all).about, patience }); if (said) notes.push(said);
-  } finally { finished(db); }
+    naming = await nameThem(db, listed({ db, now, settings: all }).rows.map((r) => ({ ...r, called: r.more.called, ids: r.more.ids })), { now, fetchImpl, pick, language: all.language, about: ownerOf(all).about, patience }); if (naming && wait) { const said = await naming.done; if (said) notes.push(said); }
+  } finally { if (!naming || wait) finished(db); else naming.done.finally(() => finished(db)).catch((error) => { log.info('The bot closed before the subjects on Trends had names. The next look names them.', { answer: error.message }); }); }
   if (problem) log.warn(problem.message); return { ...listTrends({ db, now, settings: all, full }), notes, problem: problem && { text: problem.message, setup: ['no_client', 'not_signed_in'].includes(problem.code) } };
 }
 

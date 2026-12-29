@@ -1,5 +1,6 @@
 // Made-up YouTube answers all the way. Nothing here asks YouTube or Google anything.
 import { temp } from './helpers.js';
+import { openPage, skip } from './page.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,10 +11,11 @@ import { createApp, Jobs } from '../index.js';
 import { DailyTrends } from '../schedules/daily-trends.js';
 import { DEFAULT_SETTINGS, loadSettings, paths, saveSettings } from '../utils/config.js';
 import { SCOPES } from '../utils/youtube-auth.js';
-import { checkName, checkTake, findTrends, forgetOld, group, listTrends, namesPrompt, quotaDay, resetsAt, searchesLeft, whyHot, working } from '../utils/trends.js';
+import { checkName, checkTake, findTrends, forgetNames, forgetOld, group, listTrends, namesPrompt, quotaDay, resetsAt, searchesLeft, whyHot, working } from '../utils/trends.js';
 import { isForeign, plainName, styleFromTitle, subjectFromTitle, titleLanguage } from '../utils/trend-names.js';
 import { keywordsOf } from '../utils/trend-topics.js';
 import { LOOK_IDS } from '../utils/looks.js';
+import { geminiWriter } from '../utils/writers.js';
 
 const NOW = Date.parse('2026-12-28T18:00:00Z'); const HOUR = 3600000; const id = (n) => String(n).padStart(11, 'v');
 const video = (n, title, { views = 50000, hours = 10, channel = `c${n}`, ...more } = {}) => ({ id: id(n), snippet: { title, channelId: channel, channelTitle: `Channel ${n}`, publishedAt: new Date(NOW - hours * HOUR).toISOString(), liveBroadcastContent: 'none', ...more.snippet }, statistics: views === null ? {} : { viewCount: String(views) }, contentDetails: { duration: 'PT4M12S' }, ...(more.live ? { liveStreamingDetails: { actualStartTime: 'x' } } : {}) });
@@ -92,13 +94,43 @@ test('the case that looked bad: a person as the topic, loose words, and a video 
   for (const x of r.rows) { assert.equal(x.by, 'title'); assert.equal(x.takes.length, 3); assert.ok(x.takes.every((t) => /^[\p{Lu}].*[.]$/u.test(t) && t.split(' ').length > 6), x.takes.join()); assert.ok(LOOK_IDS.includes(x.look)); assert.equal(x.more, undefined); } assert.equal(r.pick, id(1));
   const spanish = await look(new Database(':memory:'), fake({ 'mara vell': videos }), ['mara vell'], { settings: { language: 'es' } }); assert.ok(spanish.rows.some((x) => x.key === id(3)) && !spanish.rows.some((x) => x.key === id(1))); db.close();
 });
-test('rows wait until they are named, all of them, and a late or missing answer isn\'t the end of it', async () => {
-  const words = 'apples bridges candles deserts engines forests gardens harbors islands jackets kettles ladders mirrors needles oceans'.split(' '); const f = fake({ 'mara vell': words.map((w, i) => video(i + 1, `Talk ${i} on ${w}`, { views: 90000 - i })) }); const db = new Database(':memory:'); const s = settings(['mara vell']); const seen = []; let calls = 0;
-  const pick = async () => async (prompt) => { calls += 1; const l = listTrends({ db, now: NOW, settings: s }); seen.push([l.stage, l.pending, l.rows.length, l.busy]); return { text: answerAll(prompt) }; };
-  const r = await look(db, f, ['mara vell'], { pick }); assert.equal(r.rows.length, 15); assert.ok(r.rows.every((x) => x.by === 'ai'), 'more than 12 rows are all named'); assert.equal(calls, 2); assert.deepEqual(seen, [['naming', 15, 0, true], ['naming', 3, 12, true]]); assert.deepEqual([r.stage, r.pending, r.busy], [null, 0, false]);
-  const slow = new Database(':memory:'); let done; const late = new Promise((y) => { done = y; }); const first = await look(slow, f, ['mara vell'], { patience: 40, pick: async () => async (prompt) => { await new Promise((y) => { setTimeout(y, 120); }); setTimeout(done, 20); return { text: `\`\`\`json\n${answerAll(prompt)}\n\`\`\`` }; } });
-  assert.ok(first.rows.every((x) => x.by === 'title')); assert.match(first.notes.join(), /Until then, some subjects/); assert.equal(first.stage, null); await late; assert.equal(listTrends({ db: slow, now: NOW, settings: s }).rows.filter((x) => x.by === 'ai').length, 12, 'an answer that comes late is kept');
-  const before = f.of('search').length; const again = await look(slow, f, ['mara vell'], { pick, names: true }); assert.ok(again.rows.every((x) => x.by === 'ai')); assert.equal(f.of('search').length, before, 'naming asks YouTube nothing'); db.close(); slow.close();
+const WORDS = 'apples bridges candles deserts engines forests gardens harbors islands jackets kettles ladders mirrors needles oceans'.split(' '); const talks = () => fake({ 'mara vell': WORDS.map((w, i) => video(i + 1, `Talk ${i} on ${w}`, { views: 90000 - i })) }); const byAi = (l) => l.rows.filter((x) => x.by === 'ai').length;
+const until = async (work, what) => { for (let i = 0; i < 400; i += 1) { if (await work()) return; await new Promise((r) => { setTimeout(r, 5); }); } assert.fail(`waited for ${what}`); }; const never = () => new Promise(() => {}); const lateBy = (ms) => new Promise((r) => { setTimeout(r, ms); });
+test('the list is there at once, and the names come in by themselves', async () => {
+  const f = talks(); const db = new Database(':memory:'); const s = settings(['mara vell']); const list = () => listTrends({ db, now: NOW, settings: s }); const open = []; const pick = async () => (prompt) => new Promise((yes) => { open.push(() => yes({ text: answerAll(prompt) })); });
+  const r = await look(db, f, ['mara vell'], { pick, wait: false }); assert.equal(r.rows.length, 15, 'nothing is hidden'); assert.deepEqual([r.stage, r.pending, r.busy, byAi(r), r.later], ['naming', 15, true, 0, null]); assert.ok(r.pick, 'and it can pick one already'); assert.ok(r.rows.every((x) => x.subject && x.takes.length));
+  await assert.rejects(look(db, f, ['mara vell'], { pick, names: true }), /Still looking/); assert.equal(open.length, 2, '15 rows are two questions, and a second press asks nothing');
+  open[1](); await until(() => byAi(list()) === 3, 'the second part'); assert.deepEqual([list().stage, list().pending], ['naming', 12]); open[0](); await until(() => !working(db), 'the end'); const l = list(); assert.deepEqual([byAi(l), l.stage, l.pending, l.busy, l.later], [15, null, 0, false, null]); db.close();
+});
+test('each part has its own wait: a slow or failed one doesn\'t stop the other, and only what is left is asked again', async () => {
+  const f = talks(); for (const first of [never, async () => { throw Object.assign(new Error('503: overloaded'), { status: 503 }); }]) {
+    const db = new Database(':memory:'); let n = 0; const r = await look(db, f, ['mara vell'], { patience: 40, pick: async () => async (prompt) => { n += 1; return n === 1 ? first() : { text: answerAll(prompt) }; } }); assert.equal(byAi(r), 3); assert.equal(r.stage, null); assert.match(r.notes.join(), /use them as they are/);
+    const before = f.of('search').length; const asked = []; const again = await look(db, f, ['mara vell'], { names: true, pick: async () => async (prompt) => { asked.push(JSON.parse(prompt.split('GROUPS (data):\n')[1]).length); return { text: answerAll(prompt) }; } }); assert.equal(byAi(again), 15); assert.deepEqual(asked, [12]); assert.equal(f.of('search').length, before, 'naming asks YouTube nothing'); assert.equal(again.later, null); db.close();
+  }
+});
+test('nobody answers: the rows stay usable, it is said calmly, and a late answer still counts', async () => {
+  const f = talks(); const db = new Database(':memory:'); const s = settings(['mara vell']); const list = () => listTrends({ db, now: NOW, settings: s }); const said = []; const real = console.log; console.log = (x) => { said.push(String(x)); }; let r; const open = [];
+  try { r = await look(db, f, ['mara vell'], { patience: 30, wait: false, pick: async () => (prompt) => new Promise((yes) => { open.push(() => yes({ text: `\`\`\`json\n${answerAll(prompt)}\n\`\`\`` })); }) }); await until(() => !working(db), 'it to give up'); } finally { console.log = real; }
+  r = list(); assert.equal(r.rows.length, 15); assert.equal(byAi(r), 0); assert.ok(r.pick); assert.equal(r.problem, undefined); assert.match(r.later, /took too long.*use them as they are.*next look/); const line = said.filter((x) => /trends/.test(x)); assert.equal(line.length, 1); assert.match(line[0], /INFO.*next look/); assert.doesNotMatch(line[0], /WARN|ERROR|fail|no answer/);
+  for (const go of open) go(); await until(() => byAi(list()) === 15, 'the late names'); assert.equal(list().later, null); db.close();
+});
+test('a slow model makes way for the next one, and a closed bot or a new "about" keeps nothing stale', async () => {
+  const had = process.env.GEMINI_API_KEY; process.env.GEMINI_API_KEY = 'test-key'; const asked = []; const f = fake({ 'mara vell': [video(1, 'Talk on apples')] });
+  const fetchImpl = (url, o) => { if (String(url).includes('trends.google')) return rss(url); asked.push(String(url)); if (asked.length === 1) return new Promise((_, no) => { const keep = setTimeout(() => {}, 5000); o.signal.addEventListener('abort', () => { clearTimeout(keep); no(o.signal.reason); }); }); return Promise.resolve(new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: answerAll(JSON.parse(o.body).contents[0].parts[0].text) }] } }] }))); };
+  try { const db = new Database(':memory:'); const r = await look(db, f, ['mara vell'], { fetchImpl, pick: async () => geminiWriter(), patience: 600 }); assert.equal(byAi(r), 1); assert.equal(asked.length, 2); assert.notEqual(asked[0], asked[1]); assert.deepEqual(r.notes, []); db.close(); } finally { if (had === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = had; }
+  const db = new Database(':memory:'); let go; const pick = async () => (prompt) => new Promise((yes) => { go = () => yes({ text: answerAll(prompt) }); }); await look(db, f, ['mara vell'], { pick, wait: false }); forgetNames(db); go(); await until(() => !working(db), 'the end'); assert.equal(byAi(listTrends({ db, now: NOW, settings: settings(['mara vell']) })), 0, 'it was judged by what the channel was about before');
+  await look(db, f, ['mara vell'], { names: true, pick, wait: false }); db.close(); go(); await lateBy(20);
+});
+test('the page gets its list while the names are on their way', async () => {
+  saveSettings({ trendTopics: ['mara vell'] }); const f = talks(); const open = []; const d = await start({ youtube: f.youtube, fetchImpl: rss, now: () => NOW, pick: async () => (prompt) => new Promise((yes) => { open.push(() => yes({ text: answerAll(prompt) })); }) });
+  const r = (await d.call('POST', '/api/trends/look', {})).json; assert.deepEqual([r.rows.length, r.stage, r.busy, byAi(r)], [15, 'naming', true, 0]); for (const go of open) go(); await until(async () => byAi((await d.call('GET', '/api/trends')).json) === 15, 'the names'); assert.equal((await d.call('GET', '/api/trends')).json.stage, null); fs.rmSync(path.join(process.env.CONFIG_DIR, 'settings.json')); d.close();
+});
+test('in the browser: rows to press at once, names that fill in, and the idea you picked stays', { skip }, async (t) => {
+  const p = await openPage('#make/topic'); t.after(p.shut); const { $, d, until: wait } = p; saveSettings({ trendTopics: ['mara vell'] }); const now = Date.now(); const posted = { snippet: { publishedAt: new Date(now - 5 * HOUR).toISOString() } }; const f = fake({ 'mara vell': WORDS.map((w, i) => video(i + 1, `Talk ${i} on ${w}`, { views: 90000 - i, ...posted })) }); const open = [];
+  await findTrends({ db: p.db, now, youtube: f.youtube, fetchImpl: rss, wait: false, pick: async () => (prompt) => new Promise((yes, no) => { open.push({ yes: () => yes({ text: answerAll(prompt) }), no: () => no(Object.assign(new Error('x'), { why: 'slow' })) }); }) }); p.tab('trends'); await wait(() => d.querySelectorAll('.trend').length === 4, 'the list');
+  assert.match($('trends-note').textContent, /names are on their way, 15 to go\. You can use the list already/); assert.ok($('trends-stages').hidden); const card = () => d.querySelector('.trend'); assert.ok(![...card().querySelectorAll('button')].some((b) => b.disabled)); const before = card().querySelector('h2').textContent;
+  [...card().querySelectorAll('button')].find((b) => b.textContent === 'Change it first').click(); const mine = card().querySelectorAll('.takes input')[1]; const idea = mine.value; mine.click(); open[0].yes(); await wait(() => card().querySelector('h2').textContent !== before, 'the name'); const on = card().querySelector('.takes input:checked'); assert.equal(on.value, idea); assert.equal(on.parentElement.textContent, idea); assert.equal(card().querySelectorAll('.takes input').length, 6);
+  open[1].no(); await wait(() => /use them as they are/.test($('trends-list').textContent), 'the calm line'); assert.equal($('trends-note').textContent, ''); assert.doesNotMatch($('trends-problem-text').textContent, /AI/); assert.deepEqual(p.errors, []); fs.rmSync(path.join(process.env.CONFIG_DIR, 'settings.json'), { force: true });
 });
 test('a name stays when another video of the same group comes out on top, and rows are named after a failed search too', async () => {
   const db = new Database(':memory:'); const a = [video(1, 'Harbor lights storm damage', { views: 90000 }), video(2, 'Storm damage at the harbor lights', { views: 80000 })]; const pick = async () => async (prompt) => ({ text: answerAll(prompt) }); await look(db, fake({ 'mara vell': a }), ['mara vell'], { pick });

@@ -17,7 +17,7 @@ import { Logger, UserError } from '../utils/logger.js';
 const log = new Logger('week'); const MINUTE = 60000; const TRIES = 3; const IN_A_ROW = 3;
 const SOON = new Set(['busy', 'slow', 'offline', 'unreadable']); // the writer may well answer a little later
 const STOPS = new Set(['no_voice', 'no_writer', 'bad_sample']); // nothing else would work either
-const SUBJECT = new Set(['no_research', 'needs_page', 'not_found', 'too_long', 'bad_script']); // that one's subject or script, and not the bot
+const SUBJECT = new Set(['no_research', 'needs_page', 'not_found', 'too_long', 'bad_script', 'ai_refused', 'no_trend']); // that one's subject or script, and not the bot
 const timeOf = (at, now) => new Date(at).toLocaleString('en-US', { ...(new Date(at).toDateString() === new Date(now).toDateString() ? {} : { weekday: 'long' }), hour: 'numeric', minute: '2-digit' });
 const NEXT = { draft: 1, waiting: 1, approved: 1, uploading: 1, uploaded: 1 }; // the bot's part of these is done
 export const UPLOADS_FULL = /uploadLimitExceeded|quotaExceeded|dailyLimitExceeded|rateLimitExceeded/i;
@@ -53,7 +53,7 @@ export class WeekRunner {
     if (!ended && tries < TRIES) { back({ tries }); log.info('Your week: the bot was closed halfway through a video, so that one starts over'); return; }
     if (why === 'key' || STOPS.has(ended?.code)) { back({}); pause(said); return; }
     if (SOON.has(why) && tries < TRIES) { back({ tries, after: now + tries * 10 * MINUTE, error: `${said.slice(0, 300)} I'll try it again by itself.` }); return; }
-    markTopic(this.db, day.data.topicId, 'waiting'); saveDay(this.db, day.id, { state: 'failed', error: said.slice(0, 600), failCode: ended?.code ?? null }); log.warn(`Your week: one didn't work, so on to the next: ${said}`);
+    markTopic(this.db, day.data.topicId, 'waiting'); saveDay(this.db, day.id, { state: 'failed', error: said.slice(0, 600), failCode: ended?.code ?? null, failWhy: ended?.why ?? null }); log.warn(`Your week: one didn't work, so on to the next: ${said}`);
     const row = daysOf(this.db, week.id).filter((d) => ['made', 'failed'].includes(d.state)).sort((a, b) => (b.data.startedAt ?? 0) - (a.data.startedAt ?? 0)).slice(0, IN_A_ROW); if (row.length === IN_A_ROW && row.every((d) => d.state === 'failed' && !SUBJECT.has(d.data.failCode)) && this.open(week).length) pause(`${IN_A_ROW} in a row didn't work, so something else may be wrong. See what they say, then press Go on.`);
   }
   // Google doesn't publish how many free requests there are. Some come back within a minute, the

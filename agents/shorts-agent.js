@@ -51,7 +51,7 @@ export async function planShort(video, finished, pick, settings = loadSettings()
 }
 
 function factsOf(video, script) { // the same check, on the Short's own words
-  const sources = savedSources(video, script); const facts = applyMode(checkFacts(script, sources), video.facts?.off ? 'off' : 'auto', { basis: video.facts?.basis ?? null }); const used = new Set(facts.figures.map((f) => f.source).filter(Boolean));
+  const sources = savedSources(video, script); const facts = applyMode(checkFacts(script, sources, video.facts?.own), video.facts?.off ? 'off' : 'auto', { basis: video.facts?.basis ?? null }); const used = new Set(facts.figures.map((f) => f.source).filter(Boolean));
   return { facts, sources: used.size ? script.sources.filter((s) => used.has(s.name)) : facts.figures.length ? script.sources : [] };
 }
 

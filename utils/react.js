@@ -19,7 +19,8 @@ const line = (t, most) => String(t ?? '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]/
 // What the page or a command asks for, checked. Nothing else gets through.
 export function checkReact(raw, { format }) {
   if (!raw || typeof raw !== 'object') throw new UserError('Pick the video you react to first.'); if (!['wide', 'short'].includes(format)) throw new UserError('Pick a shape first.'); if ((raw.spots?.length ?? 0) > MOST_SPOTS) throw new UserError(`That is more than ${MOST_SPOTS} moves. Take some off.`); if ((raw.plays?.length ?? 0) > MOST_PLAYS) throw new UserError('That video was stopped and started too many times for one reaction. Make it in two parts.');
-  const url = String(raw.credit?.url ?? '').trim(); if (url && !(url.length <= 300 && URL.canParse(url) && /^https?:$/.test(new URL(url).protocol))) throw new UserError('That isn\'t a full web address for the credit. Start it with https://, or leave it empty.');
+  // The credit is never needed: a video of your own has none. So something that is no address, like "mine", is left out and stops nothing.
+  const at = String(raw.credit?.url ?? '').trim(); const full = /^[\w-]+(?:\.[\w-]+)+(?:[/?#]|$)/.test(at) ? `https://${at}` : at; const url = full.length <= 300 && URL.canParse(full) && /^https?:$/.test(new URL(full).protocol) ? full : '';
   return { spots: layout.cleanSpots(raw.spots, format), plays: Array.isArray(raw.plays) ? raw.plays.slice(0, MOST_PLAYS) : [], sound: SOUNDS.includes(raw.sound) ? raw.sound : 'on', captions: raw.captions === true, credit: { name: line(raw.credit?.name, 120), url: url ? new URL(url).href : '' } };
 }
 // The video you react to goes into the folder of the reaction. On the same drive that takes no extra room.

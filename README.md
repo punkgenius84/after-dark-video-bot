@@ -61,7 +61,7 @@ The page **How to** in the bot has each of these step by step. The free keys and
 - **Makes reaction videos.** It plays the video while your camera records you, puts the two together, and you say where you stand, also at a later moment, so you never cover what matters.
 - **Uploads only what you watched and approved.** Then it can post it to your Discord, cut Shorts from it, and show you where viewers left.
 - **Sends Shorts to other places,** if you want: X by hand, or X, TikTok, Instagram and more through your own free Buffer account. You press Send for each one.
-- **Updates with one button,** and goes back if a new version doesn't work.
+- **Updates itself.** It looks when you open it, checks each new version against the maker's public key, puts it in and starts again. It goes back if a new version doesn't work. The off switch is in Setup.
 
 - **Looks the way you like it.** 80 skins for the app itself, in 16 kinds. 30 of them look like old music players and real gear: brushed metal, wood, glowing tubes, chrome.
 

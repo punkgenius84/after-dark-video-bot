@@ -67,10 +67,13 @@ const MAKES = ['Making a video', 'Making the talking face', 'Making Shorts'];
 const FONTS = ['Inter-Medium.otf', 'Inter-Bold.otf', 'ChakraPetch-SemiBold.woff2', 'ChakraPetch-Bold.woff2'];
 const FILES = { 'making.jpg': 'image/jpeg', 'video.mp4': 'video/mp4', 'thumbnail.jpg': 'image/jpeg', 'thumbnail-1.jpg': 'image/jpeg', 'thumbnail-2.jpg': 'image/jpeg', 'thumbnail-3.jpg': 'image/jpeg', 'thumbnail-own.jpg': 'image/jpeg', 'wave.json': 'application/json', 'contact-sheet.jpg': 'image/jpeg', 'captions.srt': 'text/plain; charset=utf-8', 'captions.es.srt': 'text/plain; charset=utf-8', 'script.md': 'text/plain; charset=utf-8', 'sound-credits.txt': 'text/plain; charset=utf-8', 'paste-into-youtube.txt': 'text/plain; charset=utf-8' };
 
+// A video that was stopped over its subject or its facts, and not because something is broken.
+const overContent = (job) => ['no_research', 'needs_page'].includes(job.code) || (job.code === 'no_trend' && job.why === 'content');
+
 // Making and uploading run in their own process, so the page stays quick and a
 // crash in a render can't take the dashboard down.
 export class Jobs {
-  constructor(command = [process.execPath, path.join(paths.root, 'cli.js')]) { this.command = command; this.current = null; this.last = null; this.live = null; }
+  constructor(command = [process.execPath, path.join(paths.root, 'cli.js')]) { this.command = command; this.current = null; this.last = null; this.live = null; this.lastRun = null; }
   start(kind, args, about = {}) {
     if (this.current) throw new UserError(`Still busy: ${this.current.kind}. Wait for it to finish.`, 'busy');
     // The log and the waveform are long, so the page asks for them on their own.
@@ -79,9 +82,16 @@ export class Jobs {
     child.stdout.setEncoding('utf8'); let rest = ''; let tail = '';
     child.stdout.on('data', (c) => { rest += c; const lines = rest.split('\n'); rest = lines.pop(); for (const l of lines) if (l.startsWith('@@')) { try { const { log: said, wave, did, ...rest_ } = JSON.parse(l.slice(2)); if (said) { live.log.push({ at: Date.now(), text: said }); if (live.log.length > 300) live.log.shift(); } if (wave) live.wave.push(...wave); Object.assign(job.did, did); Object.assign(job, rest_); } catch { /* not ours */ } } });
     child.stderr.on('data', (c) => { tail = (tail + c).slice(-600); });
-    const end = (error) => { if (this.current !== job) return; if (job.stopped) job.error = null; else if (error && !job.error) job.error = error; this.last = job; this.current = null; this.child = null; };
+    const end = (error) => { if (this.current !== job) return; if (job.stopped) job.error = null; else if (error && !job.error) job.error = error; this.last = job; this.lastRun = { args, about }; this.current = null; this.child = null; };
     child.on('error', (e) => end(e.message)); child.on('close', (code) => end(code === 0 ? null : `It stopped (exit ${code}). ${tail.trim()}`));
     return job;
+  }
+  // The last video again, with every choice it had, after it was stopped over what it's about.
+  again(startedAt) {
+    if (this.current) throw new UserError(`Still busy: ${this.current.kind}. Wait for it to finish.`, 'busy'); const { last, lastRun } = this;
+    if (!lastRun || !last?.error || last.kind !== MAKES[0] || (startedAt !== undefined && startedAt !== last.startedAt)) throw new UserError('That one can\'t be started again from here. The bot was opened again since, or something else ran after it. Start it again on Make, on Trends or on Week.', 'wrong_state');
+    if (!overContent(last)) throw new UserError('That one didn\'t stop over the fact check, so turning it off won\'t help. Read what it says at the top.', 'wrong_state'); if (lastRun.about.weekDay) throw new UserError('That one is a day in your week. Open Week and press the button there.', 'wrong_state');
+    return { args: lastRun.args.filter((a, i, all) => !/^--fact-check(?:=|$)/.test(a) && all[i - 1] !== '--fact-check'), about: lastRun.about };
   }
   // On Windows a kill ends one program only, so ask for the ones it started too.
   stop() { if (!this.current) return; this.current.stopped = true; if (process.platform === 'win32' && this.child?.pid) execFile('taskkill', ['/PID', String(this.child.pid), '/T', '/F'], { windowsHide: true }, () => {}); else this.child?.kill(); }
@@ -145,7 +155,7 @@ export function createApp({ db, jobs, token, port, sample = voiceSample, setup =
   api.use('/setup', setupRoutes({ jobs, ...setup })); api.use('/looks', lookApi()); api.use('/skins', skinApi());
   api.use('/sound', soundRoutes({ jobs, ...sound }));
   api.use('/trends', trendsRoutes({ db, jobs, ...trends })); api.use('/week', weekRoutes({ db, jobs, ...week })); api.use(thumbnailRoutes({ db })); const film = { db, jobs, plans: new Map(), pictures: new Map(), ...footage }; api.use('/footage', footageApi(film)); app.use('/footage', footageFiles(film)); api.use(shortsRoutes({ db, jobs, ...shorts })); api.use(openingRoutes({ db, jobs, sample, ...openings })); api.use('/channel', channelRoutes({ db, ...channel }));
-  api.use(releaseApi({ db, jobs, release })); api.use(spanishRoutes({ db, jobs })); const heyAi = askParts({ db, jobs, more: asks }); api.use(heyAi.api); const reacting = reactParts({ db, jobs }); api.use(reacting.api); api.use(shareRoutes({ db, sharer, ...share })); api.use(changeRoutes({ db, jobs })); api.use('/scripts', scriptRoutes({ onChange: (name) => { known.delete(name); }, ...(openFolder ? { openFolder } : {}) })); api.use(quitRoutes({ db, jobs, sharer, end: quit })); app.use(heyAi.files); app.use(reacting.files);
+  api.use(releaseApi({ db, jobs, release, sharer })); api.use(spanishRoutes({ db, jobs })); const heyAi = askParts({ db, jobs, more: asks }); api.use(heyAi.api); const reacting = reactParts({ db, jobs }); api.use(reacting.api); api.use(shareRoutes({ db, sharer, ...share })); api.use(changeRoutes({ db, jobs })); api.use('/scripts', scriptRoutes({ onChange: (name) => { known.delete(name); }, ...(openFolder ? { openFolder } : {}) })); api.use(quitRoutes({ db, jobs, sharer, end: quit })); app.use(heyAi.files); app.use(reacting.files);
   const need = (id) => { const v = db.video(id); if (!v) throw new UserError('That video is gone.', 'not_found'); return v; };
 
   api.get('/state', (req, res) => {
@@ -197,6 +207,8 @@ export function createApp({ db, jobs, token, port, sample = voiceSample, setup =
   api.post('/job/stop', (req, res) => { if (!jobs.current) throw new UserError('Nothing is running.', 'wrong_state'); const { topicId } = jobs.current; jobs.stop(); if (topicId) db.returnTopic(topicId); res.json({ ok: true }); });
   // One switch for every video. The Make page and the Trends page both show it.
   api.post('/fact-check', (req, res) => { saveSettings({ factCheck: factMode(req.body?.mode ?? 'none') }); res.json({ ok: true }); });
+  // One press: the check goes off, and the video it stopped is started again with the same choices.
+  api.post('/make-anyway', (req, res) => { const { args, about } = jobs.again(req.body?.startedAt); saveSettings({ factCheck: 'off' }); res.status(202).json(jobs.start(MAKES[0], args, about)); });
   api.post('/window', (req, res) => { const { window: how } = req.body ?? {}; if (!['window', 'tab'].includes(how)) throw new UserError('Pick a window or a tab.'); saveSettings({ window: how }); res.json({ ok: true }); });
   api.post('/defaults', (req, res) => {
     const { voice, theme, format, face, footage: clips } = req.body ?? {}; if (!isLook(theme) || !['wide', 'short'].includes(format)) throw new UserError('Pick a look and a shape first.');
@@ -243,6 +255,6 @@ if (import.meta.main ?? (process.argv[1] && path.resolve(process.argv[1]) === pa
   });
   const automation = new DailyAutomation({ db, jobs }); automation.start(loadSettings()); const daily = new DailyTrends({ db, jobs }).start(); const weekly = new WeekRunner({ db, jobs }).start();
   release.start();
-  const stop = (code = 0) => { release.stop(); sharer.stop(); automation.stop(); daily.stop(); weekly.stop(); jobs.stop(); server.close(() => { db.close(); process.exit(code); }); server.closeAllConnections(); };
+  let over = false; const stop = (code = 0) => { if (over) return; over = true; release.stop(); sharer.stop(); automation.stop(); daily.stop(); weekly.stop(); jobs.stop(); server.close(() => { db.close(); process.exit(code); }); server.closeAllConnections(); };
   process.on('SIGINT', () => stop()); process.on('SIGTERM', () => stop());
 }

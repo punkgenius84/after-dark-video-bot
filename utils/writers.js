@@ -38,6 +38,8 @@ async function post(fetchImpl, url, headers, body, timeout = 180000) {
 }
 
 // Why a free writer didn't come through, in one word. whyNot() below has the sentence for it.
+// The service itself turned this subject down. That is its own rule, so nothing here tries another way round it.
+const REFUSED = /^(?:SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII)$/; const refused = (said) => Object.assign(new Error(`it said no (${String(said).slice(0, 80)})`), { why: 'refused' });
 const reasonFor = (error) => error.why ?? (error.status === 429 ? 'limit' : error.status === 401 || error.status === 403 || /api key/i.test(error.message) ? 'key' : error.status >= 500 ? 'busy' : error instanceof SyntaxError ? 'unreadable' : 'odd');
 const WHY = {
   slow: 'The AI writer took too long to answer. Google\'s free Gemini is slow at busy times. Try again in a few minutes.',
@@ -46,29 +48,31 @@ const WHY = {
   key: 'Google refused your Gemini key. Open Setup and paste it again, or make a new one there.',
   unreadable: 'The AI writer answered, but the answer couldn\'t be read. Trying again usually fixes that.',
   offline: 'The AI writer couldn\'t be reached. Check your internet, or that Ollama is running if you use that.',
+  refused: 'The AI service itself said no to this one. That is its own rule, and the bot has no say in it.',
   odd: 'The AI writer couldn\'t do it this time. The log in data/logs/agent.log has its exact answer.',
 };
 export const whyNot = (error) => ({ why: reasonFor(error), text: WHY[reasonFor(error)] });
 
 // A model that Google won't give this key is no reason to stop: only a refused key is.
-const stops = (error) => error.why === 'offline' || error.status === 401 || (error.status === 403 && !/\bmodel/i.test(error.message)) || (error.status === 400 && /api key/i.test(error.message));
+const stops = (error) => error.why === 'offline' || error.why === 'refused' || error.status === 401 || (error.status === 403 && !/\bmodel/i.test(error.message)) || (error.status === 400 && /api key/i.test(error.message));
 const LET_DOWN = { limit: 'their free requests are used up for now', busy: 'Google is too busy right now', slow: 'they took too long to answer' };
 // Said on the page when the best ones didn't come through and a simpler one wrote it.
 const simpler = (model, reasons) => `Gemini's best free models didn't write this (${LET_DOWN[reasons[0]] ?? 'they gave no usable answer'}), so a simpler one did: ${model}. Read it closely, or make it again later for a better script.`;
 
 // quick: the model needn't think for long. small: a job a Lite model does well.
-async function gemini(prompt, schema, { fetchImpl = fetch, video = null, timeout, quick = false, small = false } = {}) {
+const noBy = (who, detail) => Object.assign(new UserError(`${who} said no to writing this one. That is the AI service's own rule, not this bot's, so the bot doesn't try to get around it. You can still make the video: write it yourself and pick My script. (${detail})`, 'ai_refused'), { why: 'refused' });
+async function gemini(prompt, schema, { fetchImpl = fetch, video = null, timeout, quick = false, small = false, each } = {}) { // each: how long one model gets while there is another to go on to
   const models = env.geminiModel ? [env.geminiModel] : video ? FLASH : small ? SMALL_JOBS : GEMINI_MODELS;
   const failures = []; const reasons = [];
   for (const model of models) {
-    try {
+    const wait = each && model !== models.at(-1) ? each : timeout; try {
       const ask = (light) => again(() => post(fetchImpl, `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'x-goog-api-key': env.geminiKey }, {
         contents: [{ role: 'user', parts: [...(video ? [video] : []), { text: prompt }] }],
         generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, ...(video ? { mediaResolution: 'MEDIA_RESOLUTION_LOW' } : {}), ...(light ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) },
-      }, timeout));
+      }, wait));
       let data; const light = quick && !/^gemini-2/.test(model); try { data = await ask(light); } catch (error) { if (!light || error.status !== 400 || /api key/i.test(error.message)) throw error; data = await ask(false); } // a model that doesn't know that setting
       const text = data.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join('');
-      if (!text) throw new Error(`empty answer (${data.promptFeedback?.blockReason ?? data.candidates?.[0]?.finishReason ?? 'no reason given'})`);
+      const no = data.promptFeedback?.blockReason ?? data.candidates?.[0]?.finishReason; if (REFUSED.test(no ?? '')) throw refused(no); if (!text) throw new Error(`empty answer (${data.promptFeedback?.blockReason ?? data.candidates?.[0]?.finishReason ?? 'no reason given'})`);
       return { text, by: `Gemini (${model})`, ...(models === GEMINI_MODELS && models.indexOf(model) >= BEST.length ? { simpler: simpler(model, reasons) } : {}) };
     } catch (error) {
       failures.push(`${model}: ${error.message}`); reasons.push(reasonFor(error));
@@ -76,6 +80,7 @@ async function gemini(prompt, schema, { fetchImpl = fetch, video = null, timeout
     }
   }
   // The one that helps most: a bad key first, then what the best model said.
+  if (reasons.at(-1) === 'refused') throw noBy('Google\'s Gemini', failures.at(-1));
   const why = reasons.includes('key') ? 'key' : reasons.find((r) => r !== 'odd') ?? 'odd'; throw Object.assign(new UserError(`Gemini didn't write the script. ${WHY[why]} (${failures.join(' | ')})`, 'writer_failed'), { why });
 }
 
@@ -97,8 +102,8 @@ async function openai(prompt, schema, { fetchImpl = fetch } = {}) {
     const data = await post(fetchImpl, 'https://api.openai.com/v1/chat/completions', { Authorization: `Bearer ${env.openaiKey}` }, {
       model: env.openaiModel, messages: [{ role: 'user', content: prompt }], response_format: { type: 'json_schema', json_schema: { name: 'script', schema } },
     });
-    return { text: data.choices?.[0]?.message?.content ?? '', by: `OpenAI (${env.openaiModel})` };
-  } catch (error) { throw new UserError(`OpenAI didn't write the script: ${error.message}`, 'writer_failed'); }
+    const m = data.choices?.[0]?.message; if (m?.refusal && !m.content) throw noBy('OpenAI', m.refusal.slice(0, 160)); return { text: m?.content ?? '', by: `OpenAI (${env.openaiModel})` };
+  } catch (error) { if (error.code === 'ai_refused') throw error; throw new UserError(`OpenAI didn't write the script: ${error.message}`, 'writer_failed'); }
 }
 
 // For small jobs nobody asked for by name, like naming a list. Never the paid one, whatever is set.

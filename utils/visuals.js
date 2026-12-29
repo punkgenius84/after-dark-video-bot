@@ -125,7 +125,7 @@ export async function prepareVisuals(script, { sources = [], folder = null, form
       const shot = got.get(scene); const { words } = scene.page; const page = { ...scene.page, ready: true, name, host };
       if (shot) { put(i, { page: { ...page, shot } }); out.pages += 1; out.notes.push(`${where(i, scene)} shows the real page from ${host}`); if (!source?.text) out.extra.push({ name: source?.name ?? name, url, text: words }); continue; }
       const why = errors.get(scene)?.message ?? allowed.why; const known = source?.text ? says(source.text, words) : null;
-      if (known === false) { const message = `${where(i, scene)}: these words aren't on ${host}: "${words.slice(0, 80)}". Copy one line from the page exactly as it is`; if (byOwner) throw new UserError(`${message}.`, 'not_on_page'); drop(i, 'its quote isn\'t on the page'); continue; }
+      if (known === false) { const message = `${where(i, scene)}: these words aren't on ${host}: "${words.slice(0, 80)}". Copy one line from the page exactly as it is`; if (byOwner && settings.factCheck !== 'off') throw new UserError(`${message}.`, 'not_on_page'); drop(i, 'its quote isn\'t on the page'); continue; }
       if (known === null) { if (!byOwner) { drop(i, `${host} couldn't be opened to check the quote`); continue; } out.warnings.push({ where: `scene ${i + 1}`, sentence: words, label: 'Scene', why: `is shown as a quote from ${host}, and I couldn't open the page to check it` }); }
       put(i, { page: { ...page, shot: null, why } }); out.quotes += 1; out.notes.push(`${where(i, scene)} is a plain quote, not a picture of the page: ${why}`);
     }

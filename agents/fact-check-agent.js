@@ -59,11 +59,12 @@ const VAGUE = [
 // A page is read for its figures once, however often a script is checked against it.
 const read = new WeakMap(); function figuresOf(page) { if (!read.has(page)) read.set(page, findFigures(page.text)); return read.get(page); }
 
-export function checkFacts(script, sources) {
+// own: what the owner typed for this video. A figure or a wording in it is theirs, so it's never an open point.
+export function checkFacts(script, sources, own = '') {
   const readable = sources.filter((s) => s.text);
   const unread = sources.filter((s) => !s.text);
   const inSources = readable.map((s) => ({ name: s.name, page: s, figures: figuresOf(s) }));
-  const inNotes = findFigures(script.notes.join('\n'));
+  const inNotes = findFigures([...(script.notes ?? []), own].join('\n'));
   const figures = []; const warnings = [];
 
   const places = [{ where: 'title', text: script.title }, { where: 'thumbnail', text: script.thumbnail }, { where: 'description', text: script.description }];
@@ -76,18 +77,18 @@ export function checkFacts(script, sources) {
     for (const claim of findFigures(text)) {
       // Small bare counts ("3 steps") describe the video itself, not the world.
       if (claim.kind === 'number' && !claim.money && claim.step === 1 && claim.value <= 12) continue;
-      const has = inSources.filter((s) => s.figures.some((f) => backs(f, claim))); const noted = inNotes.some((f) => backs(f, claim));
+      const has = inSources.filter((s) => s.figures.some((f) => backs(f, claim))); const noted = inNotes.some((f) => backs(f, claim) || (own && f.kind === claim.kind && f.value === claim.value));
       // On the page isn't enough: the page has to use the figure for the same thing. The first page that does is named.
       let source = has[0]; let context = null; for (const s of has) { const c = contextOf(claim, { sentence: text, around, topic: script.title }, s.page, { findFigures, backs }); if (!context || (context.other && c && !c.other)) { context = c; source = s; } if (c && !c.other) break; }
       const status = source ? 'in source' : noted ? 'your note' : unread.length ? 'not checked' : 'not found';
       figures.push({ where, figure: claim.text, sentence: text, status, source: source?.name ?? null, ...(context ? { said: context.said } : {}) });
       if (context?.other && !noted && !warnings.some((w) => w.sentence === text && w.figure === claim.text)) warnings.push({ where, sentence: text, figure: claim.text, why: `uses ${claim.text}, but the page seems to say it about something else: "${context.said.length > 170 ? `${context.said.slice(0, 167).replace(/\s+\S*$/, '')}...` : context.said}"` });
     }
-    for (const [pattern, why] of VAGUE) if (pattern.test(text)) warnings.push({ where, sentence: text, why });
+    for (const [pattern, why] of VAGUE) if (pattern.test(text) && !pattern.test(own)) warnings.push({ where, sentence: text, why });
   }
   const open = figures.filter((f) => f.status === 'not found' || f.status === 'not checked');
   return {
-    figures, warnings,
+    figures, warnings, ...(own ? { own } : {}),
     unreadSources: unread.map(({ name, url, error }) => ({ name, url, error })),
     sourcesRead: readable.map(({ name, url }) => ({ name, url })),
     needsReview: open.length + warnings.length > 0,
