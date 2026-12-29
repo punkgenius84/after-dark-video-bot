@@ -1,11 +1,27 @@
 {
  "format": 1,
- "version": "2.8.1",
+ "version": "2.8.2",
  "date": "2026-12-29",
- "bytes": 24418549,
- "sha256": "c658918d5e5846f0daf834094f53d161f62033782b78b216a03a0ab45f5c672e",
+ "bytes": 24452872,
+ "sha256": "35a1c24a8b5c935ea59d41363e5f8848ef983d651238534d9f693a1e2f1c094b",
  "minNode": "22.13.0",
  "history": [
+  {
+   "version": "2.8.2",
+   "points": [
+    "Fact check Off means off. Nothing about a subject or a script stops, skips or drops a video then: not news, not money or health, not a missing page, and not a script the bot finds dull. Before this, news still needed a page.",
+    "Without a page it's written as commentary: opinion, explaining, questions and what it would take. The AI still may not make up prices, quotes, dates or events. For a coin it gets the real daily prices. The video's page says beside Approve that it was written without sources.",
+    "What you type yourself stays, in every setting. Your topic, your take, your views and your own script keep their prices, predictions, dates and quotes exactly. They're said as your opinion.",
+    "A title that hooks stays as it is. \"A coin to $1,000\" keeps its words and its number, and the video explains what it would take.",
+    "\"Turn the fact check off and make it\". When the check stops a video on Automatic or On, one press turns it off and makes that same video, with every choice you made. A day in your week has the same button.",
+    "On is as strict as before, and Automatic stays the middle way: everyday subjects need no page, and news, money, health, law and risky things do.",
+    "Updates go in by themselves. The bot looks when you open it and every hour, checks each new version against the maker's public key, puts it in and starts again. It never does that while it works, you type or you record. Then the version waits until you open the bot again, or you press the button at the top.",
+    "It tries each version once. One that didn't work, or that you went back from, only goes in when you press Update. The switch for all of this is in Setup, under \"Updates and the desktop icon\".",
+    "When Google's AI won't write something, the bot says so and takes you to My script, where you write the words yourself.",
+    "Trends shows its list right away. Better names for the subjects come in by themselves while you use it. A slow answer from Google's AI no longer holds up the rest: the bot tries the next free model, and a row without a new name still works by its title.",
+    "The credit on a reaction is plainly optional. Leave it blank for a video of your own. Anything in it that isn't a web address no longer stops the video."
+   ]
+  },
   {
    "version": "2.8.1",
    "points": [
@@ -188,15 +204,6 @@
     "A Short that would run over 3 minutes is caught before the voice is made, and the page shows about how long a script runs.",
     "The page says plainly when the black window was closed.",
     "The message about adding your voice shows the whole command."
-   ]
-  },
-  {
-   "version": "2.1.0",
-   "points": [
-    "An optional talking face: free with MuseTalk on an NVIDIA card, or paid with HeyGen. Voice only stays the normal way.",
-    "HeyGen shows its price and waits for your yes. An interrupted order is picked up, not paid again. The engine is always named, because HeyGen's own default changes to a dearer one on January 1, 2027.",
-    "[clip] scenes play videos you filmed.",
-    "A pitch setting for your copied voice, better recording tips, and a warning when a recording sounds flat."
    ]
   }
  ]
