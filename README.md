@@ -37,10 +37,12 @@ Every video goes the same way: you start it, the bot makes it, you watch it and 
 | Several YouTube channels | **Setup**, **Add another channel**. You pick one on Make, and it stays picked when you approve |
 | Make it yours | **Trends**, **Make it sound like your channel**: what it's about, what you think, how you talk |
 | Talk yourself | **My recording**. Say "hey AI, show ..." for anything you want on the screen, beside you or full screen |
+| React to a video | **Reaction**. Your video, your camera, and you pick the spot where you stand |
 | Talk over a video of yours | **Voice over** |
 | Make it longer, shorter or in another look | **Change it** on any video, at any stage. **Delete** is next to it |
 | Plan ahead | **Week**. Up to seven videos, made one after another |
 | Publish it | Open it under **Videos** and go through the steps 1 to 5 on its page. No YouTube connected? It says how to upload it yourself |
+| Put a Short on X or TikTok too | On the page of the Short: **Send it to other places** |
 
 The page **How to** in the bot has each of these step by step. The free keys and the YouTube steps are in **Setup**.
 
@@ -56,7 +58,9 @@ The page **How to** in the bot has each of these step by step. The free keys and
 - **Speaks to Spanish viewers too,** if you want: subtitles, title and description in Spanish, free, that you read and approve first.
 - **Checks** every figure in the script against your sources and shows you what it can't find. You choose how strict it is.
 - **Listens to you.** Record yourself and say "hey AI, show the law on wire fraud" or "hey AI, give me a Bitcoin chart for December 15th 2023". It cuts those words out and puts that on the screen right there, beside you and never over your face. You pick how big each thing is before the video is made.
+- **Makes reaction videos.** It plays the video while your camera records you, puts the two together, and you say where you stand, also at a later moment, so you never cover what matters.
 - **Uploads only what you watched and approved.** Then it can post it to your Discord, cut Shorts from it, and show you where viewers left.
+- **Sends Shorts to other places,** if you want: X by hand, or X, TikTok, Instagram and more through your own free Buffer account. You press Send for each one.
 - **Updates with one button,** and goes back if a new version doesn't work.
 
 - **Looks the way you like it.** 50 skins for the app itself, in ten kinds.
@@ -71,6 +75,7 @@ The page **How to** in the bot has each of these step by step. The free keys and
 |---|---|
 | Works right away, with no key | your own scripts, voices, looks, music, captions, charts, Shorts, some free clips |
 | Needs a free key | writing from a topic or a trend (Google Gemini), many more clips (Pixabay) |
+| Needs a free Buffer account | sending Shorts to X, TikTok and others with one press (3 accounts are free there) |
 | Needs a free Google sign-in | uploading, Trends, and your channel's numbers |
 | Paid, off unless you choose it | a HeyGen talking face, ElevenLabs voices, OpenAI as the writer |
 

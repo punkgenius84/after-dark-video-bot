@@ -13,6 +13,6 @@ test('every button and part it names is on the page, in those words', () => {
   assert.deepEqual([...new Set(names)].filter((n) => !rest.includes(n)), [], 'these aren\'t on the page');
 });
 test('every place it points at is there', () => {
-  const html = read('index.html') + read('release.js'); for (const [, page, part] of plain.matchAll(/\]\(#([a-z]+)(?:\/([a-z]+))?\)/g)) { assert.ok(html.includes(`id="page-${page}"`), page); if (part && page === 'make') assert.ok(html.includes(`name="from" value="${part}"`), part); else if (part) assert.ok(html.includes(`id="st-${part}"`) || read('release.js').includes(`step('${part}'`), part); }
+  const html = read('index.html') + read('release.js'); for (const [, page, part] of plain.matchAll(/\]\(#([a-z]+)(?:\/([a-z]+))?\)/g)) { assert.ok(html.includes(`id="page-${page}"`), page); if (part && page === 'make') assert.ok(html.includes(`name="from" value="${part}"`), part); else if (part) assert.ok(html.includes(`id="st-${part}"`) || read('release.js').includes(`step('${part}'`) || read('share.js').includes(`id: 'st-${part}'`), part); }
   const ids = [...plain.matchAll(/\{ id: '([a-z]+)'/g)].map((m) => m[1]); assert.equal(new Set(ids).size, ids.length); for (const f of fs.readdirSync(at).filter((x) => /\.(?:js|html)$/.test(x))) for (const [, id] of read(f).matchAll(/#howto\/([a-z]+)/g)) assert.ok(ids.includes(id) || f === 'howto.js', `${f} points at #howto/${id}`);
 });

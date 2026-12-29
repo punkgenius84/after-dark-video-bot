@@ -30,7 +30,7 @@
   }
   $('quit-open').onclick = async () => {
     put('quit-error', ''); let doing; try { ({ doing } = await api('/quit')); } catch (error) { if (error instanceof TypeError) { after({ notes: [] }); return; } put('make-error', error.message); return; }
-    const text = typed(); const tape = Boolean(window.heyAi?.unsent()) || !$('take').hidden; if (!doing && !text.length && !tape) { off('idle'); return; }
+    const text = typed(); const tape = Boolean(window.heyAi?.unsent() || window.reaction?.unsent()) || !$('take').hidden; if (!doing && !text.length && !tape) { off('idle'); return; }
     const lost = 'recording that you haven\'t used yet. Quitting loses it, so make the video first if you want to keep it.'; put('quit-title', doing?.says ?? (text.length ? 'You typed something that isn\'t saved yet' : 'You have a recording that isn\'t used yet')); $('quit-save').hidden = !doing && !text.length; $('quit-says').replaceChildren(...[
       doing && el('p', {}, el('b', { textContent: 'Save and quit: ' }), doing.save), doing && el('p', {}, el('b', { textContent: 'Quit now: ' }), doing.now),
       text.length > 0 && el('p', {}, doing ? 'You also typed something that isn\'t saved yet. ' : '', el('b', { textContent: 'Save and quit' }), ' puts it back in its box when you open this page again. ', el('b', { textContent: 'Quit now' }), ' loses it.'), tape && el('p', { textContent: `${doing || text.length ? 'You also have a' : 'It\'s a'} ${lost}` })].filter(Boolean));

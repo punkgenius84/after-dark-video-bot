@@ -14,6 +14,7 @@ import { smallJpeg } from './preview.js';
 import { RATE } from './tts.js';
 import { loadSettings, paths } from './config.js';
 import { UserError } from './logger.js';
+import { reactOf } from './react.js';
 
 const oneAtATime = () => { let line = Promise.resolve(); return (work) => { const mine = line.then(work); line = mine.catch(() => {}); return mine; }; };
 const find = (db, id) => { const v = db.video(id); if (!v) throw new UserError('That video is gone.', 'not_found'); return v; };
@@ -26,7 +27,7 @@ export function shortsRoutes({ db, jobs, fetchImpl = fetch }) {
     lines: finished.lines.map(({ n, scene, text, start }) => ({ n, scene, text, at: clock(start) })), scenes: finished.script.scenes.map((s, i) => s.heading || `Part ${i + 1}`), lost: finished.lost, helper: await helper(),
     picks: plan.picks.map((p) => { const made = p.made ? db.video(p.made) : null; return { ...aboutPick(finished, p), made: made && made.status !== 'failed' ? { id: made.id, status: made.status } : null }; }),
   });
-  const load = (id) => { const video = parentOf(db, id); const finished = readFinished(video, { format: 'short' }); if (finished.over) throw new UserError('This one is your voice over your own video, so there are no scenes to draw again in the tall shape. Shorts can\'t be cut from it yet.', 'wrong_state'); return { video, finished, plan: readPlan(video, finished) }; };
+  const load = (id) => { const video = parentOf(db, id); const finished = readFinished(video, { format: 'short' }); if (finished.over && reactOf(video.folder)) throw new UserError('Shorts can\'t be cut from a reaction yet. Press Change it and pick Short, or record a shorter one.', 'wrong_state'); if (finished.over) throw new UserError('This one is your voice over your own video, so there are no scenes to draw again in the tall shape. Shorts can\'t be cut from it yet.', 'wrong_state'); return { video, finished, plan: readPlan(video, finished) }; };
 
   r.get('/videos/:id/shorts', async (req, res) => { res.json(await inTurn(async () => { const { video, finished, plan } = load(req.params.id); return answer(video, finished, plan); })); });
   r.post('/videos/:id/shorts', async (req, res) => { res.json(await inTurn(async () => { const { video, finished, plan } = load(req.params.id); return answer(video, finished, savePlan(video, { ...plan, picks: changePicks(finished, plan.picks, req.body?.picks) })); })); });

@@ -1,6 +1,6 @@
 /* The Make page: a tab for each kind of video, your part on the left, and on the right the preview,
    the options and the button, which stay in the same spot on every tab. */
-.kinds { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--rack); border: 1px solid var(--edge); border-radius: var(--r-lg); overflow: hidden; }
+.kinds { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--rack); border: 1px solid var(--edge); border-radius: var(--r-lg); overflow: hidden; }
 .kinds label + label { border-left: 1px solid var(--edge); } .kinds span { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 4px 10px; font: 600 17px/1.2 var(--tech); color: var(--steel); cursor: pointer; } .kinds span:hover { color: var(--silver); background: var(--raised); }
 .kinds svg { flex: none; } .kinds input:checked + span { color: var(--on-signal); background: var(--signal); } .kinds input:focus-visible + span { outline-offset: -4px; }
 main:has(#page-make:not([hidden])) { padding-top: 10px; } .desk { grid-template-columns: minmax(0, 1fr) minmax(400px, 33%); gap: 10px 16px; }

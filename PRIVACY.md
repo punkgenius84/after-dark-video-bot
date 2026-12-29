@@ -1,6 +1,6 @@
 # Privacy policy for After Dark Video Bot
 
-Last changed: December 28, 2026
+Last changed: December 29, 2026
 
 After Dark Video Bot is a free program that runs on your own PC. There is no account with us, no server of ours, no ads and no tracking. The people who make it never get your videos, voice, keys, sign-in or numbers. GitHub shows us how many times a file was downloaded, and nothing about who did it.
 
@@ -13,9 +13,9 @@ All of this is in the bot's own folder, or in the folder you chose for it:
 - your scripts, videos, thumbnails, pictures, clips and songs
 - your voice recording and the copy made from it, and your photo or video if you add one for a talking face
 - text you typed and didn't use yet, when you press **Save and quit**. The browser window keeps it until you open that page again
-- recordings and videos of you talking, what the bot heard in them, and where in the picture your face is
-- your keys and your Discord webhook, in the file `.env`, and your YouTube sign-in, in the `config` folder. They aren't encrypted, so anyone who can open that folder can use them
-- your settings, a log of what the bot did, and a list of your videos
+- recordings and videos of you talking or reacting, the video you react to, what the bot heard in them, and where in the picture your face is
+- your keys, the one from Buffer too, and your Discord webhook, in the file `.env`, and your YouTube sign-in, in the `config` folder. They aren't encrypted, so anyone who can open that folder can use them
+- your settings, a log of what the bot did, a list of your videos, and where you sent each Short, with the words of that post
 - what each video was made from: the text of its source pages, pictures of pages it shows, and a list of the clips and music in it
 
 It stays until you delete it. Some things go by themselves while you use the bot: a recording you added under **My recording** goes after a day, but the copy in its video's folder stays. Free clips it downloaded go after 45 days, or sooner when they take more than 3 GB. Search answers from the clip sites go after about a day, and the small pictures of those clips after 7 days. The log starts over when it gets big.
@@ -55,6 +55,8 @@ Everybody on this list sees your internet address, like any website you open. Mo
 - **The Spanish translator**, if you press Get it: the files come from Mozilla's storage at Google and from npm. After that it works on your PC and sends nothing.
 - **npm, and Microsoft's winget**, which gets Node.js and ffmpeg from their makers: when `EZSetup.bat` or an update installs parts.
 - **Discord**, if you add a webhook: the title and link of a video once it is public, and a test message when you press that button.
+- **Buffer** (api.buffer.com and uploads.buffer.com), only if you add its key and turn it on: when you press Send, the Short, the words you wrote, the account you ticked and your answer about AI. Buffer passes them on to the places you ticked, like X or TikTok. When you open Setup or the page of a Short, the bot asks Buffer which accounts you connected there. Nothing it read from YouTube goes to Buffer.
+- **X**, only if you press Open X with these words: your browser opens X with those words in the address.
 - **HeyGen**, only if you add its paid key and choose it: your photo or the id of your avatar, and the voice for those scenes. The bot asks HeyGen to delete both afterwards. The finished clip stays in your HeyGen account.
 - **ElevenLabs**, only if you add its paid key and choose it: the lines it speaks.
 
@@ -69,6 +71,7 @@ Each of them has its own privacy policy. With Ollama as the AI writer, writing s
 - **Spanish subtitles:** turn them off on the page of a video. `node cli.js spanish forget` deletes the translator.
 - **Pictures, clips and songs you added:** press Delete beside them on the Make page.
 - **Discord:** press **Remove it from this PC** in Setup, and delete the webhook in Discord.
+- **Buffer:** press **Remove it from this PC** in Setup, and delete the key in Buffer. What was posted stays until you delete it on that site.
 - **Keys:** take the line out of `.env`, and delete the key on the site that gave it to you.
 - **A finished video, with any recording of you in it:** delete its folder in `data\videos`.
 - **Everything:** disconnect YouTube, then delete the bot's folder. If you moved the big files with `DATA_DIR` or `MODELS_DIR`, delete those folders too.

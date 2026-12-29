@@ -48,6 +48,9 @@ import { forgetNumbers } from './utils/channel.js';
 import { spanishRoutes } from './utils/spanish-routes.js';
 import { footageApi, footageFiles } from './utils/footage-routes.js';
 import { askParts } from './utils/ask-routes.js';
+import { reactParts } from './utils/react-routes.js';
+import { Sharer } from './utils/share.js';
+import { shareRoutes } from './utils/share-routes.js';
 import { planArgs } from './utils/media-plan.js';
 import { changeRoutes, scriptAgain } from './utils/change-video.js';
 import { LENGTHS } from './utils/lengths.js';
@@ -110,7 +113,7 @@ async function voiceSample(voice, say = null) {
   return file;
 }
 
-export function createApp({ db, jobs, token, port, sample = voiceSample, setup = {}, trends = {}, week = {}, footage = {}, sound = {}, shorts = {}, channel = {}, openings = {}, asks = {}, quit = () => {}, openFolder, release = new ReleaseJobs({ db, current: VERSION }), publisher = new PublishingSchedulingAgent({ db }), analytics = new AnalyticsOptimizationAgent({ db }) }) {
+export function createApp({ db, jobs, token, port, sample = voiceSample, setup = {}, trends = {}, week = {}, footage = {}, sound = {}, shorts = {}, channel = {}, openings = {}, asks = {}, quit = () => {}, openFolder, share = {}, sharer = new Sharer({ db }), release = new ReleaseJobs({ db, current: VERSION }), publisher = new PublishingSchedulingAgent({ db }), analytics = new AnalyticsOptimizationAgent({ db }) }) {
   const app = express(); app.disable('x-powered-by');
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   app.use((req, res, next) => {
@@ -126,7 +129,7 @@ export function createApp({ db, jobs, token, port, sample = voiceSample, setup =
   app.get('/app.js', (req, res) => { res.sendFile(path.join(page, 'app.js')); });
   app.get('/favicon.ico', (req, res) => { res.set('Cache-Control', 'max-age=86400'); res.sendFile(path.join(page, 'icon.ico')); });
   app.get('/style.css', (req, res) => { res.sendFile(path.join(page, 'style.css')); });
-  for (const f of ['facts.js', 'howto.js', 'howto.css', 'look-picker.js', 'look-picker.css', 'trends.js', 'trends.css', 'week.js', 'week.css', 'thumbnail.js', 'thumbnail.css', 'footage.js', 'footage.css', 'sound.js', 'sound.css', 'shorts.js', 'boring.js', 'shorts.css', 'openings.js', 'openings.css', 'channel.js', 'channel.css', 'channels.js', 'channels.css', 'make.css', 'skin-picker.js', 'quit.js', 'scripts.js', 'change.js', 'mics.js', 'spanish.js', 'spanish.css']) app.get(`/${f}`, (req, res) => { res.sendFile(path.join(page, f)); });
+  for (const f of ['facts.js', 'howto.js', 'howto.css', 'look-picker.js', 'look-picker.css', 'trends.js', 'trends.css', 'week.js', 'week.css', 'thumbnail.js', 'thumbnail.css', 'footage.js', 'footage.css', 'sound.js', 'sound.css', 'shorts.js', 'boring.js', 'shorts.css', 'openings.js', 'openings.css', 'channel.js', 'channel.css', 'channels.js', 'channels.css', 'make.css', 'skin-picker.js', 'quit.js', 'scripts.js', 'change.js', 'mics.js', 'spanish.js', 'spanish.css', 'react-layout.js', 'react.js', 'react.css', 'share.js', 'share.css']) app.get(`/${f}`, (req, res) => { res.sendFile(path.join(page, f)); });
 
   app.use(releasePages());
   app.get('/captions/:name', (req, res) => { if (!/^(?:pop|marker|big|sing|clean)\.(?:jpg|webp)$/.test(req.params.name)) throw new UserError('No such file.', 'not_found'); res.set('Cache-Control', 'max-age=86400'); res.sendFile(path.join(page, 'captions', req.params.name)); });
@@ -142,13 +145,13 @@ export function createApp({ db, jobs, token, port, sample = voiceSample, setup =
   api.use('/setup', setupRoutes({ jobs, ...setup })); api.use('/looks', lookApi()); api.use('/skins', skinApi());
   api.use('/sound', soundRoutes({ jobs, ...sound }));
   api.use('/trends', trendsRoutes({ db, jobs, ...trends })); api.use('/week', weekRoutes({ db, jobs, ...week })); api.use(thumbnailRoutes({ db })); const film = { db, jobs, plans: new Map(), pictures: new Map(), ...footage }; api.use('/footage', footageApi(film)); app.use('/footage', footageFiles(film)); api.use(shortsRoutes({ db, jobs, ...shorts })); api.use(openingRoutes({ db, jobs, sample, ...openings })); api.use('/channel', channelRoutes({ db, ...channel }));
-  api.use(releaseApi({ db, jobs, release })); api.use(spanishRoutes({ db, jobs })); const heyAi = askParts({ db, jobs, more: asks }); api.use(heyAi.api); api.use(changeRoutes({ db, jobs })); api.use('/scripts', scriptRoutes({ onChange: (name) => { known.delete(name); }, ...(openFolder ? { openFolder } : {}) })); api.use(quitRoutes({ db, jobs, end: quit })); app.use(heyAi.files);
+  api.use(releaseApi({ db, jobs, release })); api.use(spanishRoutes({ db, jobs })); const heyAi = askParts({ db, jobs, more: asks }); api.use(heyAi.api); const reacting = reactParts({ db, jobs }); api.use(reacting.api); api.use(shareRoutes({ db, sharer, ...share })); api.use(changeRoutes({ db, jobs })); api.use('/scripts', scriptRoutes({ onChange: (name) => { known.delete(name); }, ...(openFolder ? { openFolder } : {}) })); api.use(quitRoutes({ db, jobs, sharer, end: quit })); app.use(heyAi.files); app.use(reacting.files);
   const need = (id) => { const v = db.video(id); if (!v) throw new UserError('That video is gone.', 'not_found'); return v; };
 
   api.get('/state', (req, res) => {
     clearStale(db); const s = loadSettings(); const many = channels().length > 1;
     const scripts = scriptFiles();
-    res.json({ version: VERSION, unfinished: jobs.current ? null : unfinished({ db }), window: loadSettings().window === 'tab' ? 'tab' : 'window', week: weekLine(db), youtube: signedIn(), channels: aboutChannels(), videos: db.videos().map(({ upload_url: _, facts, details, ...v }) => ({ ...v, news: goodNews(v.missing), goOn: canGoOn({ ...v, details }), madeFor: many ? madeFor(v.folder) : null, face: details?.face ?? null, seconds: details?.seconds ?? null, format: details?.format ?? null, step: details?.step ?? null, choose: details?.choose ?? null, voice: details?.voice ?? null, factsLine: facts?.figures ? factsLine(facts) : null, needsReview: Boolean(facts?.needsReview) })), topics: db.topics(), lengths: LENGTHS, scripts, about: aboutFiles().map((a) => (a.problem ? a : { ...a, look: botLook(db, s, a.file) })), autoLook: botLook(db, s), themes: LOOK_IDS, looks: aboutLooks(s), faces: FACES.map((kind) => ({ kind, problem: faceProblem(kind) })), job: jobs.current, lastJob: jobs.last, voices: [...(myVoiceProblem() ? [] : ['mine']), ...(kokoroReady() ? Object.keys(KOKORO_VOICES) : []), ...(process.platform === 'win32' ? ['windows'] : [])], settings: { voice: s.voiceEngine === 'auto' || s.voiceEngine === 'kokoro' ? s.voice : s.voiceEngine, face: s.face, theme: s.theme, format: s.format, channelName: s.channelName, madeForKids: s.declareMadeForKids, paidPromotion: s.declarePaidPromotion, own: many ? allOwn() : null, autoDraftCron: s.autoDraftCron, factCheck: factMode(s.factCheck) } });
+    res.json({ version: VERSION, unfinished: jobs.current ? null : unfinished({ db }), window: loadSettings().window === 'tab' ? 'tab' : 'window', week: weekLine(db), youtube: signedIn(), channels: aboutChannels(), videos: db.videos().map(({ upload_url: _, facts, details, ...v }) => ({ ...v, news: goodNews(v.missing), goOn: canGoOn({ ...v, details }), madeFor: many ? madeFor(v.folder) : null, face: details?.face ?? null, seconds: details?.seconds ?? null, format: details?.format ?? null, step: details?.step ?? null, choose: details?.choose ?? null, voice: details?.voice ?? null, factsLine: facts?.figures ? factsLine(facts) : null, needsReview: Boolean(facts?.needsReview) })), topics: db.topics(), lengths: LENGTHS, scripts, about: aboutFiles().map((a) => (a.problem ? a : { ...a, look: botLook(db, s, a.file) })), autoLook: botLook(db, s), themes: LOOK_IDS, looks: aboutLooks(s), faces: FACES.map((kind) => ({ kind, problem: faceProblem(kind) })), job: jobs.current, sharing: sharer.busy(), lastJob: jobs.last, voices: [...(myVoiceProblem() ? [] : ['mine']), ...(kokoroReady() ? Object.keys(KOKORO_VOICES) : []), ...(process.platform === 'win32' ? ['windows'] : [])], settings: { voice: s.voiceEngine === 'auto' || s.voiceEngine === 'kokoro' ? s.voice : s.voiceEngine, face: s.face, theme: s.theme, format: s.format, channelName: s.channelName, madeForKids: s.declareMadeForKids, paidPromotion: s.declarePaidPromotion, own: many ? allOwn() : null, autoDraftCron: s.autoDraftCron, factCheck: factMode(s.factCheck) } });
   });
   api.get('/doctor', async (req, res) => { res.json(await doctor()); });
   api.get('/videos/:id', (req, res) => {
@@ -182,7 +185,8 @@ export function createApp({ db, jobs, token, port, sample = voiceSample, setup =
   // One that is being made is stopped first. One on its way to YouTube isn't: that would leave half a video there.
   api.post('/videos/:id/delete', async (req, res) => {
     if (jobs.current?.video === req.params.id && MAKES.includes(jobs.current.kind)) { jobs.stop(); for (let i = 0; i < 100 && jobs.current; i += 1) await new Promise((done) => { setTimeout(done, 100); }); }
-    clearStale(db); res.json(await deleteVideo({ db, id: req.params.id, jobs }));
+    if (sharer.rows(req.params.id).some((r) => ['waiting', 'sending', 'posting'].includes(r.state))) throw new UserError('This Short is on its way to another place right now. Wait until that\'s done.', 'busy');
+    clearStale(db); res.json(await deleteVideo({ db, id: req.params.id, jobs })); sharer.drop(req.params.id);
   });
   // One that didn't finish, with the script and the choices it had.
   api.post('/videos/:id/again', (req, res) => {
@@ -228,7 +232,8 @@ if (import.meta.main ?? (process.argv[1] && path.resolve(process.argv[1]) === pa
   const db = new Database(); clearStale(db); clearDeleted(); forgetNumbers(db); const jobs = new Jobs(); const { port } = env;
   const release = new ReleaseJobs({ db, current: VERSION, restart: process.env.AGENT_LAUNCHER ? () => stop(75) : null }); // 75 tells EZSetup.bat to put an update in and start again
   // 4 tells EZSetup.bat that you pressed Quit, so its window closes too.
-  const app = createApp({ db, jobs, release, quit: () => stop(process.env.AGENT_LAUNCHER ? 4 : 0), token: crypto.randomBytes(32).toString('base64url'), port });
+  const sharer = new Sharer({ db }).start();
+  const app = createApp({ db, jobs, release, sharer, quit: () => stop(process.env.AGENT_LAUNCHER ? 4 : 0), token: crypto.randomBytes(32).toString('base64url'), port });
   const server = app.listen(port, '127.0.0.1', async (error) => {
     worked(paths.root); // it got this far, so a new version isn't on trial anymore
     // Two quick double-clicks: the first one is running by now, so this one only shows its window.
@@ -238,6 +243,6 @@ if (import.meta.main ?? (process.argv[1] && path.resolve(process.argv[1]) === pa
   });
   const automation = new DailyAutomation({ db, jobs }); automation.start(loadSettings()); const daily = new DailyTrends({ db, jobs }).start(); const weekly = new WeekRunner({ db, jobs }).start();
   release.start();
-  const stop = (code = 0) => { release.stop(); automation.stop(); daily.stop(); weekly.stop(); jobs.stop(); server.close(() => { db.close(); process.exit(code); }); server.closeAllConnections(); };
+  const stop = (code = 0) => { release.stop(); sharer.stop(); automation.stop(); daily.stop(); weekly.stop(); jobs.stop(); server.close(() => { db.close(); process.exit(code); }); server.closeAllConnections(); };
   process.on('SIGINT', () => stop()); process.on('SIGTERM', () => stop());
 }

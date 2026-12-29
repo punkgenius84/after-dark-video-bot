@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { LOCKS, nap, skipWalk as skip, walk } from './walk.js';
 
-const NEW = { voice: false, key: false, settings: null, scripts: null }; const PAGES = ['#make/trends', '#make/topic', '#make/script', '#make/talk', '#make/over', '#week', '#videos', '#setup', '#howto', '#channel'];
+const NEW = { voice: false, key: false, settings: null, scripts: null }; const PAGES = ['#make/trends', '#make/topic', '#make/script', '#make/talk', '#make/react', '#make/over', '#week', '#videos', '#setup', '#howto', '#channel'];
 test('in a new folder every button works, or says why it is off', { skip }, async (t) => {
   const me = await walk(NEW); t.after(me.gone); await me.page(''); assert.equal(me.w.location.hash, '#setup', 'it starts where there is something to do'); const quiet = []; const wrong = [];
   for (const h of PAGES) { await me.go(h); await nap(500); for (const [b, said] of me.off()) if (!said) quiet.push(`${h}: ${b}`); if (/make\/(?:topic|script|over)/.test(h)) assert.match(me.text('#needs'), /needs a voice.*Get the free voices/, h); } assert.deepEqual(quiet, []);

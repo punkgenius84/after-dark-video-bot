@@ -86,7 +86,7 @@ export function overLength(voice, over) {
 export function overPicture(script, timeline) {
   const { over } = script; const { seconds: length, slow } = overLength(timeline.seconds, over); const seconds = Math.ceil(length * 30 - 1e-6) / 30;
   if (seconds !== timeline.seconds) { const audio = new Int16Array(Math.round(seconds * RATE)); audio.set(timeline.audio.subarray(0, audio.length)); Object.assign(timeline, { seconds, audio }); timeline.scenes.at(-1).end = seconds; }
-  const scene = { kind: 'clip', heading: '', items: [], narration: '', icon: '', face: false, clipFile: over.file, own: { ...over.own, slow, loop: over.voiceLonger === 'loop' } };
+  const scene = { kind: 'clip', heading: '', items: [], narration: '', icon: '', face: false, clipFile: over.file, ...(over.still ? { stillOf: over.still } : {}), own: { ...over.own, slow, loop: over.voiceLonger === 'loop' } };
   return { script: { ...script, scenes: [scene] }, captions: over.captions, timeline: { seconds, scenes: [{ start: 0, end: seconds, sentences: timeline.scenes.flatMap((s) => s.sentences) }] } };
 }
 export const slices = (seconds) => ({ seconds, scenes: Array.from({ length: OVER_FRAMES }, (_, i) => { const t = seconds * (i + 0.5) / OVER_FRAMES; return { start: t, end: t + 0.35, sentences: [{ end: t + 0.35 }] }; }) });
@@ -120,10 +120,10 @@ export async function mixSounds(script, timeline, wav) {
   return names.length - 1;
 }
 
-// A sharp frame of your video for the thumbnail, when there is no picture to use.
+// A sharp frame of your video for the thumbnail, when there is no picture to use. In a reaction that is you.
 export async function addStill(script, folder) {
   const s = script.scenes.find((x) => x.clipFile && x.own); if (!s || script.scenes.some((x) => x.imageFile)) return; const still = path.join(folder, 'still.jpg');
-  await ffmpeg(['-v', 'error', ...LOCAL, '-ss', (s.own.start + (s.own.end - s.own.start) / 3).toFixed(3), '-i', s.clipFile, '-frames:v', '1', '-q:v', '2', '-update', '1', still]); s.stillFile = still;
+  await ffmpeg(['-v', 'error', ...LOCAL, '-ss', (s.own.start + (s.own.end - s.own.start) / 3).toFixed(3), '-i', s.stillOf ?? s.clipFile, '-frames:v', '1', '-q:v', '2', '-update', '1', still]); s.stillFile = still;
 }
 
 /* between the page and the command line */

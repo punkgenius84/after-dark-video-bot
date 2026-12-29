@@ -11,7 +11,7 @@
     { id: 'first', title: 'Make your first video', time: 'about 10 minutes, most of it waiting', steps: [
       'Open [Setup](#setup). Type your channel\'s name and press **Save**.',
       'Press **Get the free voices** and wait until it says Ready. That happens once.',
-      'Open [Make](#make/script). The tabs at the top are the kinds of video: **Trends**, **A topic**, **My script**, **My recording** and **Voice over**. Stay on **My script**. **Quick test** is picked already.',
+      'Open [Make](#make/script). The tabs at the top are the kinds of video: **Trends**, **A topic**, **My script**, **My recording**, **Reaction** and **Voice over**. Stay on **My script**. **Quick test** is picked already.',
       'Press **Make this video** and watch the bot work. When it\'s done, the video opens by itself.',
       'Press play. If you hear the voice and see the words light up, everything works.'],
     more: 'Nothing goes on YouTube by itself, ever. You watch each video and approve it first.' },
@@ -56,6 +56,14 @@
       'Look over the list. For each thing, pick **Full screen**, **Half, next to me** or **Small, beside me**, and left or right. Take out what you don\'t want. Say yes to each law.',
       'Press **Make the video**.'],
     more: 'Try "hey AI, put a clock on the left side of my head", "hey AI, show the law on wire fraud", "hey AI, give me a Bitcoin chart for December 15th 2023" or "hey AI, show a clip of the ocean at night". Left is the left side of the picture. Those words are cut out of the video. After the draft is made, **Change it** opens the list again.' },
+    { id: 'react', title: 'React to a video', needs: 'No key needed. You need the video as a file, and a camera', steps: [
+      'Open [Reaction](#make/react) on Make and pick the video you react to, or drop it in.',
+      'Press **Record my reaction**. Wear headphones, so the video\'s sound doesn\'t end up in your microphone.',
+      'Press **Play the video** and talk. Press it again to stop the video while you say more. The bot remembers where you stopped it. Then press **Stop recording**.',
+      'Place yourself. Drag yourself to any spot in the picture, or pick another shape, **Only me** or **Only the video**.',
+      'Would you cover something later on? Go to that moment and press **Move me from here on**. You can do that as often as you like.',
+      'Press **Make this video**. Watch it and approve it, like any video.'],
+    more: 'Recorded yourself somewhere else already? Drop that file in, and line the two up once with **The video starts here**. The bot doesn\'t download videos from YouTube, because YouTube\'s rules forbid that to programs. Ask the maker for the file, or react to something of your own. Talk about what you see and stop the video often. A video that mostly plays somebody else\'s work can be claimed or lose its ads, and saying whose it is doesn\'t change that.' },
     { id: 'over', title: 'Put a voice over your own video', needs: 'No key needed', steps: [
       'Open [Voice over](#make/over) on Make.',
       'Drop your video in and type a title.',
@@ -85,6 +93,12 @@
       'Play the parts it suggests. Change where one starts or ends if you like, and tick the ones you want.',
       'Press **Make** under the list. Each one is drawn again in the tall shape.',
       'Watch each Short and approve it, like any video.'] },
+    { id: 'share', title: 'Send a Short to X, TikTok and other places', needs: 'X by hand needs nothing. The rest needs a free Buffer account', steps: [
+      'Open a finished Short under [Videos](#videos) and go to **Send it to other places**. Change the words if you like.',
+      'For X by hand: press **Open X with these words**, then **Show me the file**, drag the file into the post, and press Post on X yourself.',
+      'Want the bot to send it? Open [Setup](#setup/share) once, go to **Other places for your Shorts** and follow the four steps.',
+      'Back on the Short\'s page, tick the places, answer the question about AI and press **Send it now**. It goes out right away, for everyone to see.'],
+    more: 'Nothing goes out by itself, and nothing goes twice. When an answer gets lost, the page asks you to look if the post is there. Only Shorts can be sent, and only the ones you press Send for. The bot can\'t take a post back, so delete it on that site.' },
     { id: 'spanish', title: 'Add Spanish subtitles', needs: 'Free, with Gemini or with a translator on this PC', steps: [
       'Open a finished video and go to **Spanish subtitles**.',
       'Pick who writes them, and press **Write the Spanish subtitles**.',

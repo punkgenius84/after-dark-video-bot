@@ -114,6 +114,7 @@ export const DEFAULT_SETTINGS = {
   trendRatios: false,
   updateCheck: true,
   discordPosts: false,
+  shareOn: false, // Shorts to other places, through the owner's Buffer account
   discordName: '',
   // With several YouTube channels: what the others have in place of the four above, by the channel's id.
   perChannel: {},

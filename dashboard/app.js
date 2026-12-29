@@ -15,7 +15,7 @@ const sending = (id) => state?.job?.kind === 'Uploading' && state.job.video === 
 const stamp = (v) => `${window.channelsPart?.stamp() ?? ''}|${v.status}|${v.choose ?? v.details?.choose ?? ''}|${v.error}|${JSON.stringify(v.missing)}|${sending(v.id)}`;
 const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; }; // so a screen reader doesn't read it again
 // The other steps can't tell how far they are, so they show no number.
-const measured = (j) => ['Speaking the script', 'HeyGen is making the talking face', 'Drawing the video', 'Uploading', 'Finding footage', 'Cutting the clips', 'Reading your recording', 'Listening to you', 'Getting what you asked for', 'Finding a spot beside you'].includes(j.step) || j.step.startsWith('Downloading');
+const measured = (j) => ['Speaking the script', 'HeyGen is making the talking face', 'Drawing the video', 'Uploading', 'Finding footage', 'Cutting the clips', 'Reading your recording', 'Listening to you', 'Getting what you asked for', 'Finding a spot beside you', 'Putting you in the video'].includes(j.step) || j.step.startsWith('Downloading');
 const progress = (j) => `${j.step}${measured(j) ? ` ${j.percent}%` : ''}`;
 // The bot does one thing at a time, and most of it runs in the background: a voice that comes in, clips, an upload.
 // A button that has to wait for that says so right where it is, and comes on by itself.
@@ -25,7 +25,7 @@ const waitsFor = (v) => ['draft', 'waiting', 'uploading'].includes(v.status) || 
 const making = () => ['Making a video', 'Making the talking face', 'Making Shorts'].includes(state?.job?.kind);
 
 /* the signal path */
-const STEPS = { 'Writing the Spanish subtitles': 'check', 'Picking a trend': 'trend', 'Looking for trends': 'trend', 'Finding pages': 'pages', 'Watching how it is made': 'pages', 'Researching and writing': 'script', 'Reading the sources': 'facts', 'Reading your recording': 'script', 'Listening to you': 'script', 'Getting what you asked for': 'facts', 'Cutting your video': 'voice', 'Finding a spot beside you': 'picture', 'Finding footage': 'footage', 'Looking at the clips': 'footage', 'Downloading the clips': 'footage', 'Cutting the clips': 'picture', 'Writing openings': 'facts', 'Getting the numbers': 'facts', 'Getting the pages': 'facts', 'Speaking the script': 'voice', 'Cutting the voice': 'voice', 'Making the talking face on this PC': 'face', 'HeyGen is making the talking face': 'face', 'Mixing the sound': 'picture', 'Drawing the video': 'picture', 'Checking the finished file': 'check' };
+const STEPS = { 'Writing the Spanish subtitles': 'check', 'Picking a trend': 'trend', 'Looking for trends': 'trend', 'Finding pages': 'pages', 'Watching how it is made': 'pages', 'Researching and writing': 'script', 'Reading the sources': 'facts', 'Reading your recording': 'script', 'Listening to you': 'script', 'Getting what you asked for': 'facts', 'Cutting your video': 'voice', 'Finding a spot beside you': 'picture', 'Putting you in the video': 'picture', 'Finding footage': 'footage', 'Looking at the clips': 'footage', 'Downloading the clips': 'footage', 'Cutting the clips': 'picture', 'Writing openings': 'facts', 'Getting the numbers': 'facts', 'Getting the pages': 'facts', 'Speaking the script': 'voice', 'Cutting the voice': 'voice', 'Making the talking face on this PC': 'face', 'HeyGen is making the talking face': 'face', 'Mixing the sound': 'picture', 'Drawing the video': 'picture', 'Checking the finished file': 'check' };
 const TITLES = { trend: 'Trend', pages: 'Fact pages', script: 'Script', facts: 'Fact check', footage: 'Real footage', voice: 'Voice', face: 'Talking face', picture: 'Picture', check: 'File check', you: 'You', youtube: 'YouTube' };
 function drawPath(steps) {
   const same = JSON.stringify(steps.map(({ percent, ...s }) => s)); const list = $('path');
@@ -63,20 +63,22 @@ function route() {
   if (page === 'setup') { if ($(`st-${id}`)) $(`st-${id}`).dataset.user = 'open'; stations(); setup(); health(); $(`st-${id}`)?.scrollIntoView(); } if (onTrends()) window.openTrends?.(); if (page === 'week') window.weekPage?.open(); if (page === 'channel') window.openChannel?.(); if (page === 'howto') window.howTo?.open(id); if (page === 'make' && making()) work(); showPath(); preview();
 }
 // The tabs of Make: one for each kind of video, and what each one has. The rest stays out of sight.
+const DRAWN = ['watch', 'opt-look', 'opt-music', 'opt-more', 'watch-line']; // what every video that is drawn here has
 const KINDS_OF = {
-  trends: ['by-trends', 'row-length', 'opt-voice', 'row-clips', 'face-box', 'go-trends'],
-  topic: ['by-topic', 'facts-topic', 'own-fold', 'row-length', 'opt-voice', 'row-clips', 'face-box'],
-  script: ['by-script', 'own-fold', 'clips-fold', 'opt-voice', 'row-clips', 'face-box', 'facts-more', 'footage-ai'],
-  talk: ['by-talk-part', 'row-clips', 'facts-more'],
-  over: ['own-first', 'by-script', 'opt-voice', 'facts-more'],
+  react: ['by-react', 'react-side'],
+  trends: ['by-trends', 'row-length', 'opt-voice', 'row-clips', 'face-box', 'go-trends', ...DRAWN],
+  topic: ['by-topic', 'facts-topic', 'own-fold', 'row-length', 'opt-voice', 'row-clips', 'face-box', ...DRAWN],
+  script: ['by-script', 'own-fold', 'clips-fold', 'opt-voice', 'row-clips', 'face-box', 'facts-more', 'footage-ai', ...DRAWN],
+  talk: ['by-talk-part', 'row-clips', 'facts-more', ...DRAWN],
+  over: ['own-first', 'by-script', 'opt-voice', 'facts-more', ...DRAWN],
 };
-const KEPT = ['opt-voice', 'row-clips', 'face-box', 'facts-more']; // a video made again with the words it has
+const KEPT = ['opt-voice', 'row-clips', 'face-box', 'facts-more', ...DRAWN]; // a video made again with the words it has
 const onTrends = () => page === 'make' && picked('from') === 'trends' && !making() && !window.changeIt?.open();
 function pickTab(name) { const input = document.querySelector(`input[name=from][value=${name}]`); if (!input || input.checked) return; pickTab.busy = true; input.checked = true; try { input.dispatchEvent(new Event('change', { bubbles: true })); } finally { pickTab.busy = false; } }
 function arrangeTab() {
   const from = picked('from'); const keep = window.changeIt?.keeps(); const on = new Set(keep ? KEPT : KINDS_OF[from]); if (keep && from === 'talk') { on.delete('opt-voice'); on.delete('face-box'); on.delete('facts-more'); if (window.changeIt.film()) on.delete('row-clips'); } if (from === 'talk' && window.heyAi?.film()) on.delete('row-clips'); // clips only go behind a voice
   for (const id of new Set(Object.values(KINDS_OF).flat())) if (id !== 'go-trends') $(id).hidden = !on.has(id); $('go').parentElement.classList.toggle('for-trends', on.has('go-trends'));
-  for (const h of document.querySelectorAll('.controls > .part > h2')) h.hidden = Boolean(window.changeIt?.open()); if (from === 'over') $('by-script').querySelector('h2').hidden = true; const home = $(from === 'over' ? 'own-first' : 'own-last'); if (!home.contains($('own'))) home.append($('own'));
+  put('look-title', from === 'react' ? 'Place and sound' : 'Look and sound'); for (const h of document.querySelectorAll('.controls > .part > h2')) h.hidden = Boolean(window.changeIt?.open()); if (from === 'over') $('by-script').querySelector('h2').hidden = true; const home = $(from === 'over' ? 'own-first' : 'own-last'); if (!home.contains($('own'))) home.append($('own'));
 }
 const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
 
@@ -115,9 +117,10 @@ function sums() {
   put('now-more', up([s?.captions && 'captions', 'sound effects', has('face-box') && (face === 'off' ? 'talking face' : 'talking face on'), has('facts-more') && 'fact check'].filter(Boolean).join(', ')));
 }
 // What this video can't do without. It stands where the button is, so nobody starts something that can't work.
+const own_ = (from) => from === 'talk' || from === 'react'; // you speak yourself
 function needs() {
-  if (!state || !mine) return null; const from = picked('from'); if (from === 'trends' && !window.changeIt?.open()) return null; if (window.changeIt?.keeps()) return !state.voices.length && from !== 'talk' ? { text: 'A video needs a voice. The free ones run on this PC, and you get them once.', to: 'free', button: 'Get the free voices' } : null;
-  if (from !== 'talk' && !state.voices.length) return { text: 'A video needs a voice. The free ones run on this PC, and you get them once.', to: 'free', button: 'Get the free voices' };
+  if (!state || !mine) return null; const from = picked('from'); if (from === 'trends' && !window.changeIt?.open()) return null; if (window.changeIt?.keeps()) return !state.voices.length && !own_(from) ? { text: 'A video needs a voice. The free ones run on this PC, and you get them once.', to: 'free', button: 'Get the free voices' } : null;
+  if (!own_(from) && !state.voices.length) return { text: 'A video needs a voice. The free ones run on this PC, and you get them once.', to: 'free', button: 'Get the free voices' };
   if (from === 'topic' && !mine.writer) return { text: 'To write from a topic, the bot needs an AI writer. Google\'s key for it is free.', to: 'writer', button: 'Add the free key' }; return null;
 }
 window.needsWriter = () => Boolean(mine && !mine.writer);
@@ -125,7 +128,8 @@ function showNeeds() { const n = needs(); $('needs').hidden = !n; $('go').hidden
 // Real frames, drawn by the same code as the video. Only the timing is a guess.
 function preview() {
   sums(); showNeeds(); put('go-wait', making() || (needs() && !onTrends()) ? '' : holding());
-  if (page !== 'make' || !state || making()) return; const old = window.changeIt?.now(); const talk = !old && window.heyAi?.talk(); const topic = ['topic', 'trends'].includes(picked('from')) || talk || Boolean(old); const own = talk || old ? null : window.ownFiles?.look() ?? null; const s = topic || own?.words ? null : script(); const tall = picked('format') === 'short';
+  window.reaction?.shown(); if (page !== 'make' || !state || making()) return; if (window.reaction?.on()) { $('shape-hint').className = 'hint'; put('shape-hint', window.reaction.note()); $('runtime').textContent = ''; $('go').disabled = Boolean(state.job) || !window.reaction.ready(); return; }
+  const old = window.changeIt?.now(); const talk = !old && window.heyAi?.talk(); const topic = ['topic', 'trends'].includes(picked('from')) || talk || Boolean(old); const own = talk || old ? null : window.ownFiles?.look() ?? null; const s = topic || own?.words ? null : script(); const tall = picked('format') === 'short';
   for (const label of document.querySelectorAll('.voice')) label.classList.toggle('picked', label.querySelector('input').checked);
   const many = own?.count ?? s?.scenes ?? old?.scenes ?? 1; const runs = own?.seconds === undefined ? s?.seconds ?? old?.seconds : own.seconds; scene = Math.min(scene, Math.max(0, many - 1)); $('scene').textContent = own?.label?.(scene) ?? (old?.scenes || (s && !topic) ? `Scene ${scene + 1} of ${many}` : 'Sample frame'); $('back').disabled = scene === 0; $('next').disabled = scene >= many - 1; if (talk) { $('runtime').textContent = window.heyAi.seconds() ? clock(window.heyAi.seconds()) : ''; $('shape-hint').className = 'hint'; } else $('runtime').textContent = runs ? `about ${clock(runs)}` : '';
   const long = tall && runs > 175; $('shape-hint').className = long ? 'hint bad' : 'hint'; $('shape-hint').textContent = long ? `This runs about ${clock(runs)}. A Short can be 3 minutes at most, so it may be too long. Wide has no limit.` : own?.note ?? (old ? window.changeIt.ready() ? 'It becomes a new video. The one you have stays until you delete it.' : 'The words are empty. Type or paste them first.' : picked('from') === 'trends' ? 'You get a draft to watch. Nothing goes on YouTube until you approve it.' : topic ? `${TAKES[picked('format')]?.[picked('length')] ?? ''}. If there isn't enough to say, it's shorter and not padded.` : '');
@@ -150,6 +154,7 @@ const choices = () => ({ format: picked('format'), theme: picked('theme'), voice
 $('go').onclick = async () => {
   $('make-error').textContent = ''; $('go').disabled = true;
   if (window.changeIt?.now()) { try { await window.changeIt.send(); await refresh(); } catch (error) { $('make-error').textContent = error.message; $('go').disabled = false; } return; }
+  if (window.reaction?.on()) { try { await window.reaction.send(); window.changeIt?.stop(); await refresh(); } catch (error) { $('make-error').textContent = error.message; $('go').disabled = false; } return; }
   if (picked('from') === 'topic' && !$('topic').value.trim()) { $('make-error').textContent = 'Type what the video is about first.'; $('go').disabled = false; $('topic').focus(); return; }
   if (window.heyAi?.talk()) { try { await window.heyAi.send(); await refresh(); } catch (error) { $('make-error').textContent = error.message; $('go').disabled = false; } return; }
   try { await api('/make', { ...choices(), ...(picked('from') !== 'topic' ? { script: picked('script') } : { topic: $('topic').value, angle: $('angle').value, sources: $('sources').value.split('\n').map((s) => s.trim()).filter(Boolean), length: picked('length') }), ...window.ownFiles?.body(), ...window.openingPicker?.body() }); window.changeIt?.stop(); await refresh(); } catch (error) { $('make-error').textContent = error.message; $('go').disabled = false; }
@@ -271,8 +276,8 @@ async function show(id) {
     const another = v.openings?.another && v.openings.list.length > 1 && window.openingPicker?.another(v); const lines = v.details.listenTo?.length && [el('p', { className: 'hint', textContent: 'Your copied voice may have said a word differently here.' }), table(v.details.listenTo.map((l) => [`Heard: ${l.heard}`, l.text, false]))]; const film = window.footage && v.details.footage && window.footage.about(v);
     if (draft) {
       const fixes = [apart && fold(`Facts to check yourself: ${doubt.length}`, true, true, el('p', { className: 'hint', textContent: v.facts.summary }), table(doubt)), lines && fold(`Lines to listen to: ${v.details.listenTo.length}`, true, true, ...lines), film, another, v.asks?.again && window.heyAi?.again(v)].filter(Boolean);
-      out.push(window.shorts?.source(v) ?? '', el('div', { className: 'review' }, left, el('div', { className: 'side' }, el('div', {}, stage('2', 'Fix what matters'), window.boring?.panel(v)))), el('div', { className: 'fixes' }, ...fixes), el('div', { className: 'finish' }, thumbs ?? el('div'), right), window.spanish?.panel(v) ?? '', window.shorts?.panel(v) ?? '');
-    } else { out.push(window.shorts?.source(v) ?? '', el('div', { className: 'review' }, left, el('div', { className: 'side' }, right, window.shorts?.related(v))), thumbs ?? '', window.spanish?.panel(v) ?? '', window.shorts?.panel(v) ?? ''); if (another) more.append(another); }
+      out.push(window.shorts?.source(v) ?? '', el('div', { className: 'review' }, left, el('div', { className: 'side' }, el('div', {}, stage('2', 'Fix what matters'), window.boring?.panel(v)))), el('div', { className: 'fixes' }, ...fixes), el('div', { className: 'finish' }, thumbs ?? el('div'), right), window.spanish?.panel(v) ?? '', window.shorts?.panel(v) ?? '', window.sharing?.panel(v) ?? '');
+    } else { out.push(window.shorts?.source(v) ?? '', el('div', { className: 'review' }, left, el('div', { className: 'side' }, right, window.shorts?.related(v))), thumbs ?? '', window.spanish?.panel(v) ?? '', window.shorts?.panel(v) ?? '', window.sharing?.panel(v) ?? ''); if (another) more.append(another); }
     const calm = apart ? rows.filter((r) => r[2]) : [...rows, ...unread]; if (calm.length || !apart) more.append(el('div', { className: 'full' }, el('h2', { textContent: apart ? 'The other facts' : 'Fact check' }), !apart && el('p', { textContent: v.facts.summary }), table(calm)));
     if (!draft && lines) more.append(el('div', { className: 'full' }, el('h2', { textContent: 'Lines to listen to' }), ...lines)); if (!draft && film) more.append(film);
     more.append(el('div', { className: 'full' }, el('h2', { textContent: 'Title, description and tags' }), el('pre', { textContent: v.youtube ? `${v.youtube.title}\n\n${v.youtube.description}\n\n${v.youtube.tags.join(', ')}` : 'The files of this video are gone.' })), el('div', { className: 'full' }, el('h2', { textContent: 'Every scene' }), el('img', { src: file('contact-sheet.jpg'), alt: 'One frame from every scene' }), el('p', { className: 'hint', textContent: `Files: ${v.folder}` }))); out.push(more);

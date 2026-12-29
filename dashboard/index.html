@@ -2,10 +2,13 @@
 <html lang="en" data-cat="{{CAT}}" data-skin="{{SKIN}}">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="agent-key" content="{{TOKEN}}">
-<title>After Dark Video Bot</title><link rel="icon" href="/favicon.ico?v={{ICON}}"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/media.css"><link rel="stylesheet" href="/look-picker.css"><link rel="stylesheet" href="/trends.css"><link rel="stylesheet" href="/week.css"><link rel="stylesheet" href="/channels.css"><link rel="stylesheet" href="/thumbnail.css"><link rel="stylesheet" href="/footage.css"><link rel="stylesheet" href="/sound.css"><link rel="stylesheet" href="/release.css"><link rel="stylesheet" href="/shorts.css"><link rel="stylesheet" href="/openings.css"><link rel="stylesheet" href="/channel.css"><link rel="stylesheet" href="/ask.css"><link rel="stylesheet" href="/spanish.css"><link rel="stylesheet" href="/howto.css"><link rel="stylesheet" href="/make.css"><link rel="stylesheet" href="/skins/all.css"><script src="/app.js" defer></script><script src="/mics.js" defer></script><script src="/media.js" defer></script><script src="/look-picker.js" defer></script><script src="/trends.js" defer></script><script src="/week.js" defer></script><script src="/thumbnail.js" defer></script><script src="/footage.js" defer></script><script src="/release.js" defer></script><script src="/shorts.js" defer></script><script src="/boring.js" defer></script><script src="/facts.js" defer></script><script src="/openings.js" defer></script><script src="/spanish.js" defer></script><script src="/channel.js" defer></script><script src="/sound.js" defer></script><script src="/ask.js" defer></script><script src="/howto.js" defer></script><script src="/change.js" defer></script>
+<title>After Dark Video Bot</title><link rel="icon" href="/favicon.ico?v={{ICON}}"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/media.css"><link rel="stylesheet" href="/look-picker.css"><link rel="stylesheet" href="/trends.css"><link rel="stylesheet" href="/week.css"><link rel="stylesheet" href="/channels.css"><link rel="stylesheet" href="/thumbnail.css"><link rel="stylesheet" href="/footage.css"><link rel="stylesheet" href="/sound.css"><link rel="stylesheet" href="/release.css"><link rel="stylesheet" href="/shorts.css"><link rel="stylesheet" href="/openings.css"><link rel="stylesheet" href="/channel.css"><link rel="stylesheet" href="/ask.css"><link rel="stylesheet" href="/spanish.css"><link rel="stylesheet" href="/howto.css"><link rel="stylesheet" href="/make.css"><link rel="stylesheet" href="/react.css"><link rel="stylesheet" href="/share.css"><link rel="stylesheet" href="/skins/all.css"><script src="/app.js" defer></script><script src="/mics.js" defer></script><script src="/media.js" defer></script><script src="/look-picker.js" defer></script><script src="/trends.js" defer></script><script src="/week.js" defer></script><script src="/thumbnail.js" defer></script><script src="/footage.js" defer></script><script src="/release.js" defer></script><script src="/shorts.js" defer></script><script src="/boring.js" defer></script><script src="/facts.js" defer></script><script src="/openings.js" defer></script><script src="/spanish.js" defer></script><script src="/channel.js" defer></script><script src="/sound.js" defer></script><script src="/ask.js" defer></script><script src="/howto.js" defer></script><script src="/change.js" defer></script>
 <script src="/quit.js" defer></script>
 <script src="/scripts.js" defer></script>
 <script src="/channels.js" defer></script>
+<script src="/react-layout.js" defer></script>
+<script src="/react.js" defer></script>
+<script src="/share.js" defer></script>
 </head>
 <body>
 <header>
@@ -28,6 +31,7 @@
         <label><input type="radio" name="from" value="topic"><span><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.500 1 2.500h6c0-1 .2-1.700 1-2.500A6 6 0 0 0 12 3z"/></svg>A topic</span></label>
         <label><input type="radio" name="from" value="script" checked><span><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>My script</span></label>
         <label><input type="radio" name="from" value="talk"><span><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>My recording</span></label>
+        <label><input type="radio" name="from" value="react"><span><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="12" width="7" height="6" rx="1"/></svg>Reaction</span></label>
         <label><input type="radio" name="from" value="over"><span><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="1"/><path d="M15 11l6-4v10l-6-4z"/></svg>Voice over</span></label>
       </div>
       <div class="controls">
@@ -84,6 +88,7 @@
           <p class="hint" id="scripts-hint">These are the files in your my-scripts folder.</p>
         </div>
         <div id="by-talk-part" class="part" hidden><h2><b class="step-no">1</b>Talk, or pick a file</h2><div id="by-talk" class="by-talk"></div></div>
+        <div id="by-react" class="part" hidden><h2><b class="step-no">1</b>The video, and you</h2></div>
         <div id="own-first" class="part" hidden><h2><b class="step-no">1</b>Pick your video and type the words</h2></div>
         <div class="fact-switch slim-facts" id="facts-topic" hidden></div>
         <div class="pick-first" id="pick-first" hidden><label class="check"><input type="checkbox" id="pick-first-on"><span>Let me pick the opening first</span></label><p class="hint" id="pick-first-hint"></p></div>
@@ -91,13 +96,14 @@
         <details class="fold" id="clips-fold" hidden><summary>See the clips first, or swap some</summary><div id="footage"></div></details>
       </div>
       <aside class="monitor">
-        <div class="watch"><button type="button" class="step" id="back" aria-label="Scene before">&#8249;</button><div class="screen" id="screen"><img id="frame" alt="A real frame of this video"><p id="frame-note"></p></div><button type="button" class="step" id="next" aria-label="Next scene">&#8250;</button></div>
-        <div class="opts-head"><h2><b class="step-no">2</b>Look and sound</h2><p class="watch-line"><span id="scene">Scene 1</span> <span class="time" id="runtime"></span></p></div>
+        <div class="watch" id="watch"><button type="button" class="step" id="back" aria-label="Scene before">&#8249;</button><div class="screen" id="screen"><img id="frame" alt="A real frame of this video"><p id="frame-note"></p></div><button type="button" class="step" id="next" aria-label="Next scene">&#8250;</button></div>
+        <div class="opts-head"><h2><b class="step-no">2</b><span id="look-title">Look and sound</span></h2><p class="watch-line" id="watch-line"><span id="scene">Scene 1</span> <span class="time" id="runtime"></span></p></div>
         <div class="opts" id="opts">
           <div class="opt-row"><span class="opt-name">Shape</span><div class="chips shapes" id="shapes" role="radiogroup" aria-label="Shape">
             <label><input type="radio" name="format" value="wide" checked><span><i class="wide"></i>Wide</span></label>
             <label><input type="radio" name="format" value="short"><span><i class="tall"></i>Short</span></label>
           </div></div>
+          <div id="react-side" hidden></div>
           <div class="opt-row" id="row-length"><span class="opt-name" id="length-label">Length</span><div class="chips" id="length" role="radiogroup" aria-labelledby="length-label"></div></div>
           <details class="opt" id="opt-voice"><summary><span class="opt-name">Voice</span><span class="now" id="now-voice"></span><b class="opt-open">All voices</b><b class="opt-shut">Done</b></summary><div><div class="chips voices" id="voices" role="radiogroup" aria-label="Voice"></div></div></details>
           <details class="opt" id="opt-look"><summary><span class="opt-name">Look</span><span class="now" id="now-look"></span><b class="opt-open" id="looks-many">All looks</b><b class="opt-shut">Done</b></summary><div>

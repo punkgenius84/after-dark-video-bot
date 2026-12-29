@@ -113,11 +113,11 @@ export async function makeVideo({ db, scriptFile, topic, trend, angle, length, s
 export function factsLine(facts) { if (facts.off) return 'Off'; if (facts.basis && !facts.sourcesRead?.length && !facts.figures.length) return 'No page'; const n = facts.figures.length; return n ? `${facts.figures.filter((f) => ['in source', 'your note'].includes(f.status)).length} of ${n} backed` : 'No figures'; }
 
 // What became of your own pictures and videos, in a few words.
-function filesLine({ over, talk, placed, unused }) { if (over) return talk ? 'a video of you' : 'your voice over your video'; if (!placed) return null; return `${placed.length} of your files${unused.length ? `, and ${unused.length} not used because there were no more scenes` : ''}`; }
+function filesLine({ over, talk, placed, unused }) { if (over?.react) return 'you, reacting to a video'; if (over) return talk ? 'a video of you' : 'your voice over your video'; if (!placed) return null; return `${placed.length} of your files${unused.length ? `, and ${unused.length} not used because there were no more scenes` : ''}`; }
 
 // What it takes to make one again that didn't finish, from the script in its folder. Not for a voice
 // over a video, a recording, or a paid face, which carry on their own way.
-const howOf = (plan) => (plan.media?.over || plan.asks || plan.openings || plan.face === 'heygen' ? {} : { how: { format: plan.format, theme: plan.theme, voice: plan.voice, face: plan.face, footage: plan.footage === 'on' ? 'on' : 'off' } });
+const howOf = (plan) => (plan.media?.over || plan.react || plan.asks || plan.openings || plan.face === 'heygen' ? {} : { how: { format: plan.format, theme: plan.theme, voice: plan.voice, face: plan.face, footage: plan.footage === 'on' ? 'on' : 'off' } });
 export const canAgain = (v) => v.status === 'failed' && Boolean(v.details?.how) && !v.details.plan && !v.details.from && fs.existsSync(path.join(v.folder, 'script.md'));
 
 // A finished video with other openings keeps its plan, so another one can be tried later.
@@ -125,7 +125,7 @@ export const canAgain = (v) => v.status === 'failed' && Boolean(v.details?.how) 
 export async function finish({ db, video, plan, settings, allowed = 0, asked = null, onProgress, speakWith, faceMaker, fetchImpl, readOptions }, before = () => {}) {
   const from = plan.trend ? { trend: plan.trend } : {}; const keep = { ...(plan.asks ? { plan, choose: 'asks' } : plan.face === 'heygen' || plan.openings ? { plan } : {}), ...howOf(plan), ...from }; const later = plan.openings ? { plan } : {}; let step = null; const watch = (name, part) => { step = name; onProgress(name, part); };
   try {
-    tell({ video: video.id }); before(); if (!plan.asks && plan.face !== 'heygen') writeJsonFile(nowFile(video), plan); if (plan.asks === 'typed') asked = (await import('./agents/talk-agent.js')).typedCards(video, plan);
+    tell({ video: video.id }); before(); if (!plan.asks && plan.face !== 'heygen') writeJsonFile(nowFile(video), plan); if (plan.asks === 'typed') asked = (await import('./agents/talk-agent.js')).typedCards(video, plan); if (plan.react) asked = await (await import('./agents/react-agent.js')).layReact(video, plan, watch);
     const { script, format, theme, colors, face, variant = null, lookWhy } = plan; const placed = typeof asked === 'object' && asked ? asked : placeMedia(script, plan.media, { format, root: path.join(video.folder, 'media') }); const shown = typeof asked === 'function' ? asked(placed) : placed; const files = filesLine(shown); if (files) note(`Your files: ${files}`);
     // Real clips, before the voice: a site that is slow or down shows up in the first minute.
     const kept = path.join(video.folder, 'script.md'); const film = plan.footage === 'on' ? await footageFor({ script: shown, planFor: plan.footagePlan ?? kept, keepFor: kept, format, video: video.id, ai: video.written_by !== 'you' || settings.footageAi, onProgress: watch, ...(fetchImpl ? { fetchImpl } : {}), ...readOptions }) : null;
@@ -134,7 +134,7 @@ export async function finish({ db, video, plan, settings, allowed = 0, asked = n
     // Advice only, so a check that can't run never costs you the video.
     try { const { spots } = await checkVideo(done); note(`Boring check: ${spots.length ? `${spots.length} spots to look at` : 'nothing stood out'}`); } catch (error) { log.warn(`The boring check didn't run: ${error.message}`, error); }
     if (settings.spanish && settings.spanish !== 'off') try { await makeSpanish(done, { settings, fetchImpl, onProgress: watch }); note('Spanish subtitles: ready for you to read'); } catch (error) { log.warn(`The Spanish subtitles aren't written: ${error.message}`, error); note('The Spanish subtitles aren\'t written yet. You can try again on the video\'s page'); }
-    if (plan.face !== 'heygen') writeJsonFile(path.join(video.folder, 'plan.json'), plan); fs.rmSync(nowFile(video), { force: true }); remember(video.id, details.footage?.keys ?? []); log.ok(`Ready to review: ${path.join(video.folder, 'video.mp4')}`);
+    if (plan.face !== 'heygen') writeJsonFile(path.join(video.folder, 'plan.json'), plan); fs.rmSync(nowFile(video), { force: true }); if (plan.react) fs.rmSync(path.join(video.folder, 'recording', 'merged.mp4'), { force: true }); // it is in the finished file remember(video.id, details.footage?.keys ?? []); log.ok(`Ready to review: ${path.join(video.folder, 'video.mp4')}`);
     return done;
   } catch (error) {
     fs.rmSync(nowFile(video), { force: true });
@@ -153,7 +153,7 @@ export const canGoOn = (v) => v.status === 'failed' && !v.details?.choose && fs.
 export async function goOnWith({ db, id, onProgress = () => {}, speakWith, faceMaker, fetchImpl, readOptions }) {
   clearStale(db); const video = db.video(id); if (!video) throw new UserError(`There is no video "${id}"`, 'not_found'); if (!canGoOn(video)) throw new UserError(`"${video.title}" wasn't stopped halfway, so there is nothing to go on with.`, 'wrong_state');
   return withLock(path.join(paths.data, 'making.lock'), 'Another video is being made. Wait for it to finish.', async () => {
-    const plan = JSON.parse(fs.readFileSync(nowFile(video), 'utf8')); const settings = withVoice(loadSettings(), plan.voice); if (!speakWith) chooseEngine(settings); if (!db.move(id, 'failed', 'making')) throw new UserError('That video changed a moment ago. Look at it again.', 'wrong_state');
+    const plan = JSON.parse(fs.readFileSync(nowFile(video), 'utf8')); const settings = withVoice(loadSettings(), plan.voice); if (!speakWith && !plan.react) chooseEngine(settings); if (!db.move(id, 'failed', 'making')) throw new UserError('That video changed a moment ago. Look at it again.', 'wrong_state');
     db.update(id, { details: { ...video.details, pid: process.pid }, error: null }); tell({ title: video.title, did: { script: 'Kept from before' } }); note('Going on with the words it had'); return finish({ db, video, plan, settings, onProgress, speakWith, faceMaker, fetchImpl, readOptions });
   });
 }

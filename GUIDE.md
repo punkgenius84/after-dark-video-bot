@@ -49,7 +49,7 @@ Next time, double-click the icon. If it's open already, only the page opens. Del
 
 New here? **How to** at the top of the page has the steps for each thing you can do.
 
-There is a tab for each kind of video: **Trends**, **A topic**, **My script**, **My recording** and **Voice over**. On the left you say what it's about, and on the right you pick the shape, length, voice, look, clips and music. Captions, sound effects and a talking face are under **More options**. If something is missing, like a voice or a key, a box says so in place of the button and takes you there. Then the choices below. Each one has a sample, and you see real frames of your own script before anything is made. **Start with these choices every time** keeps them.
+There is a tab for each kind of video: **Trends**, **A topic**, **My script**, **My recording**, **Reaction** and **Voice over**. On the left you say what it's about, and on the right you pick the shape, length, voice, look, clips and music. Captions, sound effects and a talking face are under **More options**. If something is missing, like a voice or a key, a box says so in place of the button and takes you there. Then the choices below. Each one has a sample, and you see real frames of your own script before anything is made. **Start with these choices every time** keeps them.
 
 ### Looks
 
@@ -263,6 +263,23 @@ Only use pictures and videos you made or have the right to use. A realistic AI-m
 
 Commands: `node cli.js make --script my-scripts/x.md --media photo.jpg --media 3:clip.mp4` puts the clip on scene 3. `node cli.js make --over-video trip.mp4 --script words.txt --title "My trip"` talks over a video. To make an older video again with the same files, give `--media` the `media.json` in its folder.
 
+## React to a video
+
+The tab **Reaction** on Make puts a video and a recording of you in one picture.
+
+1. Pick the video, or drop it in. It has to be a file on your PC. The bot doesn't download from YouTube, because YouTube's rules don't let programs do that. Ask the maker for the file.
+2. Press **Record my reaction**. The video plays right there while your camera and microphone record. Put headphones on, or the video's sound ends up in your recording too. Press **Pause the video** when you want to say more, and go on when you're done. The finished video stops at the same places.
+3. Place yourself. Drag yourself anywhere in the picture, or use the corner buttons or the arrow keys. **Next to it** (in a Short **Under it**) covers nothing. **Only me** and **Only the video** are there too.
+4. Would you cover something later on? Go to that moment and press **Move me from here on**. From there you stand somewhere else.
+5. Choose how loud the video is. **On, softer when I talk** turns it down by itself while you speak.
+6. Press **Make this video**. The draft waits for your approval, like any other. **Change it** opens the same page again with both videos still there.
+
+You can also record yourself with your phone first and drop that file in. Then you say once where the video starts in it. A recording can be 30 minutes at most, and it needs at least 4 seconds.
+
+**About copyright.** A reaction can be fair use when you really add something: you stop it, talk about it, explain it, disagree with it. Nobody can promise that, and a computer can still put a claim on it. YouTube also doesn't pay for videos that mostly play somebody else's work. So use only what you need, and talk a lot. Music in the video gets claimed the fastest. A name and a link to the maker go in the description if you fill them in. That's good manners and no protection.
+
+Shorts can't be cut from a reaction yet. Command: `node cli.js react me.mp4 their.mp4`.
+
 ## Say "hey AI" while you talk
 
 Record yourself, and when you want something on the screen, ask for it out loud: "Hey AI, show the law on wire fraud." The bot cuts those words out and puts that law on the screen right there. The rest is you, in your own voice.
@@ -392,6 +409,24 @@ Once a video from here is on YouTube, press **Get my numbers** under **Videos**.
 
 Under it is what to do more and less of. That is the bot's own advice, by plain rules. It speaks up only when your videos agree with each other, so it takes a few videos with 100 views or more. Press **Use this for my next videos**, and the AI writer reads that line before each script. You can add your own lines, up to 8. Your numbers stay on this PC and go to no AI writer, and the ones over 30 days old are deleted.
 
+## Send a Short to other places
+
+Every finished Short has **Send it to other places** on its page. There are two ways.
+
+**X, by hand.** No account beside X, no key. **Open X with these words** opens a new post with your words in it, and **Show me the file** opens the folder with the file picked. Drag it into the post and press Post yourself. X doesn't allow programs to press its buttons, so the bot doesn't. X shows free accounts a limit of 2 minutes and 20 seconds for a video.
+
+**Through Buffer.** [Buffer](https://buffer.com) is a service that posts for you to X, TikTok, Instagram, Facebook, Threads, LinkedIn and Bluesky. Its free plan takes 3 accounts. This is off until you turn it on:
+
+1. Make an account at Buffer and connect your accounts there. You agree to its rules yourself, and you have to be 18.
+2. Make a key on [its key page](https://publish.buffer.com/settings/api), with every permission ticked. Pick 1 year. If you leave it, the key ends after 30 days.
+3. In Setup, open **Other places for your Shorts**, paste the key and press **Test and save**.
+
+Then, on the page of a Short: tick the places, change the words, answer if the post should say it was made with AI, and press **Send it now**. It goes out right away and everyone can see it. The bot doesn't send anything by itself, also not after you approve a video for YouTube.
+
+The same video goes to the same account once. When Buffer's answer gets lost, the page says **Not sure if it arrived** and asks you to look. It never tries again by itself. To take a post down, delete it on that site.
+
+What Buffer can't do: an Instagram account has to be a business or creator account, and a Facebook page works but a group or your own profile doesn't. A Short over 90 seconds goes to Facebook as a normal video.
+
 ## Post new videos to Discord
 
 Open **Setup** and find **Post to Discord**. You need to be able to manage webhooks on that server.
@@ -498,6 +533,9 @@ These are only in `config/settings.json`. Close the bot before you change them:
 - **"A Short can be 3 minutes at most":** pick Wide, or cut the script.
 - **"This text doesn't fit on screen":** shorten that heading or bullet.
 - **"The upload address is gone":** look in YouTube Studio first. If the video isn't there, run `node cli.js reset ID` and approve it again.
+- **"Buffer doesn't take this key any more":** a key ends after the time you picked. Make a new one and paste it in Setup.
+- **The places are grayed out under "Send it to other places":** Buffer lost its link with that account. Open Buffer and connect it again, then press **Look again** in Setup.
+- **The camera didn't start on the Reaction tab:** close other programs that use it, pick it from the list, and press the button again.
 - **A new version doesn't work:** press **Go back to version ...** in Setup, or close the bot and open `Undo last update.bat`.
 - **A video didn't finish:** open it under **Videos**. It says what went wrong, and **Make it again** starts it with the same script, look and voice.
 - **What's on this PC** in Setup says what is missing and how to fix it. The full log is `data\logs\agent.log`. Keys and sign-in codes are hidden in it.

@@ -6,7 +6,7 @@ import { chooseEngine, speakLine, RATE } from '../utils/tts.js';
 import { SHORT_LIMIT, buildTimeline, captionPieces, clock, toSrt } from '../utils/timeline.js';
 import { VideoPainter } from '../utils/scenes.js';
 import { AskPainter } from '../utils/ask/painter.js';
-import { renderVideo } from '../utils/renderer.js';
+import { joinSound, renderVideo } from '../utils/renderer.js';
 import { ffmpeg, verifyVideo } from '../utils/ffmpeg.js';
 import { writeWav } from '../utils/wav.js';
 import { smallJpeg } from '../utils/preview.js';
@@ -71,8 +71,10 @@ export class ProductionManagementAgent {
       soundtrack = await makeSoundtrack({ script, timeline: shown.timeline, talking: script.over ? timeline : null, wav, folder, ...heard, seed, busy, onProgress }); note(soundtrack.song ? `Music: ${soundtrack.song.name}, ${soundtrack.musicUnderVoice} under the voice` : 'No music'); note(`Sound finished at ${soundtrack.loudness} LUFS, the level YouTube plays at`);
       // Windows can refuse to replace a file that the page is reading. The next look tries again.
       const onLook = async (canvas) => { try { fs.writeFileSync(at('making.tmp'), await smallJpeg(canvas, format === 'short' ? 480 : 854)); fs.renameSync(at('making.tmp'), at('making.jpg')); } catch { /* only a preview */ } };
-      note(`Drawing ${Math.round(timeline.seconds * 30).toLocaleString('en-US')} frames at ${painter.W} x ${painter.H}`);
-      await renderVideo({ painter, onLook, seconds: timeline.seconds, wav, mastered: true, output: unfinished, onProgress: (p) => onProgress('Drawing the video', p) });
+      if (!(script.over?.react && captions === 'off')) note(`Drawing ${Math.round(timeline.seconds * 30).toLocaleString('en-US')} frames at ${painter.W} x ${painter.H}`);
+      // A reaction without captions is put together already, so its picture is taken as it is. Drawing it again would only take longer.
+      if (script.over?.react && captions === 'off' && !asks) await joinSound({ video: script.over.file, wav, seconds: timeline.seconds, output: unfinished, onProgress: (p) => onProgress('Drawing the video', p) });
+      else await renderVideo({ painter, onLook, seconds: timeline.seconds, wav, mastered: true, output: unfinished, onProgress: (p) => onProgress('Drawing the video', p) });
       tell({ did: { picture: `${painter.W} x ${painter.H}` } }); onProgress('Checking the finished file', 0);
       check = await verifyVideo(unfinished, { width: painter.W, height: painter.H, seconds: timeline.seconds, voiced, ownPicture: Boolean(script.over) });
       fs.renameSync(unfinished, at('video.mp4')); tell({ did: { check: 'Passed' } }); note('The finished file passed: size, length, picture and sound');

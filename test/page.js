@@ -11,10 +11,10 @@ import { paths, saveSettings } from '../utils/config.js';
 import { ffmpeg } from '../utils/ffmpeg.js';
 
 export const skip = process.env.JSDOM ? false : 'needs jsdom, and JSDOM to say where it is'; export const nap = (ms) => new Promise((r) => { setTimeout(r, ms); }); const KEY = 'k'.repeat(43);
-const HELD = /\/api\/(?:make|talk|trends\/make|setup\/(?:use-take|free-voice))$/; // noted, never started
-export async function openPage(hash, { state = {} } = {}) {
+const HELD = /\/api\/(?:make|talk|react|trends\/make|setup\/(?:use-take|free-voice))$/; // noted, never started
+export async function openPage(hash, { state = {}, camera = false } = {}) {
   const { JSDOM, VirtualConsole } = await import(process.env.JSDOM); saveSettings({ channelName: '@YourChannel' }); fs.mkdirSync(paths.data, { recursive: true }); paths.scripts = fs.mkdtempSync(path.join(paths.data, 'scripts-')); fs.copyFileSync(path.join(paths.root, 'my-scripts', 'sim-swap.md'), path.join(paths.scripts, 'sim-swap.md'));
-  const sound = path.join(paths.data, 'stand-in.webm'); await ffmpeg(['-v', 'error', '-f', 'lavfi', '-i', 'aevalsrc=0.3*sin(2*PI*180*t)*(0.6+0.4*sin(2*PI*3*t)):s=48000:d=40', '-c:a', 'libopus', '-f', 'webm', '-y', sound]); const bytes = fs.readFileSync(sound);
+  const sound = path.join(paths.data, 'stand-in.webm'); await ffmpeg(['-v', 'error', ...(camera ? ['-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=15:d=8'] : []), '-f', 'lavfi', '-i', `aevalsrc=0.3*sin(2*PI*180*t)*(0.6+0.4*sin(2*PI*3*t)):s=48000:d=${camera ? 8 : 40}`, ...(camera ? ['-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', '8'] : []), '-c:a', 'libopus', '-f', 'webm', '-y', sound]); const bytes = fs.readFileSync(sound);
   const db = new Database(); const jobs = new Jobs(); const server = http.createServer(); await new Promise((r) => { server.listen(0, '127.0.0.1', r); }); const { port } = server.address(); server.on('request', createApp({ db, jobs, token: KEY, port })); const base = `http://localhost:${port}`;
   const errors = []; const said = new VirtualConsole(); said.on('jsdomError', (e) => { if (!/Not implemented/.test(e.message)) errors.push(`${e.message} ${e.detail?.stack ?? ''}`.slice(0, 600)); }); said.on('error', (e) => errors.push(String(e).slice(0, 300))); const posts = [];
   const send = (w, p, o) => fetch(new URL(p, base), o?.body?.real ? { ...o, body: o.body.real } : o);

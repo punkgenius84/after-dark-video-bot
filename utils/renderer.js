@@ -47,3 +47,8 @@ export async function renderVideo({ painter, seconds, wav, output, mastered = fa
   await finished;
   onProgress(1);
 }
+
+// A picture that is finished already gets its sound. The picture is copied as it is.
+export async function joinSound({ video, wav, seconds, output, onProgress = () => {} }) {
+  onProgress(0); await ffmpeg(['-v', 'error', '-protocol_whitelist', 'file', '-i', video, '-i', wav, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '384k', '-ar', '48000', '-ac', '2', '-t', String(seconds), '-map_metadata', '-1', '-movflags', '+faststart', output]); onProgress(1);
+}

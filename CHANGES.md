@@ -1,5 +1,13 @@
 # What changed
 
+## 2.8
+- **Reaction videos.** A new tab on Make. Pick a video, and it plays while your camera records you. Stop it whenever you want to talk, and the finished video stops there too. The bot puts the two together.
+- **You pick your spot, so you don't cover what matters.** Drag yourself anywhere, stand next to the video or under it, fill the picture, or go away. You can move at any moment of the video, as often as you like.
+- **The video gets softer when you talk,** by itself. Or keep it low, or turn it off.
+- **Send a Short to X, TikTok, Instagram and other places.** By hand for X: the bot fills in the words and shows you the file, and you press Post. Or with one press through your own free Buffer account. That is off until you add a key in Setup.
+- **Nothing goes out by itself or twice.** You press Send for each Short. When an answer gets lost, the bot asks you to look and doesn't guess.
+- **Known limits.** A video on YouTube has to be a file first, because YouTube doesn't let programs download. Shorts can't be cut from a reaction yet. Only Shorts can be sent to other places. Sending through Buffer was tested with a stand-in, not with a real account.
+
 ## 2.7.1
 - **A new icon,** on the desktop, in the Start menu, on the bot's window and on its pages. The icons you have change by themselves the next time the bot starts.
 - **Setup says why a button is off.** While the bot makes a video or downloads something, "Add another channel", "Sign in again" and a few others there are off. Each one now says what it waits for, and comes on by itself.

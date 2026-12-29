@@ -141,7 +141,7 @@ async function picture(folder, original, as) {
 
 /* videos */
 // Like ffmpeg() but it says how far it is and can be stopped.
-function film(args, { seconds, onProgress, signal }) {
+export function film(args, { seconds, onProgress = () => {}, signal } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(env.ffmpeg, ['-hide_banner', '-nostdin', '-y', '-v', 'error', '-progress', 'pipe:1', ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal, killSignal: 'SIGKILL' }); let err = '';
     child.stdout.setEncoding('utf8').on('data', (t) => { const at = [...t.matchAll(/out_time_us=(\d+)/g)].at(-1); if (at) onProgress(seconds > 0 ? Math.min(0.99, Number(at[1]) / 1e6 / seconds) : null); }); child.stderr.on('data', (c) => { err = (err + c).slice(-4000); });

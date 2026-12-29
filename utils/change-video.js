@@ -17,6 +17,7 @@ import { mediaItem } from './media.js';
 import { withVoice } from './tts.js';
 import { loadList, saveList } from './ask/list.js';
 import { talkWords } from './ask/record.js';
+import { mainFile, mineFile, reactOf } from './react.js';
 
 const FILE = 'choices.json'; const EDITED = 'script-changed.md'; const read = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 export const choicesOf = (video) => read(path.join(video.folder, FILE));
@@ -27,12 +28,13 @@ const wordsFile = (v) => { const f = path.join(v.folder, 'script.md'); return fs
 export function aboutChange(v, { settings = loadSettings() } = {}) {
   const d = v.details ?? {}; const no = (text, more = {}) => ({ id: v.id, title: v.title, no: text, ...more });
   if (d.from) return no('This Short is cut out of a longer video. Open that one to cut it another way.', { open: d.from.id });
-  const plan = d.plan ?? read(path.join(v.folder, 'plan.json')); const made = choicesOf(v) ?? {}; const list = loadList(v.folder); const h = plan ?? d.how ?? d;
+  const react = reactOf(v.folder); const plan = d.plan ?? read(path.join(v.folder, 'plan.json')); const made = choicesOf(v) ?? {}; const list = loadList(v.folder); const h = plan ?? d.how ?? d;
   const heard = made.sound ?? plan?.sound; let sound; try { sound = soundFor(settings, heard); } catch { sound = soundFor(settings, { ...heard, music: 'auto' }); } // a song that was deleted
   const look = { format: h.format ?? made.format ?? settings.format, theme: isLook(h.theme) ? h.theme : settings.theme, voice: plan?.voice ?? made.voice ?? d.how?.voice ?? null, face: h.face && h.face !== 'off' ? h.face : 'off', footage: h.footage === 'off' || (h.footage === undefined && !d.footage) ? 'off' : 'on', sound };
   const base = { id: v.id, title: v.title, status: v.status, ...look, topic: made.topic ?? d.trend?.subject ?? '', take: made.take ?? '', pages: made.pages ?? [], length: made.length ?? null };
-  if (v.status === 'failed' && !list && !wordsFile(v)) return no(/recording/i.test(d.step ?? '') || d.step === 'Listening to you' ? 'It stopped before it had listened to all of your recording, so there is nothing to change yet. Pick the recording again.' : 'It stopped before there was anything to change. Start it again on Make.');
+  if (v.status === 'failed' && !list && !react && !wordsFile(v)) return no(/recording/i.test(d.step ?? '') || d.step === 'Listening to you' ? 'It stopped before it had listened to all of your recording, so there is nothing to change yet. Pick the recording again.' : 'It stopped before there was anything to change. Start it again on Make.');
   if (list) { if (list.kind !== 'typed' && !talkWords(v.folder)) return no('Your recording isn\'t in this video\'s folder any more. Pick the recording again.'); if (['approved', 'uploading', 'uploaded'].includes(v.status)) return no(v.status === 'approved' ? 'You approved this one. Press "Take my approval back" first, then change it.' : 'This one is made from your recording and it\'s on YouTube already, so it stays as it is. Record it again for a new one.'); if (!plan) return no('What this video was made with is gone, so it can\'t be changed any more.'); return { ...base, kind: 'talk', film: list.kind === 'video', typed: list.kind === 'typed', seconds: list.seconds ?? null }; }
+  if (react) { if (!fs.existsSync(mainFile(v.folder)) || !fs.existsSync(mineFile(v.folder))) return no('The two videos of this reaction aren\'t both in its folder any more. Make it again on Make.'); return { ...base, kind: 'react', format: react.format, title: v.title, react, seconds: react.me.seconds }; }
   const over = plan?.media?.over ?? made.media?.over; if (over) { const here = Boolean(over.id && mediaItem(over.id)); return { ...base, kind: 'over', over, gone: !here, script: made.script ?? null, title: over.title ?? v.title }; }
   const file = wordsFile(v); if (!file) return no('The script of this video is gone, so it can\'t be made again.'); const text = fs.readFileSync(file, 'utf8'); let script; try { script = parseScript(text, 'script.md'); } catch { return no('The script of this video can\'t be read any more.'); }
   const own = made.from === 'script' || (!made.from && v.written_by === 'you'); const there = made.script && fs.existsSync(path.join(paths.scripts, made.script)) ? made.script : null;

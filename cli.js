@@ -75,6 +75,8 @@ const HELP = `After Dark Video Bot
         --again                                   look for other ones
   node cli.js talk recording.m4a                  a recording or video of you, with "hey AI, show ..." said in it
   node cli.js asked ID                            make it, after you looked over what it heard
+  node cli.js react me.mp4 their-video.mp4        your recording and the video you react to, in one picture
+                                                  you start in the corner. The dashboard lets you place yourself
   node cli.js old-prices                          test the Bitcoin and Ethereum prices from before March 2024
   node cli.js spend ID 1.25                       say yes to a paid face, up to that many dollars
   npm start                                       dashboard, to watch, approve and upload
@@ -161,7 +163,7 @@ async function update(what, version, json) {
 // What to say when the second channel came back as the first.
 const SAME_AGAIN = 'If Google showed a list with your other channel on it, try once more and pick that one. If it never showed the other one, your Google project most likely lets in only the account that made it. Open "Google doesn\'t show my other channel" in Setup, under Your channel, for the way around it.';
 // The commands that make a video. Each is for one channel, so its name and last line are right.
-const MAKES = ['make', 'next', 'talk', 'asked', 'spend', 'opening', 'goon', 'shorts'];
+const MAKES = ['make', 'next', 'talk', 'asked', 'spend', 'opening', 'goon', 'shorts', 'react'];
 
 async function main() {
   const args = process.argv.slice(2); if (args[0] === 'my-voice' && args[1] === 'pitch') args.splice(2, 0, '--'); // so -2 is a number, not an option
@@ -202,13 +204,17 @@ async function main() {
   }
   const db = new Database();
   try {
-    if (MAKES.includes(command)) makeFor(command === 'make' || command === 'next' || command === 'talk' ? v.channel ?? madeFor(v.remake ? db.video(v.remake)?.folder ?? '' : v.script ? path.dirname(path.resolve(v.script)) : '') : madeFor(db.video(rest[0])?.folder ?? ''));
+    if (MAKES.includes(command)) makeFor(command === 'make' || command === 'next' || command === 'talk' || command === 'react' ? v.channel ?? madeFor(v.remake ? db.video(v.remake)?.folder ?? '' : v.script ? path.dirname(path.resolve(v.script)) : '') : madeFor(db.video(rest[0])?.folder ?? ''));
     clearStale(db); const publisher = new PublishingSchedulingAgent({ db }); const onProgress = progress(v.json); const id = rest[0];
     const choices = { length: oneOf('length', v.length, ANY_LENGTH), format: oneOf('format', v.format, ['wide', 'short']), theme: oneOf('theme', v.theme, [AUTO, ...LOOK_IDS]), ...(v.colors ? { colors: colorsFrom(v.colors) } : {}), voice: v.voice, face: oneOf('face', v.face, FACES), footage: oneOf('footage', v.footage, ['on', 'off']), factCheck: oneOf('fact-check', v['fact-check'], FACT_MODES), sound: soundFlags(v) }; withVoice(loadSettings(), v.voice);
     if (command === 'talk' || command === 'asked') {
       const { startTalk, goOn } = await import('./agents/talk-agent.js'); const { loadList, needsYou, sayAsk } = await import('./utils/ask/list.js'); if (command === 'talk' && !id) throw new UserError('Give me your recording: node cli.js talk "C:\\path\\to\\recording.m4a"'); if (command === 'asked' && !id) throw new UserError('Say which video: node cli.js asked VIDEO-ID');
       if (command === 'talk') { const video = await startTalk({ db, file: path.resolve(id), name: v.name ?? path.basename(id), title: v.title, ...choices, onProgress }); if (v.json) { console.log(`@@${JSON.stringify({ done: video.id })}`); return; } const list = loadList(video.folder); console.log(`\n${video.title}\n  id      ${video.id}`); for (const a of list.asks.filter((x) => x.state !== 'cut')) console.log(`  ${a.state === 'on' ? ' ' : a.state === 'maybe' ? '?' : '-'} "${a.text}"\n       ${sayAsk(a.want)}: ${a.got?.problem ?? a.got?.about ?? a.why ?? ''}`); const left = needsYou(list); console.log(left.length ? `\n${left.length} need you. Open the dashboard (npm start) to look them over.` : `\nTo make it: node cli.js asked ${video.id}`); return; }
       const video = await goOn({ db, id, onProgress }); if (v.json) console.log(`@@${JSON.stringify({ done: video.id })}`); else console.log(`\n${video.title}\n  video   ${path.join(video.folder, 'video.mp4')}\n\nWatch it, then approve it in the dashboard (npm start).`); return;
+    }
+    if (command === 'react') {
+      const { startReact } = await import('./agents/react-agent.js'); let plan; if (/\.json$/i.test(id ?? '')) { plan = JSON.parse(fs.readFileSync(id, 'utf8')); if (plan.take) plan.take = path.join(paths.data, 'talk', path.basename(plan.take)); } else { if (rest.length < 2) throw new UserError('Give me both: node cli.js react "C:\\path\\to\\me.mp4" "C:\\path\\to\\their-video.mp4"'); const { addMediaFile } = await import('./utils/media.js'); plan = { take: path.resolve(id), main: (await addMediaFile(path.resolve(rest[1]))).id, title: v.title, format: choices.format, theme: choices.theme, react: {} }; }
+      const video = await startReact({ db, ...plan, onProgress }); if (v.json) console.log(`@@${JSON.stringify({ done: video.id })}`); else console.log(`\n${video.title}\n  id      ${video.id}\n  video   ${path.join(video.folder, 'video.mp4')}\n\nWatch it, then approve it in the dashboard (npm start).`); return;
     }
     if (command === 'make' || command === 'next' || command === 'spend' || command === 'opening' || command === 'goon') {
       const video = command === 'goon' ? await goOnWith({ db, id, onProgress }) : command === 'opening' ? await pickOpening({ db, id, ...(v.say ? { own: { say: v.say, show: v.show } } : { n: Number(rest[1] ?? NaN) - 1 }), another: v.new === true, onProgress }) : command === 'spend' ? await carryOn({ db, id, dollars: Number(String(rest[1] ?? '').replace('$', '')), onProgress }) : command === 'next' ? await draftFromTopicList(db, { ...choices, onProgress }) : await makeVideo({ db, scriptFile: v.script, topic: v.topic, trend: v.trend === undefined ? undefined : { key: v.trend, subject: v.subject, orNext: v['or-next'] === true, way: oneOf('way', v.way, KINDS), not: v.not }, angle: v.angle, sourceUrls: v.source, openings: v['pick-opening'] === true, again: v.remake, ...choices, onProgress, ...await planFromFlags({ media: v.media, over: v['over-video'], script: v.script, title: v.title, fit: oneOf('fit', v.fit, ['fill', 'whole']), sound: oneOf('sound', v.sound, ['off', 'low', 'on']) }, onProgress) });
