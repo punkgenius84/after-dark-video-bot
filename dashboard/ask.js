@@ -32,7 +32,7 @@
   // What Make does while "My recording" is picked.
   function shown() { const on = talk() && !window.changeIt?.open(); if (on) { draw(); if (!can) look(); } return on; }
   const note = () => (rec ? 'It records now. Press Stop when you\'re done.' : sending ? 'Reading your recording. The button comes on when that\'s done.' : take ? take.video ? 'It keeps you on the screen, and puts what you ask for beside you.' : 'The scenes come from what you say.' : 'Record yourself or pick a file. You look over everything it adds before the video is made.');
-  const send = () => { const c = choices(); return api('/talk', { take: take?.take, title: take?.title, name: take?.name, format: c.format, theme: c.theme, footage: c.footage, sound: c.sound }).then((r) => { take = null; redo(); return r; }); };
+  const send = () => { const c = choices(); return api('/talk', { take: take?.take, title: take?.title, name: take?.name, format: c.format, theme: c.theme, footage: c.footage, sound: c.sound, channel: c.channel }).then((r) => { take = null; redo(); return r; }); };
 
   /* the list */
   const mark = (x) => { let h = 7; for (const c of JSON.stringify(x)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h.toString(36); };

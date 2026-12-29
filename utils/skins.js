@@ -1,14 +1,16 @@
 // The skins of these pages (not of the videos). The list is dashboard/skins/skins.json.
 import fs from 'node:fs'; import path from 'node:path'; import express from 'express';
-import { loadSettings, saveSettings, paths } from './config.js'; import { UserError } from './logger.js';
+import { loadSettings, saveSettings, paths } from './config.js';
+import { markOf } from './desktop-icon.js'; import { UserError } from './logger.js';
 
 const dir = () => path.join(paths.root, 'dashboard', 'skins');
 const { first, categories } = JSON.parse(fs.readFileSync(path.join(dir(), 'skins.json'), 'utf8'));
 const IDS = new Set(categories.flatMap((c) => c.skins.map((s) => s.id)));
 export const FIRST_SKIN = first;
 export const realSkin = (id) => (IDS.has(id) ? id : first); // a skin that is gone, or a typing mistake in the file
+// Also names the icon by its content, so a browser that kept an older one asks again.
 // Fills in <html data-cat="{{CAT}}" data-skin="{{SKIN}}">, so the page never flashes another color first.
-export function dressed(html, id = loadSettings().skin) { const skin = realSkin(id); return html.replaceAll('{{SKIN}}', skin).replaceAll('{{CAT}}', skin.replace(/-\d+$/, '')); }
+export function dressed(html, id = loadSettings().skin) { const skin = realSkin(id); return html.replaceAll('{{SKIN}}', skin).replaceAll('{{ICON}}', markOf()).replaceAll('{{CAT}}', skin.replace(/-\d+$/, '')); }
 
 export function skinFiles() {
   const r = express.Router(); const send = (where, name, ok, res) => { const file = path.join(dir(), where, name); if (!ok.test(name) || !fs.existsSync(file)) throw new UserError('No such file.', 'not_found'); res.set('Cache-Control', 'no-cache'); res.sendFile(file); };

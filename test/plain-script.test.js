@@ -70,3 +70,18 @@ test('over the page: it is listed, shown in parts, changed, pasted, and the file
 test('a .txt file becomes a real video, and its script can be changed later', async () => {
   const db = new Database(':memory:'); fs.writeFileSync(at('short.txt'), Buffer.from('\uFEFFTwo locks\n\nScene 1\nA second lock slows a thief down.\n\nLock the back door too, every night.', 'utf16le')); const v = await makeVideo({ db, scriptFile: at('short.txt'), theme: 'circuit', format: 'short', speakWith: tone }); const folder = db.video(v.id).folder; assert.ok(fs.existsSync(path.join(folder, 'video.mp4'))); const kept = parseScript(fs.readFileSync(path.join(folder, 'script.md'), 'utf8')); assert.equal(kept.title, 'Two locks'); assert.equal(say(kept), 'A second lock slows a thief down. Lock the back door too, every night.');
 });
+
+test('short lines under each other are said one by one, and a broken off line stays whole', () => {
+  const said = (t) => plainScript(`A title\n\n${t}`, 'a.txt').script.scenes.map((s) => s.narration).join(' ');
+  assert.equal(said('Locate the hole\nPress for five seconds\nRe-pair if needed'), 'Locate the hole. Press for five seconds. Re-pair if needed.');
+  assert.equal(said('This line was broken by a mail program right before the word that is a name,\nBoston, and it goes on about the bridge that stood there for all those years\nEighty was made.'), 'This line was broken by a mail program right before the word that is a name, Boston, and it goes on about the bridge that stood there for all those years Eighty was made.');
+  assert.equal(said('We went to see the\nBronx today\nand came home.'), 'We went to see the Bronx today and came home.'); assert.equal(said('First:\nOpen it\nClose it!\nWait'), 'First: Open it. Close it! Wait.');
+});
+
+test('a script pasted in any of the usual ways gets a title, sentences and nothing that isn\'t meant for the voice', () => {
+  const of = (t) => { const { script } = plainScript(t, 'my script.txt'); return [script.title, script.scenes.map((s) => s.narration).join(' ')]; }; const SINK = 'Turn the water off. Put a bucket under it. Loosen the big nut.';
+  for (const t of ['Fix a sink\n\nTurn the water off\nPut a bucket under it\nLoosen the big nut', 'Fix a sink\r\n\r\nTurn the water off\r\nPut a bucket under it\r\nLoosen the big nut', 'Fix a sink\n\n1) Turn the water off\n2) Put a bucket under it\n3) Loosen the big nut', 'Fix a sink\n\n\u2022 Turn the water off\n\u2022 Put a bucket under it\n\u2022 Loosen the big nut', 'Fix a sink\n\n\u2705 Turn the water off\n\u2705 Put a bucket under it\n\ud83d\udd27 Loosen the big nut', 'Fix a sink\n\n\tTurn the water off  \n\t Put a bucket under it\n\n\n\nLoosen the big nut']) assert.deepEqual(of(t), ['Fix a sink', SINK], t);
+  assert.deepEqual(of('Pair the earbuds\nOpen the case\nHold the button'), ['Pair the earbuds', 'Pair the earbuds. Open the case. Hold the button.']); assert.deepEqual(of('Is your sink slow?\nHere is why\nHair\nGrease'), ['Is your sink slow', 'Is your sink slow? Here is why. Hair. Grease.']);
+  assert.equal(of('so today we fix a sink\nfirst turn the water off\nthen put a bucket under it\nand loosen the nut')[1], 'so today we fix a sink. first turn the water off. then put a bucket under it and loosen the nut.');
+  assert.deepEqual(of('Sure! Here\'s a script for your video:\n\n**Title: Fix a sink**\n\n**[Intro]**\nYour sink is slow.\n\n**Outro**\nThanks for watching.'), ['Fix a sink', 'Your sink is slow. Thanks for watching.']);
+});

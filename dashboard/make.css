@@ -55,5 +55,5 @@ main:has(#page-make:not([hidden])) { padding-top: 10px; } .desk { grid-template-
 .split-edit li { display: grid; gap: 6px; } .split-edit .row { flex-wrap: nowrap; } .split-edit input { flex: 1; min-width: 0; font-weight: 600; } .split-edit .join { flex: none; } .split-edit textarea { width: 100%; }
 .split-left summary { cursor: pointer; color: var(--on); } .split-left ul { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; color: var(--steel); font-size: 14px; } .split-left b { color: var(--silver); font-weight: 500; }
 /* why a button is off */
-.holding { text-align: center; } #take-wait { text-align: left; } .holding, .busy-line { margin: 0; color: var(--gold); font-size: 14px; line-height: 1.45; } .holding:empty, .busy-line[hidden] { display: none; } .busy-line { padding: 9px 24px; border-bottom: 1px solid var(--edge); }
+.holding { text-align: center; } .station .holding { text-align: left; } .holding, .busy-line { margin: 0; color: var(--gold); font-size: 14px; line-height: 1.45; } .holding:empty, .busy-line[hidden] { display: none; } .busy-line { padding: 9px 24px; border-bottom: 1px solid var(--edge); }
 .send.for-trends > #go-wait { margin-top: -4px; }

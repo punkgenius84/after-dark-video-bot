@@ -115,6 +115,9 @@ export const DEFAULT_SETTINGS = {
   updateCheck: true,
   discordPosts: false,
   discordName: '',
+  // With several YouTube channels: what the others have in place of the four above, by the channel's id.
+  perChannel: {},
+  topChannel: '',
   agreedPolicy: '',
   agreedAt: '',
   // Pictures of the real source page: 'official' is US federal sites, 'off' is a quote every time. Sites you add yourself go in pageSites, like ["example.com"].
@@ -124,12 +127,17 @@ export const DEFAULT_SETTINGS = {
 
 const settingsFile = () => path.join(paths.config, 'settings.json');
 
-export function loadSettings() {
+// While one video is being made for a channel, that channel's own name, last line and usual answers
+// stand in for the first one's. They are never written down in its place.
+let forOne = null;
+export const useFor = (own) => { forOne = own; };
+export const loadSettings = (own = forOne) => ({ ...saved(), ...own });
+function saved() {
   try {
-    const saved = JSON.parse(fs.readFileSync(settingsFile(), 'utf8'));
+    const had = JSON.parse(fs.readFileSync(settingsFile(), 'utf8'));
     // Up to 2.4 there were three looks and no way to let the bot pick, so a look saved back then wasn't a no to that.
-    if (saved.footage === undefined && ['terminal', 'ink', 'paper'].includes(saved.theme)) saved.theme = DEFAULT_SETTINGS.theme;
-    return { ...DEFAULT_SETTINGS, ...saved };
+    if (had.footage === undefined && ['terminal', 'ink', 'paper'].includes(had.theme)) had.theme = DEFAULT_SETTINGS.theme;
+    return { ...DEFAULT_SETTINGS, ...had };
   } catch (error) {
     if (error.code === 'ENOENT') return { ...DEFAULT_SETTINGS };
     throw new Error(`config/settings.json can't be read: ${error.message}`);
@@ -137,7 +145,7 @@ export function loadSettings() {
 }
 
 export function saveSettings(changes) {
-  const next = { ...loadSettings(), ...changes };
+  const next = { ...saved(), ...changes };
   writeJsonFile(settingsFile(), next);
   return next;
 }

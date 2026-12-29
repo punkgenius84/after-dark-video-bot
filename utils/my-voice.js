@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { soundsSame } from './sound-alikes.js';
 import { createRequire } from 'node:module';
 import { loadSettings, paths, writeJsonFile } from './config.js';
 import { ffmpeg } from './ffmpeg.js';
@@ -178,30 +179,51 @@ function namesHeard(meant, a, b) {
   a.forEach((w, i) => { if (!names.has(w) || out.includes(w)) return; let best = null; for (let n = 1; n <= 3; n += 1) for (let j = Math.max(0, i - 2); j <= Math.min(out.length - n, i + 2); j += 1) { const span = out.slice(j, j + n); if (span.some((x) => NUMBER.test(x) || a.includes(x)) || !alike(w, span.join(''))) continue; const far = steps(w, span.join('')); if (!best || far < best.far) best = { far, j, n }; } if (best) { out = [...out.slice(0, best.j), w, ...out.slice(best.j + best.n)]; any = true; } }); return { words: out, any };
 }
 
+// The same for words that sound exactly alike, like "hole" and "whole", and for one word written as two
+// or the other way round, like "re-pair" and "repair". A word that is only close is still wrong.
+function twinsHeard(a, said) {
+  let out = [...said]; let any = false; const times = (w, x) => w.reduce((n, y) => n + (y === x ? 1 : 0), 0); const spare = (x) => times(out, x) > times(a, x);
+  for (let i = 0; i < a.length; i += 1) {
+    if (times(out, a[i]) >= times(a, a[i])) continue; const at = [i, i - 1, i + 1, i - 2, i + 2].find((j) => j >= 0 && j < out.length && spare(out[j]) && soundsSame(a[i], out[j]));
+    if (at !== undefined) { out[at] = a[i]; any = true; continue; }
+    const two = [i, i - 1, i + 1, i - 2, i + 2].find((j) => j >= 0 && j + 1 < out.length && out[j] + out[j + 1] === a[i]); if (two !== undefined) { out.splice(two, 2, a[i]); continue; }
+    if (i + 1 < a.length) { const one = [i, i - 1, i + 1, i - 2, i + 2].find((j) => j >= 0 && j < out.length && out[j] === a[i] + a[i + 1] && !NUMBER.test(a[i]) && !NUMBER.test(a[i + 1])); if (one !== undefined) out.splice(one, 1, a[i], a[i + 1]); }
+  } return { words: out, any };
+}
+
 // One small word turns a line around: "likely" for "unlikely", or a "not" that went missing. However few
 // words are wrong, that is never good enough. "No" and "know" sound the same, so those are let through.
 const NOT = /^(?:not|no|never|none|nothing|nobody|neither|cannot|without|(?:ca|wo|do|is|are|was|were|does|did|has|have|had|could|should|would|must|need|ai)nt)$/; const UN = /^(?:un|in|im|il|ir|dis|non)(?=[a-z]{4})/;
-const SIDES = [['more', 'less'], ['up', 'down'], ['higher', 'lower'], ['high', 'low'], ['rise', 'fall'], ['rises', 'falls'], ['rose', 'fell'], ['buy', 'sell'], ['bought', 'sold'], ['before', 'after'], ['above', 'below'], ['over', 'under'], ['increase', 'decrease'], ['increased', 'decreased'], ['gain', 'loss'], ['win', 'lose'], ['won', 'lost'], ['true', 'false'], ['good', 'bad'], ['with', 'without'], ['always', 'never'], ['can', 'cant'], ['will', 'wont']];
+const SIDES = [['more', 'less'], ['up', 'down'], ['higher', 'lower'], ['high', 'low'], ['rise', 'fall'], ['rises', 'falls'], ['rose', 'fell'], ['buy', 'sell'], ['bought', 'sold'], ['before', 'after'], ['above', 'below'], ['over', 'under'], ['increase', 'decrease'], ['increased', 'decreased'], ['gain', 'loss'], ['win', 'lose'], ['won', 'lost'], ['true', 'false'], ['good', 'bad'], ['with', 'without'], ['always', 'never'], ['can', 'cant'], ['will', 'wont'], ['on', 'off'], ['start', 'stop'], ['starts', 'stops'], ['started', 'stopped'], ['left', 'right'], ['early', 'late'], ['earlier', 'later'], ['sooner', 'later'], ['first', 'last'], ['open', 'close'], ['open', 'shut'], ['opened', 'closed'], ['in', 'out'], ['inside', 'outside'], ['all', 'none'], ['all', 'half'], ['everybody', 'nobody'], ['everyone', 'nobody'], ['somebody', 'nobody'], ['cheap', 'expensive'], ['hot', 'cold'], ['push', 'pull'], ['tighten', 'loosen'], ['safe', 'unsafe'], ['legal', 'illegal'], ['fast', 'slow'], ['faster', 'slower'], ['big', 'small'], ['best', 'worst'], ['better', 'worse'], ['most', 'least'], ['gains', 'losses'], ['profit', 'loss'], ['add', 'remove'], ['front', 'back'], ['top', 'bottom'], ['old', 'new'], ['yes', 'no']];
 export function turnedAround(a, b) {
   const many = (w, x) => w.filter((y) => y === x).length; const sounds = Math.max(0, many(b, 'know') - many(a, 'know')) - Math.max(0, many(a, 'know') - many(b, 'know')); if (a.filter((w) => NOT.test(w)).length !== b.filter((w) => NOT.test(w)).length + sounds) return true;
   const only = (x, y) => x.filter((w) => !y.includes(w)); const [gone, came] = [only(a, b), only(b, a)]; const bare = (w) => w.replace(UN, '');
   return gone.some((w) => came.some((x) => (bare(w) === x || bare(x) === w) || SIDES.some(([s, t]) => (w === s && x === t) || (w === t && x === s))));
 }
 
-// What was heard against what was meant. A wrong figure always fails. named: a name was only heard alike.
+// What was heard against what was meant. A wrong figure always fails. named: a name, or a word with a twin, was only heard alike.
 export function compare(meant, heard) {
-  const a = plain(meant); const { words: b, any } = namesHeard(meant, a, plain(heard)); let row = b.map((_, j) => j + 1); row.unshift(0);
+  const a = plain(meant); const n = namesHeard(meant, a, plain(heard)); const t = twinsHeard(a, n.words); const b = t.words; const any = n.any || t.any; let row = b.map((_, j) => j + 1); row.unshift(0);
   for (let i = 1; i <= a.length; i += 1) { const next = [i]; for (let j = 1; j <= b.length; j += 1) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = next; }
   const same = a.join('') === b.join(''); // Run together, so "phone call" and "phonecall" or "X R P" and "XRP" are the same.
   const wrong = same ? 0 : row[b.length] / Math.max(1, a.length); const figures = (w) => w.filter((x) => NUMBER.test(x)).join(' ');
   return { wrong, ...(!same && turnedAround(a, b) ? { turned: true } : {}), figuresMatch: figures(a) === figures(b), ...(any ? { named: true, first: b[0] } : {}) };
 }
 
+// The same thing heard in try after try points at the listener, not at the voice. It is good enough to go
+// on when every word that differs sounds nearly like the one that was meant and none is missing. The
+// line is listed for the owner then. A figure or a word that turns the line around never gets here.
+export function likelyMisheard(meant, heard) {
+  const a = plain(meant); const b = twinsHeard(a, namesHeard(meant, a, plain(heard)).words).words; if (a.length !== b.length) return false; const off = a.flatMap((w, i) => (w === b[i] ? [] : [[w, b[i]]]));
+  return off.length <= Math.max(1, Math.floor(a.length / 3)) && off.every(([w, x]) => { const [p, q] = [bones(w), bones(x)]; return !NUMBER.test(w) && !NUMBER.test(x) && steps(p, q) <= 1 && steps(w, x) <= Math.max(2, Math.ceil(w.length / 2)) && p[0] === q[0]; });
+}
+const SAME_AGAIN = 6; // of the ten tries
+
 export function speakAsMe(text, { say, hear } = {}) {
   const words = sayNumbers(text); const count = words.split(' ').length; const e = say ? null : load();
   const speak = say ?? ((t, seed) => Int16Array.from(e.copier.generate({ text: t, generationConfig: new e.sherpa.GenerationConfig({ speed: 1, referenceAudio: e.reference, referenceSampleRate: RATE, numSteps: 5, extra: { max_reference_audio_len: USED_SECONDS + 5, seed } }) }).samples, (v) => Math.max(-1, Math.min(1, v)) * 32767));
   const listen = hear ?? ((samples) => { const s = e.listener.createStream(); s.acceptWaveform({ sampleRate: 16000, samples: to16k(samples) }); e.listener.decode(s); return e.listener.getResult(s).text; });
-  const first = plain(text)[0]; const lead = plain(LEAD).join(''); let best = null; let near = null; let last = null; let whole = '';
+  const first = plain(text)[0]; const lead = plain(LEAD).join(''); let best = null; let near = null; let last = null; let whole = ''; const again = new Map(); let now = -1;
   const check = (cut) => {
     const samples = trimSilence(cut, RATE); const seconds = samples.length / RATE;
     if (seconds < count / 6 || seconds > count * 0.9 + 2) return null; // cut off, or rambling on
@@ -209,23 +231,27 @@ export function speakAsMe(text, { say, hear } = {}) {
     // An extra or missing first word is the usual fault, so it always counts.
     return { samples, heard, named, starts: at0 === first, wrong: at0 === first ? wrong : Math.max(wrong, 0.1) };
   };
+  // Once for each try, and only for a cut at a clear place.
+  const tally = (cut) => { if (!cut) return; const key = plain(cut.heard).join(' '); const had = again.get(key); if (!had) again.set(key, { n: 1, now, cut: { ...cut, named: true } }); else if (had.now !== now) { had.n += 1; had.now = now; } };
   for (let n = 0; n < TRIES && !(best?.wrong <= 0.05); n += 1) {
+    now = n;
     // Dots make it pause more often than a full stop. The first tries are always the
     // same ones, the later ones differ, so pressing Make again is a new chance.
     const take = speak(`${LEAD}${n % 3 === 2 ? '.' : '...'} ${words}`, n < 4 ? 42 + n * 101 : 1000 + Math.floor(Math.random() * 1e6)); const pauses = pausesIn(take);
     // Latest first: the shortest cut that is still heard whole has no leftover in front.
-    for (const { at: start } of pauses.filter((p) => p.long).reverse()) { const cut = check(take.slice(start)); if (cut && (!best || cut.wrong < best.wrong)) best = cut; if (best?.wrong <= 0.05) break; }
+    for (const { at: start } of pauses.filter((p) => p.long).reverse()) { const cut = check(take.slice(start)); tally(cut); if (cut && (!best || cut.wrong < best.wrong)) best = cut; if (best?.wrong <= 0.05) break; }
     if (best?.wrong <= 0.05 || pauses.some((p) => p.long)) continue;
     // No clear pause. A short gap counts only when the warm-up is heard whole before it
     // and the line whole after it, and no other gap fits as well. If two do, one of them
     // is inside a word or after the first one, and there is no telling which.
     const fits = []; const almost = []; for (const { at: start } of pauses) { if (plain(listen(take.slice(0, start))).join('') !== lead) continue; const cut = check(take.slice(start)); if (cut?.wrong <= 0.05) fits.push(cut); else if (cut?.starts) almost.push(cut); }
     // Starts with the right word and differs by a word or so: good enough when no try does better.
-    if (!fits.length && almost.length === 1 && almost[0].wrong < (near?.wrong ?? 0.25)) [near] = almost;
+    if (!fits.length && almost.length === 1) tally(almost[0]); if (!fits.length && almost.length === 1 && almost[0].wrong < (near?.wrong ?? 0.25)) [near] = almost;
     if (fits.length === 1) [best] = fits; else if (!last || !best) whole = listen(take);
   }
   // Names the recognizer can't spell cost a word or so. More than that is a misreading.
   if (best && best.wrong <= 0.25) return best; if (near) return near;
+  const often = [...again.values()].sort((x, y) => y.n - x.n)[0]; if (often?.n >= SAME_AGAIN && likelyMisheard(text, often.cut.heard)) return often.cut;
   const both = plain(whole).join(''); const ranOn = both.startsWith(lead) && compare(text, plain(whole).slice(plain(LEAD).length).join(' ')).wrong <= 0.05;
   throw new UserError(ranOn ? `Your copied voice said this line right, but ran its warm-up words into it ${TRIES} times, so there was no clean place to cut: "${text}". The words are fine. Press Make this video again, and it carries on from this line with new tries. If it keeps happening, record your voice again with a short pause between sentences.`
     : `Your copied voice didn't say this line right in ${TRIES} tries: "${text}" (last heard: "${last ?? (whole || 'nothing usable')}"). Reword the line, or pick another voice.`, 'misread');

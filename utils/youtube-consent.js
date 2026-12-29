@@ -4,7 +4,8 @@ import express from 'express';
 import { forgetNumbers } from './channel.js';
 import { aboutChannels, changeChannel, channels, dropAll, dropChannel, FIRST, fillIn, makeMain, nameOf, tokensOf, whoAmI } from './channels.js';
 import { loadSettings, saveSettings } from './config.js';
-import { getAuth, hasEnded } from './youtube-auth.js';
+import { afterRemoval, ownNow } from './made-for.js';
+import { getAuth, hasEnded, tidyClients } from './youtube-auth.js';
 import { Logger, UserError } from './logger.js';
 
 const log = new Logger('youtube'); export const POLICY = '2026-12-29'; // change it when PRIVACY.md changes in a way people have to agree to again
@@ -48,14 +49,14 @@ async function endAtGoogle(c, fetchImpl) {
 // Ends every permission at Google, then deletes the sign-ins and what YouTube told the bot.
 export async function disconnect({ db, fetchImpl = fetch }) {
   const list = channels(); let ended = list.length > 0; for (const c of list) if (!(await endAtGoogle(c, fetchImpl))) ended = false;
-  dropAll(); forgetNumbers(db, { list: [] }); forgetTrends(db);
+  dropAll(); tidyClients(); saveSettings({ perChannel: {}, topChannel: '' }); forgetNumbers(db, { list: [] }); forgetTrends(db);
   saveSettings({ agreedPolicy: '', discordPosts: false, signInLostAt: '' }); log.ok('Disconnected from YouTube.'); return { ended };
 }
 // Takes one channel off and keeps the others. Google can end a permission for the whole account it
 // belongs to, so a second channel under the same account may go with it. The others are asked right after.
 export async function removeChannel({ db, id, fetchImpl = fetch, ask = askGoogle }) {
   const list = channels(); const c = list.find((x) => x.id && x.id === id); if (!c) throw new UserError('That channel isn\'t signed in here anymore. Reload the page.', 'not_found'); if (list.length === 1) return { ...await disconnect({ db, fetchImpl }), lost: [] };
-  const ended = await endAtGoogle(c, fetchImpl); dropChannel(c); forgetNumbers(db); if (c.main) forgetTrends(db); log.ok(`${nameOf(c)} is taken off.`);
+  const ended = await endAtGoogle(c, fetchImpl); const own = ownNow(); dropChannel(c); afterRemoval(c, own); tidyClients(); forgetNumbers(db); if (c.main) forgetTrends(db); log.ok(`${nameOf(c)} is taken off.`);
   const lost = []; for (const x of channels()) try { await ask(x); } catch (error) { if (hasEnded(error)) { changeChannel(x.file, { lostAt: new Date().toISOString() }); lost.push(nameOf(x)); } }
   return { ended, lost };
 }

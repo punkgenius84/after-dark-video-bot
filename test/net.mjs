@@ -1,0 +1,40 @@
+// Loaded before the bot in the walk tests (node --import). It takes the place of the internet: the AI
+// writer, the news, a page to read, Google's sign-in and YouTube. Everything it answers is made up, and
+// nothing that isn't on this PC is ever asked. What was asked is written to NET_LOG.
+import fs from 'node:fs';
+import dns from 'node:dns';
+import { registerHooks, syncBuiltinESMExports } from 'node:module';
+
+const away = [{ address: '93.184.216.34', family: 4 }]; const here = /^(?:localhost|[\d.:]+)$/; const look = dns.promises.lookup; dns.promises.lookup = async (name, o) => (here.test(name) ? look(name, o) : o?.all ? away : away[0]); syncBuiltinESMExports();
+
+const real = globalThis.fetch; const note = (x) => fs.appendFileSync(process.env.NET_LOG, `${JSON.stringify(x)}\n`); const what = () => { try { return JSON.parse(fs.readFileSync(process.env.NET_SAYS, 'utf8')); } catch { return {}; } };
+registerHooks({ resolve: (name, about, next) => (name === 'node-fetch' ? { url: 'data:text/javascript,export default (...a) => globalThis.fetch(...a)', shortCircuit: true } : next(name, about)) });
+const PAGE = `The Harbor Post, June 3. The bakery on Pier Street threw out its scale. Owner Ada Finch says the dough "tells you when it's ready" by pulling away from the bowl. In 2024 the bakery sold 41,000 loaves from one oven. Two older bakers quit over it. ${'The street smells of bread before six. '.repeat(8)}`;
+const scene = (kind, heading, narration, more = {}) => ({ kind, heading, narration, icon: '', items: [], marks: [], big: '', label: '', columns: [], ...more });
+const SCRIPT = { needsPage: false, title: 'The bakery that threw out its scale', description: 'What the dough says.', tags: ['bread'], thumbnail: 'No scale', openings: [], scenes: [scene('title', 'No scale', 'This bakery threw out its scale. Two older bakers quit over it.'), scene('statement', 'The bowl', 'The dough pulls away from the bowl, and Ada Finch turns the oven on. In 2024 that one oven sold 41,000 loaves.')] };
+const PLAN = { needsPage: false, viewer: 'Somebody whose bread comes out flat', point: 'A bakery sold more bread after it stopped weighing the dough.', opening: 'This bakery threw out its scale.', turn: 'Two bakers quit.', payoff: 'Watch the bowl.', beats: ['The scale goes', 'The dough pulls away', 'The oven'], view: 0, story: true, strength: 8, why: 'It turns.', facts: [{ say: 'The scale went out', source: 1, words: 'The bakery on Pier Street threw out its scale' }, { say: 'It sold 41,000 loaves', source: 1, words: 'the bakery sold 41,000 loaves from one oven' }, { say: 'Two bakers quit', source: 1, words: 'Two older bakers quit over it.' }] };
+// Something of the right shape for a question nobody wrote an answer for.
+function shape(s, key = '') { const t = Array.isArray(s?.type) ? s.type[0] : s?.type; if (s?.enum) return s.enum[0]; if (s?.anyOf) return shape(s.anyOf[0], key); if (t === 'object') return Object.fromEntries(Object.entries(s.properties ?? {}).map(([k, v]) => [k, shape(v, k)])); if (t === 'array') return []; if (t === 'integer' || t === 'number') return s.minimum ?? 0; if (t === 'boolean') return false; return ''; }
+function writes(prompt, schema) {
+  if (prompt.startsWith('Plan a narrated')) return PLAN; if (prompt.startsWith('Write a script') || prompt.startsWith('You are the toughest')) return SCRIPT;
+  const lines = /LINES[^\n]*:\n(\[[\s\S]*\])\s*$/.exec(prompt); if (schema?.properties?.lines && lines) return { lines: JSON.parse(lines[1]).map((l) => ({ ...l, text: `Esto es ${l.n ?? ''}` })) };
+  if (prompt.includes('GROUPS (data):')) return { subjects: JSON.parse(prompt.split('GROUPS (data):')[1]).map(({ n }) => ({ n, subject: ['Why a bakery threw out its scale', 'What an old oven does right', 'How bread tells you it is ready'][n % 3], takes: ['Watch the bowl.', 'Ask the baker.'], fits: 3, kind: 'story', energy: 'steady', claim: false, words: 'Calm' })) };
+  return shape(schema);
+}
+const channel = (id) => ({ id, snippet: { title: { 'UC-first-one': 'First One', 'UC-second-one': 'Second One' }[id] ?? id, customUrl: `@${id.split('-')[1]}` }, statistics: { subscriberCount: '1200' }, brandingSettings: { channel: { keywords: 'bread baking' } }, contentDetails: { relatedPlaylists: { uploads: 'UU1' } } });
+const video = (n) => ({ id: `stand-in-${String(n).padStart(2, '0')}`, snippet: { title: ['This bakery threw out its scale', 'Old ovens beat new ones', 'Bread tells you when it is ready'][n % 3], channelId: `c${n}`, channelTitle: `Baker ${n}`, publishedAt: new Date(Date.now() - (n + 2) * 3600000).toISOString(), liveBroadcastContent: 'none', defaultAudioLanguage: 'en' }, statistics: { viewCount: String(90000 - n * 1000), likeCount: '5', commentCount: '2' }, contentDetails: { duration: 'PT4M' }, status: { privacyStatus: 'private', uploadStatus: 'processed' }, processingDetails: { processingStatus: 'succeeded' } });
+const json = (x, more) => Response.json(x, more);
+globalThis.fetch = async (to, o = {}) => {
+  const u = new URL(typeof to === 'string' || to instanceof URL ? to : to.url); if (['localhost', '127.0.0.1'].includes(u.hostname)) return real(to, o); const auth = new Headers(o.headers ?? to.headers).get('authorization') ?? ''; const say = what(); note({ at: Date.now(), to: u.origin + u.pathname, method: o.method ?? 'GET', auth });
+  if (o.body?.pipe || o.body?.getReader) { try { for await (const _ of o.body) { /* read to its end */ } } catch { /* it was cut */ } } if (say.offline) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } });
+  if (u.hostname === 'generativelanguage.googleapis.com') { if (say.gemini) return json({ error: { message: 'made up' } }, { status: say.gemini }); if (!/generateContent/.test(u.pathname)) return json({ models: [] }); const b = JSON.parse(o.body); const prompt = b.contents[0].parts.at(-1).text; note({ asked: prompt.slice(0, 200) }); return json({ candidates: [{ content: { parts: [{ text: JSON.stringify(writes(prompt, b.generationConfig?.responseJsonSchema)) }] } }] }); }
+  if (u.hostname === 'api.gdeltproject.org') return json({ articles: [{ url: 'https://post.example/bread', title: 'The bakery that threw out its scale', domain: 'post.example', language: 'English', seendate: '20261228T120000Z' }] });
+  if (u.hostname === 'post.example') return new Response(`<html><head><title>The bakery that threw out its scale</title></head><body><article><p>${PAGE}</p></article></body></html>`, { headers: { 'content-type': 'text/html' } }); if (u.hostname === 'hn.algolia.com') return json({ hits: [] }); if (u.hostname === 'trends.google.com') return new Response('<rss></rss>');
+  if (u.hostname === 'oauth2.googleapis.com') { if (/revoke/.test(u.pathname)) return json({}); const id = say.channel ?? 'UC-first-one'; return json({ access_token: `T-${id}`, refresh_token: `R-${id}`, expires_in: 3600, token_type: 'Bearer', scope: 'https://www.googleapis.com/auth/youtube.force-ssl https://www.googleapis.com/auth/yt-analytics.readonly' }); }
+  if (/(^|\.)googleapis\.com$/.test(u.hostname) && /youtube/i.test(u.pathname + u.hostname)) {
+    const me = auth.replace(/^Bearer T-/, ''); if (u.pathname.startsWith('/upload/youtube/v3/videos')) return o.method === 'POST' ? new Response(null, { status: 200, headers: { location: 'https://upload.googleapis.com/youtube/session' } }) : json(video(1));
+    if (u.pathname.startsWith('/youtube/session')) return json({ ...video(1), id: 'made-up-id1' }); if (/thumbnails|captions/.test(u.pathname)) return json({ id: 'x', items: [] }); if (/\/channels$/.test(u.pathname)) return json({ items: u.searchParams.get('mine') ? [channel(me)] : (u.searchParams.getAll('id').join(',').split(',')).map(channel) });
+    if (/\/search$/.test(u.pathname)) return json({ items: [0, 1, 2, 3, 4, 5].map((n) => ({ id: { videoId: video(n).id } })) }); if (/\/videos$/.test(u.pathname)) return json({ items: u.searchParams.getAll('id').join(',').split(',').map((id) => ({ ...video(Number(id.slice(-2)) || 1), id })) }); return json({ items: [] });
+  }
+  return new Response('gone', { status: 404 });
+};

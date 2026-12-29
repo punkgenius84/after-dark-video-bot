@@ -106,11 +106,12 @@
       'YouTube lets the bot upload and find trends. In [Setup](#setup/youtube), follow the steps from top to bottom. It takes about ten minutes, once.'],
     more: 'The keys stay on this PC. Never show them to anybody or paste them in a chat.' },
     { id: 'channels', title: 'Use more than one YouTube channel', needs: 'Needs YouTube connected', steps: [
-      'In [Setup](#setup/youtube), press **Add another channel**. Google\'s page opens. Pick the other channel there and tick both boxes.',
-      'Your channels are listed in Setup by name and picture. One is the main one. It\'s already picked when you approve a video, and Trends uses its sign-in. Press **Make it the main one** on another to change that.',
-      'When you approve a video, pick the channel it goes to. The button says the name. To send it to another channel after that, press **Take my approval back** and approve it again.',
+      'At the top of [Setup](#setup/channel), press **Add another channel**. Google\'s page opens. Pick the other channel there and tick both boxes.',
+      'Your channels are listed there by name and picture. Press **Its name and last line** to give each one its own name, last line and usual answers.',
+      'One is the main one. It\'s already picked on Make and when you approve a video, and Trends uses its sign-in. Press **Make it the main one** on another to change that.',
+      'Pick the channel on Make, so its name and last line are in the video. It\'s picked already when you approve. The approve button says the name. To send it to another channel after that, press **Take my approval back** and approve it again.',
       '**Take it off** removes one channel and keeps the others.'],
-    more: 'A video never goes to another channel by itself. If its channel is signed out, it waits. All your channels share the 100 uploads and 100 searches a day that Google gives your project. If you set up the sign-in for personal use, Google lets in only the account that made it, so your other channels have to be under that same Google account. For channels under different accounts, the guide says how.' },
+    more: 'A video never goes to another channel by itself. If its channel is signed out, it waits. All your channels share the 100 uploads and 100 searches a day that Google gives your project. If Google gives you the same channel again, or never shows the other one, open **Google doesn\'t show my other channel** at the top of Setup. It has the steps.' },
   ];
   const TROUBLE = [
 ['The page says the bot isn\'t running', 'It was quit, or its black window was closed. Double-click the icon on your desktop.'],

@@ -15,6 +15,8 @@ import { alike, KINDS, plainName, wordsOf } from './trend-names.js';
 import { bestFirst, checkPages, checkSubject, listTrends } from './trends.js';
 import { UserError } from './logger.js';
 import { checkLength, lengthFor } from './lengths.js';
+import { channels } from './channels.js';
+import { channelArgs } from './made-for.js';
 
 export const MOST = 7; const DAY = 86400000; const AHEAD = 60; const KEEP_KEYS = 7 * DAY; const RECENT = 30 * DAY;
 
@@ -87,7 +89,7 @@ export function dress(items, { settings, recent }) {
 
 /* the plan */
 const NOTHING = { from: 'none', subject: '', topic: '', take: '', kind: 'explainer', energy: 'steady', length: 'medium' };
-export function planWeek({ db, days, time = '17:00', ideas = [], scripts = [], trends = true, saved = true, format, looks = 'vary', now = Date.now(), settings = loadSettings() }) {
+export function planWeek({ db, days, time = '17:00', ideas = [], scripts = [], trends = true, saved = true, format, looks = 'vary', channel = null, now = Date.now(), settings = loadSettings() }) {
   const had = currentWeek(db); if (had && had.state === 'making') throw new UserError('The bot is still making this week. Pause it first.', 'wrong_state'); if (had && daysOf(db, had.id).some((d) => d.state === 'making')) throw new UserError('One video of this week is still being made. Wait for it, or press Stop.', 'wrong_state');
   if (!Array.isArray(days) || !days.length) throw new UserError('Pick at least one day.'); const on = [...new Set(days.map((d) => checkDay(d, now)))].sort(); if (on.length > MOST) throw new UserError(`${MOST} videos is the most for one week.`); checkTime(time); if (![undefined, null, 'wide', 'short'].includes(format)) throw new UserError('Pick wide or short.');
   if (!Array.isArray(ideas) || !Array.isArray(scripts) || [...ideas, ...scripts].some((x) => typeof x !== 'string')) throw new UserError('Send your ideas as a list.'); const shape = format ?? settings.format; const notes = [];
@@ -96,7 +98,7 @@ export function planWeek({ db, days, time = '17:00', ideas = [], scripts = [], t
   if (saved) chosen.push(...choose(waiting(db).map(fromTopic), on.length - chosen.length, chosen)); if (trends) chosen.push(...choose(openRows(db, now, settings), on.length - chosen.length, [...chosen, ...covered]));
   const items = dress(arrange(chosen), { settings: { ...settings, weekLooks: looks }, recent: recentLooks(db.videos()) }); while (items.length < on.length) items.push({ ...NOTHING }); const d = open(db, now); const at = new Date(now).toISOString();
   if (had) d.prepare("UPDATE weeks SET state = 'gone' WHERE id = ?").run(had.id); const id = Number(d.prepare('INSERT INTO weeks (state, data, created_at) VALUES (?, ?, ?)').run('plan', JSON.stringify({ time, format: shape, looks, notes, skipped: [] }), at).lastInsertRowid);
-  items.forEach((x, i) => { d.prepare("INSERT INTO week_days (week, day, state, data, created_at) VALUES (?, ?, 'planned', ?, ?)").run(id, on[i], JSON.stringify({ ...x, ...(x.length ? { length: lengthFor(shape === 'short' ? null : x.length, shape).id } : {}), format: shape, time }), at); }); return currentWeek(db);
+  items.forEach((x, i) => { d.prepare("INSERT INTO week_days (week, day, state, data, created_at) VALUES (?, ?, 'planned', ?, ?)").run(id, on[i], JSON.stringify({ ...x, ...(channel ? { channel } : {}), ...(x.length ? { length: lengthFor(shape === 'short' ? null : x.length, shape).id } : {}), format: shape, time }), at); }); return currentWeek(db);
 }
 
 /* changing it */
@@ -107,7 +109,7 @@ const others = (db, d) => daysOf(db, d.week).filter((x) => x.id !== d.id && x.da
 function put(db, d, item, { settings, theme = null }) {
   const rest = others(db, d); const taken = new Set(rest.map((x) => x.data.theme)); const week = row(open(db).prepare('SELECT * FROM weeks WHERE id = ?').get(d.week)); const before = [...rest.filter((x) => x.day < d.day).map((x) => x.data.theme).reverse(), ...recentLooks(db.videos())].filter(Boolean);
   const kinds = rest.map((x) => x.data.kind); const kind = item.kind ?? [...TURNS].sort((a, b) => kinds.filter((k) => k === a).length - kinds.filter((k) => k === b).length || TURNS.indexOf(a) - TURNS.indexOf(b))[0]; const next = { ...item, kind }; const { time, format } = d.data;
-  const data = { ...next, theme: theme ?? (week.data.looks === 'mine' ? settings.theme : lookFor(next, { taken, before, settings })), time, format, length: item.from === 'script' ? item.length : lengthFor(format === 'short' ? null : item.length, format).id }; open(db).prepare("UPDATE week_days SET data = ?, state = 'planned', video = NULL WHERE id = ?").run(JSON.stringify(data), d.id); return dayById(db, d.id);
+  const data = { ...next, ...(d.data.channel ? { channel: d.data.channel } : {}), theme: theme ?? (week.data.looks === 'mine' ? settings.theme : lookFor(next, { taken, before, settings })), time, format, length: item.from === 'script' ? item.length : lengthFor(format === 'short' ? null : item.length, format).id }; open(db).prepare("UPDATE week_days SET data = ?, state = 'planned', video = NULL WHERE id = ?").run(JSON.stringify(data), d.id); return dayById(db, d.id);
 }
 // Something else for that day, from your saved topics and the Trends list. What you passed over doesn't come back.
 export function swapDay({ db, id, now = Date.now(), settings = loadSettings() }) {
@@ -156,7 +158,7 @@ export function argsFor(d, { rows = [], not = [], settings = loadSettings() } = 
     const listed = x.key && rows.some((r) => r.key === x.key); if (x.from === 'trend' && !listed && !x.named) throw new UserError('This one isn\'t on the Trends list anymore. Swap it for another one.', 'not_found');
     args.push(`--trend=${listed ? x.key : ''}`); if (!listed) args.push(`--subject=${x.subject}`); args.push(`--way=${x.kind}`); const own = x.take || x.pages?.length; if (listed && !own) args.push('--or-next', ...not.filter((k) => k && k !== x.key).map((k) => `--not=${k}`)); else if (x.take || !listed) args.push(`--angle=${x.take || WAYS[x.kind].ask}`); for (const p of x.pages ?? []) args.push(`--source=${p}`); if (x.length) args.push(`--length=${lengthFor(x.length, x.format).id}`);
   }
-  args.push(`--format=${x.format}`, `--theme=${x.theme ?? AUTO}`); if (settings.face === 'heygen') args.push('--face=off'); return args;
+  args.push(`--format=${x.format}`, `--theme=${x.theme ?? AUTO}`); if (settings.face === 'heygen') args.push('--face=off'); if (x.channel && channels().some((c) => c.id === x.channel)) args.push(...channelArgs(x.channel)); return args;
 }
 // A paid writer or voice runs when you press for one video, never for a whole week.
 export function paidTool(settings = loadSettings()) { return env.writer === 'openai' ? 'writer' : settings.voiceEngine === 'elevenlabs' ? 'voice' : null; }

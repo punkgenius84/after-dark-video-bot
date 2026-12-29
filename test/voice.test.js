@@ -93,3 +93,15 @@ test('the copier is set to hear the whole sample, and only the version this was 
 test('a quiet recording is brought up to a normal level without crackling', () => {
   const quiet = Int16Array.from({ length: RATE * 3 }, (_, i) => Math.sin(i / 20) * (i % RATE < 200 ? 3000 : 300)); const even = evenLevel(quiet); let top = 0; for (const v of even) top = Math.max(top, Math.abs(v)); const rms = Math.sqrt(even.reduce((s, v) => s + v * v, 0) / even.length); assert.ok(top <= 32500 && top > 25000, `${top}`); assert.ok(rms > 2800 && rms < 4500, `${rms}`);
 });
+
+test('words that sound the same count as heard and are listed, and a different word still fails', () => {
+  for (const [meant, heard] of [['Locate the hole Press for five seconds Re-pair if needed.', 'Locate the whole press for 5 seconds, repair if needed.'], ['Locate the hole.', 'Locate the whole.'], ['They like their new house.', 'They like there knew house.'], ['Buy the holes in pairs.', 'By the wholes in pears.'], ['Pay for it.', 'Pay 4 it.']]) { const r = compare(meant, heard); assert.equal(r.wrong, 0, heard); assert.equal(r.named, true, heard); assert.equal(r.figuresMatch, true, heard); assert.equal(r.turned, undefined, heard); }
+  for (const [meant, heard] of [['The price went up.', 'The prize went up.'], ['Check the seal.', 'Check the wheel.'], ['Buy the hole.', 'Buy the.'], ['Buy the hole.', 'Buy the whole hole.']]) assert.ok(compare(meant, heard).wrong > 0.05, heard);
+  for (const [meant, heard] of [['Buy the dip.', 'Sell the dip.'], ['Turn the water on first.', 'Turn the water off first.'], ['Turn it to the right.', 'Turn it to the left.'], ['There are three ways to stop them.', 'There are three ways to start them.'], ['Do not sell.', 'Do cell.'], ['I know you do not.', 'I no you do.']]) assert.equal(compare(meant, heard).turned, true, heard); assert.equal(compare('It has five holes.', 'It has nine wholes.').figuresMatch, false);
+});
+test('a line heard the same way in most tries goes on and is listed, but never a figure or an opposite', () => {
+  let n = 0; const say = () => { n += 1; return withLead(2); }; const go = (line, hear) => { n = 0; return speakAsMe(line, { say, hear }); };
+  const r = go('Clean the lens.', () => 'Clean the lands.'); assert.equal(n, 10); assert.equal(r.heard, 'Clean the lands.'); assert.equal(r.named, true);
+  const answers = ['Clean the lands.', 'Clean a fence.', 'Lean the lens on.', 'Green thee.', 'Clean.']; assert.throws(() => go('Clean the lens.', () => answers[n % 5]), /right/, 'heard another way each time');
+  for (const [line, heard] of [['Pay five now.', 'Pay nine now.'], ['You can sell.', 'You can\'t sell.'], ['Check the seal.', 'Check the wheel.'], ['Clean the lens.', 'Clean lens.'], ['Sell it.', 'Tell it.']]) assert.throws(() => go(line, () => heard), /right/, heard);
+});

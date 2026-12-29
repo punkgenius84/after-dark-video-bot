@@ -11,6 +11,7 @@ import { UserError } from './logger.js';
 import { checkLength } from './lengths.js';
 import { soundArgs } from './sound-choices.js';
 import { MOST, ownerOf, saveOwner } from './owner.js';
+import { channelArgs } from './made-for.js';
 
 export function trendsRoutes({ db, jobs, youtube, fetchImpl, pick, voiceReady = null, now = Date.now, auth = getAuth }) {
   const r = express.Router(); forgetOld(db, now()); const list = () => listTrends({ db, now: now() }); const net = fetchImpl ? { fetchImpl } : {};
@@ -37,13 +38,13 @@ export function trendsRoutes({ db, jobs, youtube, fetchImpl, pick, voiceReady = 
   r.post('/take', (req, res) => { const { key, ...take } = req.body ?? {}; const row = key ? list().rows.find((x) => x.key === key) : null; res.json(checkTake({ ...take, ideas: row?.takes ?? [] })); });
   // One press. With no key it picks by itself, and looks first when the list is empty or older than 3 hours.
   r.post('/make', async (req, res) => {
-    const { key, take, subject, sources = [], length, format, theme, voice, face, footage, sound } = req.body ?? {}; const one = (name, value, all) => { if (value !== undefined && value !== null && value !== '' && !all.includes(value)) throw new UserError(`Pick a ${name} from the list.`); };
+    const { key, take, subject, sources = [], length, format, theme, voice, face, footage, sound, channel } = req.body ?? {}; const one = (name, value, all) => { if (value !== undefined && value !== null && value !== '' && !all.includes(value)) throw new UserError(`Pick a ${name} from the list.`); };
     if ([key, take, subject].some((v) => v !== undefined && v !== null && typeof v !== 'string')) throw new UserError('Pick a row first.'); one('shape', format, ['wide', 'short']); if (length) checkLength(length, format || loadSettings().format); one('talking face', face, FACES); one('kind of clips', footage, ['on', 'off']); const heard = soundArgs(sound); if (theme && !isLook(theme)) throw new UserError('Pick a look from the list.'); if (voice) withVoice(loadSettings(), voice);
     const about = subject?.trim() ? checkSubject(subject) : ''; const pages = checkPages(sources); const ready = voice ? await canMake({ ...net, voiceReady: voiceReady ?? undefined, settings: withVoice(loadSettings(), voice) }) : await make(); if (!ready.ok) throw new UserError(ready.why);
     const l = list(); const row = key ? l.rows.find((x) => x.key === key) : l.fresh ? l.rows.find((x) => x.key === l.pick) : null; if (key && !row) throw new UserError('That one isn\'t on the list anymore. Look again and pick one.', 'not_found');
     if (!key && !about) { const settings = loadSettings(); if (!l.topics.length && settings.trendTopicsBy === 'you') throw new UserError('Add a topic first. Pick one from the ideas, or type your own.'); const old = !l.looked || now() - l.looked >= FRESH; const problem = old && signIn(); if (problem) throw new UserError(problem.text); }
     const args = ['make', `--trend=${key ?? ''}`]; if (about) args.push(`--subject=${about}`); if (take?.trim()) args.push(`--angle=${take.trim().slice(0, 2000)}`); for (const p of pages) args.push(`--source=${p}`);
-    for (const [name, value] of Object.entries({ length, format, theme, voice, face, footage })) if (value) args.push(`--${name}=${value}`); args.push(...heard);
+    for (const [name, value] of Object.entries({ length, format, theme, voice, face, footage })) if (value) args.push(`--${name}=${value}`); args.push(...heard, ...channelArgs(channel));
     res.status(202).json(jobs.start('Making a video', args, { title: about || row?.subject || 'Picking a trend', writing: true, trend: key ?? null, media: [], face: face && face !== 'off' ? face : null, format: format ?? null }));
   });
   return r;

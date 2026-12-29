@@ -9,6 +9,7 @@ import { LENGTHS } from './lengths.js';
 import { getAuth } from './youtube-auth.js';
 import { chooseEngine } from './tts.js';
 import { UserError } from './logger.js';
+import { channelArgs } from './made-for.js';
 
 export function weekRoutes({ db, jobs, youtube, fetchImpl, pick, voiceReady = null, now = Date.now, auth = getAuth }) {
   const r = express.Router(); const net = fetchImpl ? { fetchImpl } : {}; const list = () => listTrends({ db, now: now() });
@@ -18,9 +19,9 @@ export function weekRoutes({ db, jobs, youtube, fetchImpl, pick, voiceReady = nu
   r.get('/', (req, res) => { send(res); });
   // Looks on YouTube first when Trends should fill days and its list is old. What it can't find stays an empty day.
   r.post('/plan', async (req, res) => {
-    const { days, time, ideas = [], scripts = [], trends = true, saved = true, format, looks } = req.body ?? {}; if (looks !== undefined && !['vary', 'mine'].includes(looks)) throw new UserError('Pick how the looks go.'); const given = (Array.isArray(ideas) ? ideas.length : 0) + (Array.isArray(scripts) ? scripts.length : 0); let note = null;
+    const { days, time, ideas = [], scripts = [], trends = true, saved = true, format, looks, channel } = req.body ?? {}; channelArgs(channel); if (looks !== undefined && !['vary', 'mine'].includes(looks)) throw new UserError('Pick how the looks go.'); const given = (Array.isArray(ideas) ? ideas.length : 0) + (Array.isArray(scripts) ? scripts.length : 0); let note = null;
     if (trends === true && given < (days?.length ?? 0)) { const t = list(); const problem = signIn(); if (problem) note = t.rows.length ? null : `Trends couldn't fill the open days: ${problem}`; else if (!t.topics.length) note = 'Trends has no topics yet, so it couldn\'t fill the open days. Add a few on the Trends page.'; else if (!t.fresh && !t.busy) { const found = await findTrends({ db, now: now(), youtube, ...net, ...(pick ? { pick } : {}) }).catch((error) => { if (!(error instanceof UserError)) throw error; return { problem: { text: error.message } }; }); note = found.problem?.text ?? null; } }
-    const week = planWeek({ db, days, time, ideas, scripts, trends: trends === true, saved: saved === true, format, looks, now: now() }); if (note) saveWeek(db, week, { notes: [...week.data.notes, note] }); send(res);
+    const week = planWeek({ db, days, time, ideas, scripts, trends: trends === true, saved: saved === true, format, looks, channel, now: now() }); if (note) saveWeek(db, week, { notes: [...week.data.notes, note] }); send(res);
   });
   const mine = (id) => { const d = dayById(db, id); const w = currentWeek(db); if (!d || d.state === 'dropped' || !w || (d.week !== w.id && !d.video)) throw new UserError('That day isn\'t in your week anymore. Reload the page.', 'not_found'); return d; };
   r.post('/days/:id', act((req) => changeDay({ db, id: mine(req.params.id).id, changes: req.body ?? {}, now: now() })));

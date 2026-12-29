@@ -16,6 +16,7 @@ const RATIO = new RegExp(`\\b(\\d+|${wordNumber}) (?:in|out of) (?:every )?(\\d+
 const FRACTION = /\b(half|a third|two[- ]thirds|a quarter|three[- ]quarters|most|the majority) of (?:all |the )?(?:people|users|americans|adults|victims|companies|investors|customers|men|women|consumers|businesses)\b/gi;
 const MULTIPLE = /\b(doubled|tripled|quadrupled|halved)\b/gi;
 
+const MONEY = /^\s*(?:US |U\.S\. )?(?:dollars?|bucks|USD)\b/i; // "25 dollars" is money as much as "$25"
 export function findFigures(text) {
   const found = []; const taken = [];
   const free = (m) => !taken.some(([a, b]) => m.index < b && m.index + m[0].length > a);
@@ -25,14 +26,14 @@ export function findFigures(text) {
     if (!free(m)) continue;
     const [a, b] = [WORDS[m[1].toLowerCase()], m[2] ? WORDS[m[2].toLowerCase()] : 0];
     const value = b === 100 ? a * b : a + b; const unit = m[3].toLowerCase();
-    add(m, { kind: unit === 'percent' ? 'percent' : unit === 'times' ? 'times' : 'number', value: value * (SCALE[unit] ?? 1), step: SCALE[unit] ?? 1 });
+    add(m, { kind: unit === 'percent' ? 'percent' : unit === 'times' ? 'times' : 'number', value: value * (SCALE[unit] ?? 1), step: SCALE[unit] ?? 1, money: MONEY.test(text.slice(m.index + m[0].length, m.index + m[0].length + 14)) });
   }
   for (const m of text.matchAll(DIGITS)) {
     if (!free(m)) continue;
     const plain = m[2].replace(/,/g, ''); const unit = (m[3] ?? m[4] ?? m[5] ?? '').toLowerCase();
     const scale = SCALE[unit] ?? 1; const decimals = plain.split('.')[1]?.length ?? 0;
     const kind = unit === '%' || unit === 'percent' ? 'percent' : unit === 'times' || unit === 'x' ? 'times' : 'number';
-    add(m, { kind, money: Boolean(m[1]), value: Number(plain) * scale, step: scale * 10 ** -decimals });
+    add(m, { kind, money: Boolean(m[1]) || MONEY.test(text.slice(m.index + m[0].length, m.index + m[0].length + 14)) || /(?:USD|US|dollars?)\s*$/.test(text.slice(Math.max(0, m.index - 8), m.index)), value: Number(plain) * scale, step: scale * 10 ** -decimals });
   }
   for (const pattern of [FRACTION, MULTIPLE]) for (const m of text.matchAll(pattern)) if (free(m)) add(m, { kind: 'phrase' });
   return found;

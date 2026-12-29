@@ -14,6 +14,7 @@ import { checkVideo, printCheck } from './utils/boring-check.js';
 import { clock } from './utils/timeline.js';
 import { learnChannels, signIn } from './utils/youtube-auth.js';
 import { channels, nameOf, settle } from './utils/channels.js';
+import { madeFor, makeFor } from './utils/made-for.js';
 import { doctor, setupQuestions } from './utils/setup.js';
 import { KINDS } from './utils/trend-names.js';
 import { installPack } from './utils/packs.js';
@@ -157,6 +158,11 @@ async function update(what, version, json) {
   const got = await prepare({ version, current, onProgress: progress(json) }); if (json) console.log(`@@${JSON.stringify({ ready: got.version })}`); else console.log(`Version ${got.version} is ready. Close the bot's window and open EZSetup.bat. It goes in then.`);
 }
 
+// What to say when the second channel came back as the first.
+const SAME_AGAIN = 'If Google showed a list with your other channel on it, try once more and pick that one. If it never showed the other one, your Google project most likely lets in only the account that made it. Open "Google doesn\'t show my other channel" in Setup, under Your channel, for the way around it.';
+// The commands that make a video. Each is for one channel, so its name and last line are right.
+const MAKES = ['make', 'next', 'talk', 'asked', 'spend', 'opening', 'goon', 'shorts'];
+
 async function main() {
   const args = process.argv.slice(2); if (args[0] === 'my-voice' && args[1] === 'pitch') args.splice(2, 0, '--'); // so -2 is a number, not an option
   // "--trend" alone means pick one, and some video ids start with a dash.
@@ -183,7 +189,7 @@ async function main() {
   if (command === 'my-face') { await myFace(rest[0], yesNo('mine', v.mine)); return; }
   if (command === 'looks') { for (const l of aboutLooks()) console.log(`${l.id.padEnd(11)} ${l.name.padEnd(14)} ${l.blurb}`); return; }
   if (command === 'channels') { const list = await learnChannels(); if (!list.length) console.log('None yet. Sign in with: node cli.js signin'); for (const c of list) console.log(`${nameOf(c)}${c.main && list.length > 1 ? '  (main)' : ''}${c.lostAt ? '  (sign in again)' : ''}\n  id      ${c.id ?? 'not known yet'}${c.handle ? `\n  handle  ${c.handle}` : ''}`); return; }
-  if (command === 'signin') { if (yesNo('agree', v.agree)) agree(); needAgreement(); if (v.json) progress(true)('Waiting for you on Google\'s page', 0); await learnChannels(); const db = new Database(); try { settle(db); const { channel, again } = await signIn({ add: v.add }); settle(db); const text = !channel?.name ? '' : v.add && again ? `${channel.name} was on your list already, so it's signed in again. For another channel, press Add another channel and pick that one on Google's page.` : `Signed in as ${channel.name}.`; if (v.json) console.log(`@@${JSON.stringify({ said: text })}`); else if (text) console.log(text); } finally { db.close(); } return; }
+  if (command === 'signin') { if (yesNo('agree', v.agree)) agree(); needAgreement(); if (v.json) progress(true)('Waiting for you on Google\'s page', 0); await learnChannels(); const db = new Database(); try { settle(db); const { channel, again } = await signIn({ add: v.add }); settle(db); const text = !channel?.name ? '' : v.add && again ? `Google gave back ${channel.name}, and that one is on your list already. Nothing changed. ${SAME_AGAIN}` : `Signed in as ${channel.name}.`; if (v.json) console.log(`@@${JSON.stringify({ said: text })}`); else if (text) console.log(text); } finally { db.close(); } return; }
   if (command === 'update') { await update(rest[0], rest[1], v.json); return; }
   if (command === 'doctor') {
     const checks = await doctor(); for (const c of checks) { console.log(`${c.ok ? 'OK      ' : c.needed ? 'MISSING ' : 'optional'}  ${c.name}: ${c.text}`); if (!c.ok) for (const [i, x] of (c.steps ?? []).entries()) console.log(`            ${i + 1}. ${x.text}${x.copy ? `\n               ${x.copy}` : ''}`); }
@@ -196,6 +202,7 @@ async function main() {
   }
   const db = new Database();
   try {
+    if (MAKES.includes(command)) makeFor(command === 'make' || command === 'next' || command === 'talk' ? v.channel ?? madeFor(v.remake ? db.video(v.remake)?.folder ?? '' : v.script ? path.dirname(path.resolve(v.script)) : '') : madeFor(db.video(rest[0])?.folder ?? ''));
     clearStale(db); const publisher = new PublishingSchedulingAgent({ db }); const onProgress = progress(v.json); const id = rest[0];
     const choices = { length: oneOf('length', v.length, ANY_LENGTH), format: oneOf('format', v.format, ['wide', 'short']), theme: oneOf('theme', v.theme, [AUTO, ...LOOK_IDS]), ...(v.colors ? { colors: colorsFrom(v.colors) } : {}), voice: v.voice, face: oneOf('face', v.face, FACES), footage: oneOf('footage', v.footage, ['on', 'off']), factCheck: oneOf('fact-check', v['fact-check'], FACT_MODES), sound: soundFlags(v) }; withVoice(loadSettings(), v.voice);
     if (command === 'talk' || command === 'asked') {

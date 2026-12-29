@@ -20,6 +20,7 @@ import { previewOf, whereIs } from './ask/preview.js';
 import { aboutRecording, mustHear, takesHome, talkWords, tidyTakes } from './ask/record.js';
 import { listenerSize, missingListeners } from './ask/hear.js';
 import { addOwn, forgetOwn, ownPrices } from './ask/old-prices.js';
+import { channelArgs } from './made-for.js';
 
 const log = new Logger('ask'); const MOST = 4 * 1024 ** 3; const NAME = /^[0-9a-f]{16}\.rec$/;
 export function askParts({ db, jobs, more = {} }) {
@@ -49,8 +50,8 @@ export function askParts({ db, jobs, more = {} }) {
     catch (error) { fs.rmSync(file, { force: true }); if (req.destroyed && !req.complete) return; if (!req.complete) { if (length > 0 && length <= MOST) { req.resume(); await once(req, 'end').catch(() => {}); } else res.set('Connection', 'close'); } throw error; }
   });
   api.post('/talk', (req, res) => {
-    const { take, title, name, format, theme, footage, sound } = req.body ?? {}; if (!NAME.test(take ?? '') || !fs.existsSync(path.join(takesHome(), take))) throw new UserError('Record something or pick a file first.'); if (format && !['wide', 'short'].includes(format)) throw new UserError('Pick a shape first.'); if (theme && !isLook(theme)) throw new UserError('Pick a look first.'); const called = String(title ?? '').replace(/\s+/g, ' ').trim().slice(0, 100);
-    const args = ['talk', path.join(takesHome(), take), ...(called ? [`--title=${called}`] : []), ...(name ? [`--name=${String(name).slice(0, 120)}`] : []), ...(format ? [`--format=${format}`] : []), ...(theme ? [`--theme=${theme}`] : []), ...(footage ? [`--footage=${footage === 'off' ? 'off' : 'on'}`] : []), ...soundArgs(sound)]; res.status(202).json(jobs.start('Making a video', args, { title: called || 'Your recording', talk: true, format: format ?? null }));
+    const { take, title, name, format, theme, footage, sound, channel } = req.body ?? {}; if (!NAME.test(take ?? '') || !fs.existsSync(path.join(takesHome(), take))) throw new UserError('Record something or pick a file first.'); if (format && !['wide', 'short'].includes(format)) throw new UserError('Pick a shape first.'); if (theme && !isLook(theme)) throw new UserError('Pick a look first.'); const called = String(title ?? '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    const args = ['talk', path.join(takesHome(), take), ...(called ? [`--title=${called}`] : []), ...(name ? [`--name=${String(name).slice(0, 120)}`] : []), ...(format ? [`--format=${format}`] : []), ...(theme ? [`--theme=${theme}`] : []), ...(footage ? [`--footage=${footage === 'off' ? 'off' : 'on'}`] : []), ...soundArgs(sound), ...channelArgs(channel)]; res.status(202).json(jobs.start('Making a video', args, { title: called || 'Your recording', talk: true, format: format ?? null }));
   });
 
   /* the list */

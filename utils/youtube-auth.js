@@ -6,8 +6,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { auth as googleAuth } from '@googleapis/youtube';
-import { changeChannel, channels, fillIn, freshTokens, keepSignIn, mainChannel, nameOf, tokensOf, whoAmI } from './channels.js';
-import { paths } from './config.js';
+import { changeChannel, channels, fillIn, FIRST, freshTokens, isSignInFile, keepSignIn, mainChannel, nameOf, tokensOf, whoAmI } from './channels.js';
+import { paths, writeJsonFile } from './config.js';
 import { Logger, UserError } from './logger.js';
 
 const log = new Logger('sign-in');
@@ -22,6 +22,33 @@ export function checkClient(data) {
   throw new UserError('That isn\'t the client_secret file from Google. Press Download JSON on Google\'s page again.', 'no_client');
 }
 
+// The Google file. There can be a second one for a while: when you bring in the file of a new Google
+// project, the channels you have stay signed in with the file they came with, and every new sign-in uses
+// the new one. client_secret.json always goes with the first channel, since older versions know only
+// that one. A file that no channel needs anymore is put aside.
+const EXTRA = /^google-[0-9a-f]{12}\.json$/; const inConfig = (f) => path.join(paths.config, f); const files = () => { try { return fs.readdirSync(paths.config); } catch { return []; } };
+const extras = () => files().filter((f) => EXTRA.test(f)).flatMap((f) => { try { const data = JSON.parse(fs.readFileSync(inConfig(f), 'utf8')); return [{ file: f, data, added: Number(data.added) || 0, ...checkClient(data) }]; } catch { return []; } });
+const addedAt = () => { try { return Number(JSON.parse(fs.readFileSync(inConfig(CLIENT_FILE), 'utf8')).added) || 0; } catch { return 0; } };
+const isFirst = (f) => /^client_secret.*\.json$/i.test(f) || f === 'credentials.json'; const aside = (f) => { if (fs.existsSync(inConfig(f))) fs.renameSync(inConfig(f), inConfig(`${f}.old`)); };
+const nameFor = (id) => `google-${crypto.createHash('sha256').update(id).digest('hex').slice(0, 12)}.json`;
+// The one that a new sign-in uses.
+export function newestClient() { const more = extras().sort((a, b) => b.added - a.added)[0]; if (!more) return readClient(); let first = null; try { first = readClient(); } catch { return more; } return more.added >= addedAt() ? more : first; }
+function clientOf(tokens) { let first = null; let why = null; try { first = readClient(); } catch (error) { why = error; } if (!tokens.client_id || tokens.client_id === first?.id) { if (first) return first; throw why; } const own = extras().find((x) => x.id === tokens.client_id); if (own) return own; throw new UserError('The Google file this channel was signed in with isn\'t in the config folder anymore. Sign in to it again in Setup.', 'not_signed_in'); }
+// Takes in a file from Google. Gives back whether channels stay signed in with an earlier one.
+export function addClient(data, { now = Date.now() } = {}) {
+  const client = checkClient(data); fs.mkdirSync(paths.config, { recursive: true }); let first = null; try { first = readClient(); } catch { /* the first one */ } const list = channels();
+  if (first && list.length && first.id !== client.id) { for (const c of list) { const t = tokensOf(c); if (!t.client_id) writeJsonFile(inConfig(c.file), { ...t, client_id: first.id }, 0o600); } writeJsonFile(inConfig(nameFor(client.id)), { ...data, added: now }, 0o600); tidyClients(); return { kept: true }; }
+  for (const f of files()) if (isFirst(f) || EXTRA.test(f) && !list.length || (isSignInFile(f) && first?.id !== client.id)) aside(f);
+  writeJsonFile(inConfig(CLIENT_FILE), { ...data, added: now }, 0o600); return { kept: false };
+}
+// After a sign-in or a removal: the first channel's file is client_secret.json, and what nobody uses goes.
+export function tidyClients() {
+  const more = extras(); if (!more.length) return; const list = channels(); const used = new Set(list.map((c) => tokensOf(c)?.client_id).filter(Boolean)); const newest = newestClient(); let first = null; try { first = readClient(); } catch { /* it's gone */ }
+  const top = list.find((c) => c.file === FIRST); const want = top ? tokensOf(top).client_id ?? first?.id : list.length ? first?.id : newest.id; const next = more.find((x) => x.id === want);
+  if (next && next.id !== first?.id) { const old = files().find(isFirst); let data = null; try { data = old && JSON.parse(fs.readFileSync(inConfig(old), 'utf8')); } catch { /* unreadable */ } if (first && data && used.has(first.id)) writeJsonFile(inConfig(nameFor(first.id)), { added: 0, ...data }, 0o600); for (const f of files().filter(isFirst)) aside(f); writeJsonFile(inConfig(CLIENT_FILE), next.data, 0o600); fs.rmSync(inConfig(next.file), { force: true }); first = next; }
+  for (const x of extras()) if (x.id === first?.id) fs.rmSync(inConfig(x.file), { force: true }); else if (!used.has(x.id) && x.id !== newest.id) aside(x.file);
+}
+
 export function readClient() {
   const names = fs.existsSync(paths.config) ? fs.readdirSync(paths.config).filter((f) => /^client_secret.*\.json$/i.test(f) || f === 'credentials.json') : [];
   for (const name of names) {
@@ -33,8 +60,8 @@ export function readClient() {
 
 // The sign-in of one channel. Without a name for it, that's the main one.
 export function getAuth(channel = mainChannel()) {
-  const client = readClient(); let tokens = channel && tokensOf(channel);
-  if (!tokens) throw new UserError('You aren\'t signed in to YouTube yet. Open Setup and press Sign in to YouTube.', 'not_signed_in');
+  let tokens = channel && tokensOf(channel); if (!tokens) { readClient(); throw new UserError('You aren\'t signed in to YouTube yet. Open Setup and press Sign in to YouTube.', 'not_signed_in'); }
+  const client = clientOf(tokens);
   const auth = new googleAuth.OAuth2({ clientId: client.id, clientSecret: client.secret });
   auth.setCredentials(tokens);
   // Google sends a new short-lived token now and then, but the long-lived one only once.
@@ -66,7 +93,7 @@ export function openBrowser(url) {
 // picked there is looked up before anything is kept.
 export async function signIn({ open = openBrowser, makeClient, timeoutMs = 300000, add = false, ask = whoAmI, fetchImpl } = {}) {
   if (add && channels().some((c) => !c.id)) throw new UserError('First sign in again to the channel you have. YouTube has to tell me its name before a second one can come in.', 'not_signed_in');
-  const client = readClient(); const state = crypto.randomBytes(24).toString('base64url');
+  const client = newestClient(); const state = crypto.randomBytes(24).toString('base64url');
   const verifier = crypto.randomBytes(48).toString('base64url'); const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
   let settle; const answer = new Promise((resolve, reject) => { settle = { resolve, reject }; });
   const server = http.createServer((req, res) => {
@@ -97,6 +124,6 @@ export async function signIn({ open = openBrowser, makeClient, timeoutMs = 30000
     let me = null; let why = null; try { auth.setCredentials?.(tokens); me = await ask(auth); } catch (error) { why = error; log.warn(`YouTube didn't say which channel that is: ${error.message}`); }
     if (!me && !why) throw new UserError('That Google account has no YouTube channel, so nothing was changed. Sign in again and pick the account your channel is under.', 'not_signed_in');
     if (!me && channels().some((c) => c.id)) throw new UserError('YouTube didn\'t say which channel you picked, so nothing was changed. Check your internet, wait a minute and try again.', 'not_signed_in');
-    const kept = await keepSignIn(tokens, me, { fetchImpl }); log.ok(me ? `Signed in to YouTube as ${me.name}.` : 'Signed in to YouTube.'); return kept;
+    const kept = await keepSignIn({ ...tokens, client_id: client.id }, me, { fetchImpl }); tidyClients(); log.ok(me ? `Signed in to YouTube as ${me.name}.` : 'Signed in to YouTube.'); return kept;
   } finally { clearTimeout(timer); server.close(); server.closeAllConnections?.(); }
 }

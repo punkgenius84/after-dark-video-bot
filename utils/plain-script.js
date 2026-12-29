@@ -52,7 +52,15 @@ const NOTE = /^(?:visuals?|b-?roll|on[- ]?screen(?: text)?|text on screen|music|
 const CUE = '(?:(?:short |long |brief |dramatic )?(?:beat|pause|silence)|(?:\\w+ ){0,3}music\\b[^)*]*|sfx\\b[^)*]*|sound (?:of|effect)[^)*]*|laugh(?:s|ing|ter)?|sigh(?:s|ing)?|applause|whisper(?:s|ing)?|cut to[^)*]*|b-?roll[^)*]*|transition[^)*]*|fade[^)*]*|zoom[^)*]*|on screen[^)*]*|smil(?:es|ing))';
 const INLINE = new RegExp(`\\[[^\\]\\n]*\\]|\\(${CUE}\\)|\\*${CUE}\\*`, 'gi');
 const CLOCK = '\\d{1,2}:\\d{2}(?::\\d{2})?(?:[.,]\\d{1,3})?'; const RANGE = `${CLOCK}\\s*(?:-->|-|\\u2013|\\u2014|to)\\s*${CLOCK}`; const TIME = new RegExp(`^(?:[\\[(]\\s*(?:${RANGE}|${CLOCK})\\s*[\\])]|${RANGE}|0{1,2}:\\d{2}(?::\\d{2})?(?:[.,]\\d{1,3})?|${CLOCK}$)\\s*[:\\-\\u2013\\u2014]?\\s*`);
-const BULLET = /^(?:([-*\u2022\u25CF\u25AA])|(\d{1,2})[.)])\s+(.+)$/; const RULE = /^(?:[-=_*~\u2014]\s*){3,}$/; const ends = (t) => /[.!?:;,\u2026]["')\]\u201D\u2019]*$/.test(t);
+const BULLET = /^(?:([-*\u2022\u25CF\u25AA\u25E6\u2023\u25B6\u2192\u27A1\u2713\u2714]\uFE0F?|(?=\D)\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*)|(\d{1,2})[.)])\s+(.+)$/u; const RULE = /^(?:[-=_*~\u2014]\s*){3,}$/; const ends = (t) => /[.!?:;,\u2026]["')\]\u201D\u2019]*$/.test(t);
+// A line that was broken off by the edge of the page is full, or goes on in small letters. This one had
+// room for the next word, and the next line starts anew.
+const GOES_ON = /(?:^|\s)(?:a|an|the|of|to|in|on|at|by|for|from|with|and|or|but|nor|as|if|than|that|which|who|is|are|was|were|be|my|your|his|her|its|our|their|mr|mrs|ms|dr|st)\.?$/i;
+// Somebody who types no capitals and no stops means every line for itself, unless the next one goes on.
+const looseLines = (rows) => rows.length > 2 && rows.every((r) => r.text.length <= 60 && !/[.!?:;,]/.test(r.text) && !/^\p{Lu}/u.test(r.text)); const AND = /^(?:and|or|but|because|that|which|who|so that|than|to|of|with|for|in|on)\b/i;
+// What a chat window says before the script it wrote.
+const CHAT = /^(?:sure|certainly|of course|absolutely|great|okay|ok|here(?:'|\u2019)s|here is)\b.*\b(?:script|video|voice ?over|narration)\b.*[:!.]$/i;
+const standsAlone = (line, next, widest) => !ends(line) && !GOES_ON.test(line) && /^["'(\u201C\u2018]?[\p{Lu}\p{N}]/u.test(next) && line.length + 1 + next.split(' ')[0].length <= widest;
 const plainMarks = (t) => t.replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, '$2').replace(/(^|\s)([*_])(?=\S)([^*_]+?)(?<=\S)\2(?=[\s.,!?;:]|$)/g, '$1$3').replace(/^>\s*/, '');
 
 const titleOfFile = (name) => { const t = name.replace(/(?:\.(?:md|markdown|txt|text))+$/i, '').replace(/[-_]+/g, ' ').replace(/\s*\(\d+\)$/, '').replace(/\s+/g, ' ').trim(); return !t || /^(?:my |new |the |final |draft )*(?:text document|script|untitled|text|doc|document|note|notes|video|test)?\s*\d*$/i.test(t) ? '' : t[0].toUpperCase() + t.slice(1); };
@@ -68,6 +76,7 @@ export function plainScript(text, name = 'script.txt') {
     if (!whole || RULE.test(whole)) { shut(); return; } let t = whole;
     if (/^\d{1,4}$/.test(t) && new RegExp(`^${RANGE}`).test(lines[i + 1]?.text ?? '')) return; // the numbers of a subtitle file
     if (!any && !blocks.length) { const f = FIELD.exec(t); if (f && f[1].toLowerCase() !== 'source' && !(f[1].toLowerCase() === 'note' && !f[2])) { const key = f[1].toLowerCase(); if (key === 'tags') script.tags = f[2].split(',').map((x) => x.trim()).filter(Boolean); else if (key === 'note') { script.notes.push(f[2]); out(n, whole, 'a note'); } else script[key] = f[2]; if (key === 'title') out(n, whole, 'the title'); return; } }
+    if (!any && !blocks.length && !now && CHAT.test(plainMarks(t))) { out(n, whole, 'what a chat window said'); return; } if (!any && !blocks.length && /^\*\*(?:title)\s*:/i.test(t) && !script.title) { script.title = plainMarks(t).replace(/^title\s*:\s*/i, '').trim(); out(n, whole, 'the title'); return; }
     if (/^sources?\b[^:]{0,12}:/i.test(t) && source(t)) { out(n, whole, 'a source'); return; } if (/^https?:\/\/\S+$/i.test(t) && source(t)) { out(n, whole, 'a source'); return; }
     if (/^(?:#[\p{L}\p{N}_]+\s*)+$/u.test(t)) { script.tags.push(...t.split(/\s+/).map((x) => x.slice(1)).filter(Boolean)); out(n, whole, 'tags'); return; }
     const hash = /^#{1,6}\s+(.+?)\s*#*$/.exec(t); if (hash) { shut(); const h = plainMarks(hash[1]); if (!any && !script.title && /^#\s/.test(t)) { script.title = h; out(n, whole, 'the title'); } else { cut = { name: LABEL.exec(h)?.[1] ?? (BARE.test(h) ? '' : h) }; out(n, whole, 'the name of a part'); } return; }
@@ -80,10 +89,13 @@ export function plainScript(text, name = 'script.txt') {
   }); shut();
   // The title: a short first line with nothing behind it, the file's name, or the strongest first words.
   const one = blocks[0]; if (!script.title && blocks.length > 1 && one.rows.length === 1 && one.rows[0].text && one.rows[0].text.length <= 90 && !ends(one.rows[0].text)) { script.title = one.rows[0].text; out(one.rows[0].n, one.rows[0].text, 'the title'); blocks.shift(); if (one.cut && !blocks[0].cut) blocks[0].cut = one.cut; }
-  if (!blocks.length) throw new UserError('There are no words for the voice in this file yet.', 'bad_script'); const all = blocks.flatMap((b) => b.rows.map((r) => r.text ?? r.item)).join(' ');
-  script.title = (script.title || titleOfFile(name) || headingOf(sentences(all).slice(0, 4).map((x) => ({ text: x })), { most: 70 })).replace(/[<>]/g, '').slice(0, 100).trim();
+  if (!blocks.length) throw new UserError('There are no words for the voice in this file yet.', 'bad_script');
   // Lines that Notepad or a mail program broke in the middle belong together. A block without a full stop gets one, so the voice breathes.
-  const joined = (rows) => { const t = rows.map((r) => r.text).join(' '); return ends(t) ? t.replace(/[,;:]+$/, '.') : `${t}.`; }; const pieces = [];
+  // Short lines under each other, like steps without a bullet, are said one by one.
+  const joined = (rows) => { const widest = Math.max(50, ...rows.map((r) => r.text.length)); const loose = looseLines(rows); const t = rows.map((r, i) => (rows[i + 1] && (loose ? !GOES_ON.test(r.text) && !AND.test(rows[i + 1].text) : standsAlone(r.text, rows[i + 1].text, widest)) ? `${r.text}.` : r.text)).join(' '); return ends(t) ? t.replace(/[,;:]+$/, '.') : `${t}.`; }; 
+  const first = blocks[0].rows; const own = first[1]?.text && first[0].text && first[0].text.length <= 70 && standsAlone(first[0].text, first[1].text, Math.max(50, ...first.map((r) => (r.text ?? r.item).length))) ? first[0].text : ''; const all = blocks.map((b) => joined(b.rows.map((r) => ({ text: r.text ?? r.item })))).join(' ');
+  script.title = (script.title || titleOfFile(name) || own || headingOf(sentences(all).slice(0, 4).map((x) => ({ text: x })), { most: 70 })).replace(/[<>]/g, '').slice(0, 100).trim();
+  const pieces = [];
   for (const b of blocks) {
     let mark = b.cut; const add = (p) => { pieces.push({ ...p, cut: mark }); mark = null; }; let run = []; let rows = b.rows;
     while (rows.length) { const k = rows.findIndex((r) => r.item); if (k !== 0) { run = k < 0 ? rows : rows.slice(0, k); rows = k < 0 ? [] : rows.slice(k); if (!rows.length || !/:$/.test(run.at(-1).text)) { add({ text: joined(run) }); run = []; } } if (!rows.length) break;

@@ -1,5 +1,19 @@
 # What changed
 
+## 2.7.1
+- **A new icon,** on the desktop, in the Start menu, on the bot's window and on its pages. The icons you have change by themselves the next time the bot starts.
+- **Setup says why a button is off.** While the bot makes a video or downloads something, "Add another channel", "Sign in again" and a few others there are off. Each one now says what it waits for, and comes on by itself.
+- **It's clearer that adding a channel keeps the one you have.** You don't sign out. If the other channel is under the same Google account, pick that account again on Google's page.
+- **Words that sound the same count as heard,** like hole and whole. They stopped a video in your own voice before. The line is still listed for you to listen to. A wrong number or a word that means the opposite never passes.
+- **A doubtful word doesn't stop the video.** When your copied voice is heard the same way in most of the ten tries, and it's only a little off, the video goes on and that line is listed for you.
+- **A pause between short lines** in a .txt script, also without bullets. Your words stay as they are. Emoji bullets, a "Title:" line and what a chat window says before its script are understood too.
+- **Your YouTube channels are at the top of Setup,** under Your channel. Each one has its own name, last line and usual answers.
+- **With more than one channel, you pick it on Make and in Week.** It's already picked when you approve. With one channel nothing changes.
+- **When Google gives back the same channel again,** the bot says why that can be, and Setup has the steps for a project that can let the other one in. The channels you have stay signed in when you bring in a new Google file.
+- **One more look before an upload.** The bot asks YouTube which channel the sign-in belongs to. If it isn't the one you approved the video for, nothing is sent.
+- **"Stop and delete it" deletes it,** also when you press it in the first seconds. A part of it stayed on the list before.
+- **No false warning about a price** when the page writes "25 dollars" and the script "$25".
+
 ## 2.7
 - **Make has a tab for each kind of video:** Trends, A topic, My script, My recording and Voice over. Each one shows only what goes with it, and nothing was taken out. Voices, looks, music and the rest open with one press beside it.
 - **Several YouTube channels.** Press "Add another channel" in Setup. When you approve a video you pick the channel, and the button says its name. It never goes to another one by itself. With one channel, everything looks as before.

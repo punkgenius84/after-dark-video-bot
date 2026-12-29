@@ -11,12 +11,19 @@ import { homeMark, isRunning, portOf } from '../utils/running.mjs';
 import { createApp, Jobs } from '../index.js';
 import { Database } from '../database/db.js';
 import { paths } from '../utils/config.js';
+import { dressed } from '../utils/skins.js';
 
 test('it is made once, stays gone when deleted, and follows a moved folder', async () => {
   const asked = []; const start = async (program, args, { env }) => { asked.push({ program, args, env }); }; const root = path.join(temp, 'My \'bot\' & $co'); fs.mkdirSync(root); fs.writeFileSync(path.join(root, 'EZSetup.bat'), ''); const win = { platform: 'win32', root, start };
   assert.equal(await iconAtStart(win), true); assert.equal(await iconAtStart(win), false, 'not again'); assert.equal(asked.length, 1); const [a] = asked; assert.equal(a.program, 'powershell.exe'); assert.equal(a.env.YTA_TARGET, path.join(root, 'EZSetup.bat')); assert.ok(!a.args.join(' ').includes('$co'), 'the folder is never part of the command'); assert.equal(a.env.YTA_ONLY_FIX, '');
   await putIcon(win); assert.equal(asked.length, 2, 'the button always makes it'); const moved = path.join(temp, 'moved'); fs.renameSync(root, moved); assert.equal(await iconAtStart({ ...win, root: moved }), true); assert.equal(asked[2].env.YTA_ONLY_FIX, '1', 'only one that is still there'); assert.equal(asked[2].env.YTA_NEW_MENU, ''); fs.writeFileSync(path.join(paths.data, 'desktop-icon.json'), JSON.stringify({ made: true, root: moved })); assert.equal(await iconAtStart({ ...win, root: moved }), true, 'one from before 2.7'); assert.equal(asked[3].env.YTA_NEW_MENU, '1'); assert.equal(await iconAtStart({ ...win, root: moved }), false);
   await assert.rejects(putIcon({ ...win }), /isn't in the bot's folder/); await assert.rejects(putIcon({ platform: 'linux' }), /for Windows/); assert.ok(fs.existsSync(path.join(paths.root, 'dashboard', 'icon.ico')));
+});
+test('a new picture reaches the icons that are there, once, under a name Windows hasn\'t seen', async () => {
+  const asked = []; const start = async (program, args, { env }) => { asked.push(env); }; const root = path.join(temp, 'pictures'); fs.mkdirSync(root); fs.writeFileSync(path.join(root, 'EZSetup.bat'), ''); const win = { platform: 'win32', root, start }; const note = path.join(paths.data, 'desktop-icon.json');
+  fs.writeFileSync(note, JSON.stringify({ made: true, menu: true, root })); assert.equal(await iconAtStart(win), true, 'one from 2.7.0'); assert.deepEqual([asked[0].YTA_ONLY_FIX, asked[0].YTA_NEW_MENU], ['1', ''], 'a deleted one stays gone'); assert.match(path.basename(asked[0].YTA_ICON), /^icon-[0-9a-f]{10}\.ico$/); assert.equal(path.dirname(asked[0].YTA_ICON), paths.data, 'with your files, so it stays when you go back'); assert.ok(fs.readFileSync(asked[0].YTA_ICON).equals(fs.readFileSync(path.join(paths.root, 'dashboard', 'icon.ico')))); assert.equal(await iconAtStart(win), false, 'once'); assert.equal(asked.length, 1);
+  fs.writeFileSync(note, JSON.stringify({ made: true, menu: true, root, icon: 'older' })); const no = { ...win, start: async () => { throw new Error('blocked'); } }; for (let i = 0; i < 4; i += 1) assert.equal(await iconAtStart(no), false); assert.equal(await iconAtStart(win), false, 'three tries, then it stays as it is');
+  assert.match(dressed('<link href="/favicon.ico?v={{ICON}}">'), /\?v=[0-9a-f]{10}"/); for (const f of ['index.html']) assert.match(fs.readFileSync(path.join(paths.root, 'dashboard', f), 'utf8'), /favicon\.ico\?v=\{\{ICON\}\}/);
 });
 test('when Windows says no, it tries three starts and then lets it be', async () => {
   fs.rmSync(path.join(paths.data, 'desktop-icon.json'), { force: true }); let n = 0; const start = async () => { n += 1; throw new Error('blocked'); }; for (let i = 0; i < 5; i += 1) assert.equal(await iconAtStart({ platform: 'win32', start }), false); assert.equal(n, 3); await assert.rejects(putIcon({ platform: 'win32', start }), /by hand: right-click EZSetup\.bat/);

@@ -32,3 +32,9 @@ test('sources can\'t reach into the home network, even by redirect', async () =>
   await assert.rejects(readPage('http://93.184.216.34/', { fetchImpl: async () => new Response('', { status: 302, headers: { location: 'http://192.168.1.1/' } }) }), /private network/);
 });
 test('page text drops scripts and keeps figures', () => { assert.equal(htmlToText('<script>var x="99%"</script><p>Cost &#36;5 &amp; up</p>'), 'Cost $5 & up'); });
+
+test('a warning about a number shows only when the page really has another one', () => {
+  const said = (line, page) => checkFacts({ title: 'x', notes: [], sources: [{ name: 'P', url: 'https://p.example/a' }], scenes: [{ kind: 'statement', heading: 'h', narration: line, items: [], marks: [], big: '', label: '', columns: [] }] }, [{ name: 'P', url: 'https://p.example/a', text: page }]).needsReview;
+  for (const [line, page] of [['It costs $25 a month.', 'The plan costs 25 dollars per month.'], ['It costs $25 a month.', 'Pay USD 25 per month.'], ['It costs twenty five dollars.', 'It is $25.'], ['XRP is at $2.10 now.', 'XRP price today: $2.0998, up 1.2%.'], ['The price rose 8% in two days.', 'Shares jumped 8 percent over two days.'], ['They lost $17.4 million.', 'Losses reached $17,366,758.'], ['Rates fell to 4.25%.', 'to 4.25 percent'], ['Hold the button for five seconds.', 'x'], ['There are three ways to stop them.', 'x'], ['Step 2 is easy.', 'x'], ['Turn it a quarter turn.', 'x'], ['Set it to 9 PM.', 'x'], ['Use a 2x4.', 'x']]) assert.equal(said(line, page), false, `${line} | ${page}`);
+  for (const [line, page] of [['It costs $25 a month.', 'The plan costs 35 dollars per month.'], ['It costs $25 a month.', '25 people came.'], ['XRP is at $3.10 now.', 'XRP price today: $2.10.'], ['The price rose 18% in two days.', 'Shares jumped 8 percent.'], ['They lost $17 billion.', 'Losses reached $17,366,758.']]) assert.equal(said(line, page), true, `${line} | ${page}`);
+});

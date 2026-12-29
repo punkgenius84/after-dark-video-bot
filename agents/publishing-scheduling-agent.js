@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { youtube as youtubeApi } from '@googleapis/youtube';
-import { channelFor, channels, FIRST, pickChannel } from '../utils/channels.js';
+import { channelFor, channels, FIRST, nameOf, pickChannel, whoAmI } from '../utils/channels.js';
 import { getAuth, learnChannels, tokenFor } from '../utils/youtube-auth.js';
 import { startUpload, sendFile } from '../utils/resumable-upload.js';
 import { withLock } from '../utils/lock.js';
@@ -35,7 +35,7 @@ const send = {
 };
 
 export class PublishingSchedulingAgent {
-  constructor({ db, auth, fetchImpl = fetch, uploadUrl = UPLOAD, youtube, pause } = {}) { Object.assign(this, { db, auth, fetchImpl, uploadUrl, youtube, pause }); }
+  constructor({ db, auth, fetchImpl = fetch, uploadUrl = UPLOAD, youtube, pause, ask = youtube ? null : whoAmI } = {}) { Object.assign(this, { db, auth, fetchImpl, uploadUrl, youtube, pause, ask }); }
 
   async approve(id, { privacy = 'private', publishAt = null, madeForKids, paidPromotion, realisticAi, factsReviewed = false, channel }) {
     const video = this.db.video(id); if (!video) throw new UserError(`There is no video "${id}"`, 'not_found');
@@ -79,7 +79,13 @@ export class PublishingSchedulingAgent {
   // The sign-in of the channel this video was approved for, and of no other.
   async #signIn(video) {
     if (this.auth) return { auth: this.auth, token: tokenFor(this.auth) }; if (video.approval?.channel?.id && channels().some((c) => !c.id)) await learnChannels();
-    if (!channels().length) getAuth(); const channel = channelFor(video); const auth = getAuth(channel); return { auth, token: tokenFor(auth, channel) };
+    if (!channels().length) getAuth(); const channel = channelFor(video); const auth = getAuth(channel); return { auth, channel, token: tokenFor(auth, channel) };
+  }
+  // A sign-in belongs to one channel, and Google decides which. So right before a video goes, YouTube is
+  // asked once more which one it is. If that isn't the one you approved it for, nothing is sent.
+  async #sure(channel, auth, token) {
+    if (!channel?.id || !this.ask) return; await token(); const me = await this.ask(auth); if (me?.id === channel.id) return;
+    throw new UserError(`You approved this for ${nameOf(channel)}, but its sign-in now belongs to ${me?.name ?? 'no channel'}. Nothing was sent. Sign in to ${nameOf(channel)} again in Setup.`, 'not_signed_in');
   }
   async #youtube(video) { return this.youtube ?? youtubeApi({ version: 'v3', auth: (await this.#signIn(video)).auth }); }
 
@@ -87,7 +93,7 @@ export class PublishingSchedulingAgent {
     const video = this.db.video(id);
     if (video.status === 'uploaded') throw new UserError(`"${video.title}" is already on YouTube: https://youtu.be/${video.youtube_id}`, 'wrong_state');
     if (!['approved', 'uploading'].includes(video.status)) throw new UserError(`"${video.title}" needs your approval before it can upload.`, 'wrong_state');
-    const { auth, token } = await this.#signIn(video); const files = await fingerprint(video.folder); const a = video.approval;
+    const { auth, token, channel } = await this.#signIn(video); const files = await fingerprint(video.folder); const a = video.approval;
     if (a.fingerprint !== files && !(a.channel?.id && a.fingerprint === `${files}:${a.channel.id}`)) {
       this.db.update(id, { status: 'draft', approval: null, upload_url: null });
       throw new UserError('The files changed after you approved them. Look at the video again and approve it again.', 'wrong_state');
@@ -97,7 +103,7 @@ export class PublishingSchedulingAgent {
     try {
       let session = video.upload_url;
       if (!session) {
-        try { session = await startUpload({ url: this.uploadUrl, body: this.request(video), size: fs.statSync(file).size, token, fetchImpl: this.fetchImpl }); }
+        try { await this.#sure(channel, auth, token); session = await startUpload({ url: this.uploadUrl, body: this.request(video), size: fs.statSync(file).size, token, fetchImpl: this.fetchImpl }); }
         catch (error) { this.db.update(id, { status: 'approved', error: error.message }); throw error; } // nothing was sent yet
         this.db.update(id, { upload_url: session });
       }

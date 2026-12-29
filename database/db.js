@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { paths } from '../utils/config.js';
+import { writeFor } from '../utils/made-for.js';
 import { readOld } from '../utils/youtube-says.js';
 
 // Node 22 prints a warning each time SQLite loads. Hide that one line only.
@@ -44,7 +45,7 @@ export class Database {
     const id = `${now().slice(0, 10)}-${slug}-${crypto.randomBytes(3).toString('hex')}`;
     const folder = path.join(paths.data, 'videos', id);
     this.db.prepare('INSERT INTO videos (id, title, status, folder, written_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, title, 'making', folder, writtenBy, now(), now());
-    return this.video(id);
+    writeFor(folder); return this.video(id);
   }
   video(id) { return read(this.db.prepare('SELECT * FROM videos WHERE id = ?').get(id)) ?? null; }
   videos() { return this.db.prepare('SELECT * FROM videos ORDER BY created_at DESC, rowid DESC').all().map(read); }

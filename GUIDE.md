@@ -322,16 +322,20 @@ Open **Setup** and find **YouTube**. It has the links in order.
 
 ### More than one channel
 
-Press **Add another channel** in Setup and pick the other channel on Google's page. Your channels are listed there by name and picture, and you pick one each time you approve a video. The button says its name. With one channel, none of this shows.
+At the top of **Setup**, under **Your channel**, press **Add another channel** and pick the other channel on Google's page. Your channels are listed there by name and picture. With one channel, none of this shows.
 
-- **The main one** is already picked when you approve, and Trends uses its sign-in. Your first channel is the main one until you press **Make it the main one** on another.
+- **Each has its own words.** Press **Its name and last line** beside a channel, and the form below holds that one's name, its line on the last screen and its two usual answers. A new channel starts with its name on YouTube.
+- **You pick the channel on Make and in Week,** so the right name and last line are in the video. That channel is already picked when you approve it, and the button says its name. Send it to another one, and the page reminds you which one it was made for.
+- **The main one** is already picked until you pick another, and Trends uses its sign-in. Your first channel is the main one until you press **Make it the main one** on another.
 - **A video stays with its channel.** The approval, the upload, the thumbnail, the captions, the Spanish and the numbers all use the channel you approved it for. If that one is signed out, the bot stops and says so. It never picks another one. To change the channel, take your approval back and approve again.
 - **They share one Google project,** so also what Google allows it: 100 uploads and 100 searches a day for all channels together. YouTube has its own daily limit for each channel too, and doesn't say how high it is.
-- **Under which Google account?** A project in Personal mode lets in only the Google account that made it, so your other channels have to be under that account. If a channel isn't on Google's page, or Google says no, make a new project the normal way (External, Testing), add each Google account as a test user, and drop its file in Setup. That signs out what you had, and Google asks for a new sign-in every 7 days.
+- **Right before an upload** the bot asks YouTube which channel the sign-in belongs to. If it isn't the one you approved the video for, nothing is sent.
+- **Google gives back the same channel, or never shows the other one?** A project in Personal mode lets in only the Google account that made it. A second channel under the same Google account often has an account of its own, called a Brand Account, so that is the likely reason. Google does say that a project in Testing can let in a Brand Account that one of its test users manages. Open **Google doesn't show my other channel** in Setup for the steps: a new project, External, with your own address as a test user. The channels you have stay signed in with the file they came with. The price is that Google ends sign-ins of a project in Testing after 7 days.
+- **One project in the end.** YouTube's rules want one Google project for one app. So once the new one works, sign in again to your first channel too. It moves to the new project, and the old file is put aside.
 - **Take it off** ends the sign-in of one channel and deletes its saved numbers. Google can end the sign-in of other channels under the same Google account with it. The bot checks right away and says which ones need you to sign in again.
-- **What all channels share:** the name you typed in Setup, your voice, the looks, your topics and what you wrote in "Make it sound like your channel".
+- **What all channels share:** your voice, the looks, your topics and what you wrote in "Make it sound like your channel".
 
-Commands: `node cli.js signin --add`, `node cli.js channels`, and `--channel "NAME"` when you approve.
+Commands: `node cli.js signin --add`, `node cli.js channels`, and `--channel "NAME"` when you make or approve a video.
 
 To disconnect, press **Disconnect YouTube from this PC** in Setup. It ends the permission at Google and deletes the sign-in, your saved numbers and the Trends list. Your videos stay. You can also end it on [Google's security page](https://security.google.com/settings/security/permissions).
 

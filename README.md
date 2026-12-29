@@ -34,7 +34,7 @@ Every video goes the same way: you start it, the bot makes it, you watch it and 
 | Use your own words | **My script**, **Paste a script**. Or drop a plain .txt file in the `my-scripts` folder |
 | Have it written for you | **A topic**, and type what it's about. Needs the free Gemini key |
 | Get an idea | **Trends**, then **Pick one and make it**. Needs the Gemini key and YouTube connected |
-| Several YouTube channels | **Setup**, **Add another channel**. You pick one each time you approve a video |
+| Several YouTube channels | **Setup**, **Add another channel**. You pick one on Make, and it stays picked when you approve |
 | Make it yours | **Trends**, **Make it sound like your channel**: what it's about, what you think, how you talk |
 | Talk yourself | **My recording**. Say "hey AI, show ..." for anything you want on the screen, beside you or full screen |
 | Talk over a video of yours | **Voice over** |
