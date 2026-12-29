@@ -6,13 +6,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { auth as googleAuth } from '@googleapis/youtube';
-import { paths, writeJsonFile } from './config.js';
+import { changeChannel, channels, fillIn, freshTokens, keepSignIn, mainChannel, nameOf, tokensOf, whoAmI } from './channels.js';
+import { paths } from './config.js';
 import { Logger, UserError } from './logger.js';
 
 const log = new Logger('sign-in');
 // force-ssl covers uploads, thumbnails and captions. The second reads your stats.
 export const SCOPES = ['https://www.googleapis.com/auth/youtube.force-ssl', 'https://www.googleapis.com/auth/yt-analytics.readonly'];
-const tokenFile = () => path.join(paths.config, 'tokens.json');
 
 export const CLIENT_FILE = 'client_secret.json';
 export function checkClient(data) {
@@ -28,27 +28,31 @@ export function readClient() {
     let data; try { data = JSON.parse(fs.readFileSync(path.join(paths.config, name), 'utf8')); } catch { throw new UserError(`config/${name} isn't valid JSON. Download it from Google again.`, 'no_client'); }
     if (data.web || (data.installed ?? data.youtube)?.client_id) return checkClient(data);
   }
-  throw new UserError('YouTube isn\'t set up yet. Open Setup on the page and follow the YouTube steps.', 'no_client');
+  throw new UserError('YouTube isn\'t connected yet. Open Setup and follow the YouTube steps.', 'no_client');
 }
 
-export function getAuth() {
-  const client = readClient(); let tokens;
-  try { tokens = JSON.parse(fs.readFileSync(tokenFile(), 'utf8')); } catch { throw new UserError('You aren\'t signed in to YouTube yet. Open Setup on the page and press Sign in.', 'not_signed_in'); }
+// The sign-in of one channel. Without a name for it, that's the main one.
+export function getAuth(channel = mainChannel()) {
+  const client = readClient(); let tokens = channel && tokensOf(channel);
+  if (!tokens) throw new UserError('You aren\'t signed in to YouTube yet. Open Setup and press Sign in to YouTube.', 'not_signed_in');
   const auth = new googleAuth.OAuth2({ clientId: client.id, clientSecret: client.secret });
   auth.setCredentials(tokens);
   // Google sends a new short-lived token now and then, but the long-lived one only once.
-  auth.on('tokens', (fresh) => { tokens = { ...tokens, ...fresh }; writeJsonFile(tokenFile(), tokens, 0o600); });
+  auth.on('tokens', (fresh) => { const before = tokens; tokens = { ...tokens, ...fresh }; freshTokens(channel.file, before, tokens); });
   return auth;
 }
 export const signedIn = () => { try { getAuth(); return true; } catch { return false; } };
 
-// Which sign-in this is, as a mark that gives nothing away. Your numbers are kept under it and go with it.
-export function whoIsIn() { try { const { credentials: c } = getAuth(); return c.refresh_token || c.access_token ? crypto.createHash('sha256').update(String(c.refresh_token ?? c.access_token)).digest('hex').slice(0, 20) : null; } catch { return null; } }
-
-// Gives the permission back to Google, then deletes the sign-in from this PC. YouTube's rules ask for both.
-export async function signOut({ auth } = {}) {
-  let told = true; try { auth ??= getAuth(); const { refresh_token: a, access_token: b } = auth.credentials; if (a || b) await auth.revokeToken(a ?? b); } catch (error) { told = error.response?.status === 400; if (!told) log.warn(`Google wasn't told that you signed out: ${error.message}`); } // 400: Google already took it back
-  for (const f of [tokenFile(), `${tokenFile()}.old`]) fs.rmSync(f, { force: true }); return { told };
+// Google says so when a sign-in ran out, or when somebody took it back on Google's own page.
+export const hasEnded = (error) => /invalid_grant/.test(`${error?.message} ${JSON.stringify(error?.response?.data ?? '')}`);
+// The sign-in a video is sent with. When it has ended, the message says which channel it is.
+export function tokenFor(auth, channel) {
+  return async () => { try { return (await auth.getAccessToken()).token; } catch (error) { if (!channel || !hasEnded(error)) throw error; if (!channel.lostAt) changeChannel(channel.file, { lostAt: new Date().toISOString() }); throw new UserError(`The YouTube sign-in of ${nameOf(channel)} has ended. Sign in to it again in Setup, then start this once more.`, 'not_signed_in'); } };
+}
+// Asks YouTube which channel a sign-in is, for one from an older version. Quiet when it can't.
+export async function learnChannels({ ask = whoAmI, fetchImpl } = {}) {
+  for (const c of channels().filter((x) => !x.id)) try { const me = await ask(getAuth(c)); if (me) await fillIn(c.file, me, fetchImpl ? { fetchImpl } : {}); } catch (error) { log.warn(`YouTube didn't say which channel is signed in: ${error.message}`); }
+  return channels();
 }
 
 export function openBrowser(url) {
@@ -57,7 +61,11 @@ export function openBrowser(url) {
   const child = spawn(program, args, { stdio: 'ignore', detached: true }); child.on('error', () => {}); child.unref();
 }
 
-export async function signIn({ open = openBrowser, makeClient, timeoutMs = 300000 } = {}) {
+// "add" is for one more channel. Without it, this signs in again, or for the first time.
+// It never takes the place of another channel: Google's page is where you pick, and what you
+// picked there is looked up before anything is kept.
+export async function signIn({ open = openBrowser, makeClient, timeoutMs = 300000, add = false, ask = whoAmI, fetchImpl } = {}) {
+  if (add && channels().some((c) => !c.id)) throw new UserError('First sign in again to the channel you have. YouTube has to tell me its name before a second one can come in.', 'not_signed_in');
   const client = readClient(); const state = crypto.randomBytes(24).toString('base64url');
   const verifier = crypto.randomBytes(48).toString('base64url'); const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
   let settle; const answer = new Promise((resolve, reject) => { settle = { resolve, reject }; });
@@ -76,7 +84,7 @@ export async function signIn({ open = openBrowser, makeClient, timeoutMs = 30000
   try {
     const options = { clientId: client.id, clientSecret: client.secret, redirectUri: `http://127.0.0.1:${server.address().port}/callback` };
     const auth = makeClient ? makeClient(options) : new googleAuth.OAuth2(options);
-    const url = auth.generateAuthUrl({ access_type: 'offline', prompt: 'consent', scope: SCOPES, state, code_challenge: challenge, code_challenge_method: 'S256' });
+    const url = auth.generateAuthUrl({ access_type: 'offline', prompt: 'select_account consent', scope: SCOPES, state, code_challenge: challenge, code_challenge_method: 'S256' });
     log.info(`Opening Google in your browser. If nothing opens, paste this address there:\n${url}`);
     open(url);
     const code = await answer;
@@ -86,7 +94,9 @@ export async function signIn({ open = openBrowser, makeClient, timeoutMs = 30000
     const missing = SCOPES.filter((s) => !granted.includes(s));
     if (missing.includes(SCOPES[0])) throw new UserError('The YouTube box wasn\'t ticked on Google\'s page, so uploads can\'t work. Press Sign in again and tick it.', 'not_signed_in');
     if (missing.length) log.warn('The analytics box wasn\'t ticked, so watch time won\'t show. Views and likes will.');
-    writeJsonFile(tokenFile(), tokens, 0o600);
-    log.ok('Signed in to YouTube.');
+    let me = null; let why = null; try { auth.setCredentials?.(tokens); me = await ask(auth); } catch (error) { why = error; log.warn(`YouTube didn't say which channel that is: ${error.message}`); }
+    if (!me && !why) throw new UserError('That Google account has no YouTube channel, so nothing was changed. Sign in again and pick the account your channel is under.', 'not_signed_in');
+    if (!me && channels().some((c) => c.id)) throw new UserError('YouTube didn\'t say which channel you picked, so nothing was changed. Check your internet, wait a minute and try again.', 'not_signed_in');
+    const kept = await keepSignIn(tokens, me, { fetchImpl }); log.ok(me ? `Signed in to YouTube as ${me.name}.` : 'Signed in to YouTube.'); return kept;
   } finally { clearTimeout(timer); server.close(); server.closeAllConnections?.(); }
 }

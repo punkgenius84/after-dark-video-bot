@@ -6,7 +6,8 @@ import crypto from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { youtube as youtubeApi } from '@googleapis/youtube';
-import { getAuth } from '../utils/youtube-auth.js';
+import { channelFor, channels, FIRST, pickChannel } from '../utils/channels.js';
+import { getAuth, learnChannels, tokenFor } from '../utils/youtube-auth.js';
 import { startUpload, sendFile } from '../utils/resumable-upload.js';
 import { withLock } from '../utils/lock.js';
 import { approvedSpanish } from '../utils/spanish.js';
@@ -36,7 +37,7 @@ const send = {
 export class PublishingSchedulingAgent {
   constructor({ db, auth, fetchImpl = fetch, uploadUrl = UPLOAD, youtube, pause } = {}) { Object.assign(this, { db, auth, fetchImpl, uploadUrl, youtube, pause }); }
 
-  async approve(id, { privacy = 'private', publishAt = null, madeForKids, paidPromotion, realisticAi, factsReviewed = false }) {
+  async approve(id, { privacy = 'private', publishAt = null, madeForKids, paidPromotion, realisticAi, factsReviewed = false, channel }) {
     const video = this.db.video(id); if (!video) throw new UserError(`There is no video "${id}"`, 'not_found');
     if (!['draft', 'approved'].includes(video.status)) throw new UserError(`"${video.title}" is ${video.status}, so it can't be approved now.`, 'wrong_state');
     if (!['private', 'unlisted', 'public'].includes(privacy)) throw new UserError('Privacy must be private, unlisted or public.');
@@ -52,7 +53,10 @@ export class PublishingSchedulingAgent {
       if (when.getTime() < Date.now() + 15 * 60000) throw new UserError('The publish time must be at least 15 minutes from now.');
       if (privacy !== 'public') throw new UserError('A publish time makes the video public, so choose public with it.');
     }
-    const approval = { at: new Date().toISOString(), privacy, publishAt: when?.toISOString() ?? null, madeForKids, paidPromotion, realisticAi, factsReviewed, fingerprint: await fingerprint(video.folder) };
+    // The approval is for one channel. Versions before 2.7 know only the first one, so for another
+    // channel the mark is written in a way that they don't accept, and they ask for a new approval.
+    const to = pickChannel(channel); const files = await fingerprint(video.folder);
+    const approval = { channel: to && { id: to.id, name: to.name }, at: new Date().toISOString(), privacy, publishAt: when?.toISOString() ?? null, madeForKids, paidPromotion, realisticAi, factsReviewed, fingerprint: to && to.file !== FIRST ? `${files}:${to.id}` : files };
     return this.db.update(id, { status: 'approved', approval, error: null });
   }
 
@@ -72,12 +76,19 @@ export class PublishingSchedulingAgent {
     return withLock(path.join(video.folder, 'uploading.lock'), 'This upload is already running.', () => this.#upload(id, options));
   }
 
+  // The sign-in of the channel this video was approved for, and of no other.
+  async #signIn(video) {
+    if (this.auth) return { auth: this.auth, token: tokenFor(this.auth) }; if (video.approval?.channel?.id && channels().some((c) => !c.id)) await learnChannels();
+    if (!channels().length) getAuth(); const channel = channelFor(video); const auth = getAuth(channel); return { auth, token: tokenFor(auth, channel) };
+  }
+  async #youtube(video) { return this.youtube ?? youtubeApi({ version: 'v3', auth: (await this.#signIn(video)).auth }); }
+
   async #upload(id, { onProgress = () => {} }) {
     const video = this.db.video(id);
     if (video.status === 'uploaded') throw new UserError(`"${video.title}" is already on YouTube: https://youtu.be/${video.youtube_id}`, 'wrong_state');
     if (!['approved', 'uploading'].includes(video.status)) throw new UserError(`"${video.title}" needs your approval before it can upload.`, 'wrong_state');
-    const auth = this.auth ?? getAuth(); const token = async () => (await auth.getAccessToken()).token;
-    if (await fingerprint(video.folder) !== video.approval.fingerprint) {
+    const { auth, token } = await this.#signIn(video); const files = await fingerprint(video.folder); const a = video.approval;
+    if (a.fingerprint !== files && !(a.channel?.id && a.fingerprint === `${files}:${a.channel.id}`)) {
       this.db.update(id, { status: 'draft', approval: null, upload_url: null });
       throw new UserError('The files changed after you approved them. Look at the video again and approve it again.', 'wrong_state');
     }
@@ -146,7 +157,7 @@ export class PublishingSchedulingAgent {
   }
 
   async #resend(id, step, seen) {
-    const video = this.db.video(id); const { bytes } = this.canResend(video, step, seen); const youtube = this.youtube ?? youtubeApi({ version: 'v3', auth: this.auth ?? getAuth() }); let failed = null;
+    const video = this.db.video(id); const { bytes } = this.canResend(video, step, seen); const youtube = await this.#youtube(video); let failed = null;
     try { await send[step](youtube, video.youtube_id, Readable.from([bytes])); } catch (error) {
       // Captions that got there while the answer got lost: YouTube says it has them.
       if (step !== 'captions' || (error.response?.data?.error?.errors?.[0]?.reason ?? error.errors?.[0]?.reason) !== 'captionExists') { failed = missingStep(step, error, undefined, true); log.warn(`The ${EXTRAS[step].name} didn't go up: ${failed.text}`, error); }
@@ -158,10 +169,15 @@ export class PublishingSchedulingAgent {
   // The approved Spanish, to a video that is already up. The press names the exact text that was shown.
   async sendSpanish(id, { seen } = {}) {
     const video = this.db.video(id); if (!video) throw new UserError(`There is no video "${id}"`, 'not_found');
-    return withLock(path.join(video.folder, 'uploading.lock'), 'Something is already on its way to YouTube for this video.', () => sendSpanish({ video, seen, youtube: this.youtube ?? youtubeApi({ version: 'v3', auth: this.auth ?? getAuth() }) }));
+    return withLock(path.join(video.folder, 'uploading.lock'), 'Something is already on its way to YouTube for this video.', async () => sendSpanish({ video, seen, youtube: await this.#youtube(video) }));
   }
 
   // For the case above, once the person has looked in YouTube Studio.
+  // You changed your mind before anything was sent.
+  takeBack(id) {
+    if (!this.db.move(id, 'approved', 'draft')) throw new UserError('Only an approved video that isn\'t uploaded yet can go back.', 'wrong_state');
+    return this.db.update(id, { approval: null, error: null });
+  }
   resetUpload(id) {
     const video = this.db.video(id); if (video?.status !== 'uploading') throw new UserError('Only a stopped upload can be reset.', 'wrong_state');
     return this.db.update(id, { status: 'draft', approval: null, upload_url: null, error: null });

@@ -4,13 +4,14 @@
   let list = null; let busy = false; const calm = matchMedia('(prefers-reduced-motion: reduce)'); const VOLUME = { soft: 'Soft', normal: 'Normal', loud: 'Louder' };
   const said = (id, className) => { const p = el('p', { id, className }); p.setAttribute('role', className === 'error' ? 'alert' : 'status'); return p; };
   $('sound').append(
-    el('fieldset', {}, el('legend', { textContent: 'Music' }), el('div', { className: 'chips voices', id: 'songs' }), el('p', { className: 'hint', id: 'song-about' }),
-      el('div', { className: 'row sound-row' }, el('span', { className: 'label', id: 'volume-label', textContent: 'Under your voice' }), el('div', { className: 'chips', id: 'volumes' }), el('label', { className: 'check' }, el('input', { type: 'checkbox', id: 'effects', name: 'effects' }), el('span', { textContent: 'Small sound effects' }))),
+    el('fieldset', {}, el('p', { className: 'hint', textContent: 'The bot writes a new song for every video, so no two are the same. Press a mood if you want to pick how it feels, and \u25B6 to hear it.' }), el('div', { className: 'chips voices', id: 'songs' }), el('p', { className: 'hint', id: 'song-about' }),
+      el('div', { className: 'row sound-row' }, el('span', { className: 'label', id: 'volume-label', textContent: 'Under your voice' }), el('div', { className: 'chips', id: 'volumes' })),
       el('details', { id: 'song-add' }, el('summary', { textContent: 'Use a song of mine' }), el('div', { className: 'song-form' },
         el('label', { className: 'field' }, 'Credit line, if its license asks for one', el('input', { id: 'song-credit', maxLength: 300, placeholder: 'Song by Artist, license, link' })),
         el('label', { className: 'check' }, el('input', { type: 'checkbox', id: 'song-mine' }), el('span', { textContent: 'I\'m allowed to use this song in videos that earn money.' })),
         el('label', { className: 'drop slim' }, el('input', { type: 'file', id: 'song-file', accept: 'audio/*,.mp3,.wav,.m4a,.flac,.ogg' }), el('span', { id: 'song-drop', textContent: 'Drop a music file here, or press to choose' })), said('song-error', 'error'),
         el('p', { className: 'hint', textContent: 'YouTube Studio has free music that is safe to use, under Audio Library. Download a song there and add it here.' })))));
+  $('effects-box').append(el('label', { className: 'check' }, el('input', { type: 'checkbox', id: 'effects', name: 'effects' }), el('span', { textContent: 'Small sounds when something new comes on screen' })));
   $('captions').append(el('fieldset', {}, el('legend', { textContent: 'Captions' }), el('div', { className: 'caption-styles', id: 'caption-styles' })));
   $('songs').setAttribute('role', 'radiogroup'); $('songs').setAttribute('aria-label', 'Music'); $('volumes').setAttribute('role', 'radiogroup'); $('volumes').setAttribute('aria-labelledby', 'volume-label');
 
@@ -19,7 +20,7 @@
     try { const blob = await (await ask(`/sound/play/${id}`)).blob(); if (turn !== listen.turn) return; player = new Audio(URL.createObjectURL(blob)); player.volume = 0.7; player.onended = rest; button.textContent = '\u25A0'; await player.play(); } catch (error) { if (turn !== listen.turn) return; rest(); $('song-add').open = true; put('song-error', error.message); }
   }
   function songs() {
-    const all = [...list.songs.map((s) => ({ value: s.id, text: s.name, about: s.about, play: !['auto', 'off'].includes(s.id) })), ...list.own.map((s) => ({ value: `own:${s.id}`, text: s.name, about: s.credit ? `Yours. The description gets: ${s.credit}` : 'Yours, with no credit line', play: true, own: s.id }))];
+    const none = list.songs.filter((s) => s.id === 'off'); const all = [...[...list.songs.filter((s) => s.id !== 'off')].map((s) => ({ value: s.id, text: s.name, about: s.about, play: !['auto', 'off'].includes(s.id) })), ...list.own.map((s) => ({ value: `own:${s.id}`, text: s.name, about: s.credit ? `Yours. The description gets: ${s.credit}` : 'Yours, with no credit line', play: true, own: s.id })), ...none.map((s) => ({ value: s.id, text: s.name, about: s.about, play: false }))];
     radios($('songs'), 'music', all, list.now.music, (i, input) => {
       if (!i.play) return chip(i, input); const play = el('button', { type: 'button', textContent: '\u25B6', onclick: () => hear(i.own ?? i.value, play) }); play.setAttribute('aria-label', `Hear ${i.text}`); return el('span', { className: 'voice' }, chip({ ...i, tip: i.about }, input), play, i.own && remove(i)); });
   }
@@ -41,7 +42,7 @@
   };
   for (const id of ['sound', 'captions']) $(id).addEventListener('change', (e) => { if (['music', 'captions'].includes(e.target.name)) look(); });
   // How it is set, in words, for the closed parts of the page.
-  const words = () => { if (!list) return null; const m = picked('music'); const c = picked('captions'); return { music: m === 'off' ? 'no music' : m === 'auto' ? 'music the bot picks' : `"${[...list.songs, ...list.own.map((o) => ({ ...o, id: `own:${o.id}` }))].find((x) => x.id === m)?.name ?? ''}"`, effects: $('effects').checked ? 'small sound effects' : null, captions: { off: 'no captions', look: 'captions that match it' }[c] ?? `"${list.captions.find((x) => x.id === c)?.name}" captions` }; };
+  const words = () => { if (!list) return null; const m = picked('music'); const c = picked('captions'); return { music: m === 'off' ? 'no music' : m === 'auto' ? 'new song, the bot picks the mood' : `${list.songs.some((x) => x.id === m) ? 'new song, ' : ''}"${[...list.songs, ...list.own.map((o) => ({ ...o, id: `own:${o.id}` }))].find((x) => x.id === m)?.name ?? ''}"`, effects: $('effects').checked ? 'small sound effects' : null, captions: { off: 'no captions', look: 'captions that match it' }[c] ?? `"${list.captions.find((x) => x.id === c)?.name}" captions` }; };
   window.soundPicker = { words, body: () => (list ? { music: picked('music'), volume: picked('volume'), effects: $('effects').checked, captions: picked('captions') } : undefined), captions: () => (list ? picked('captions') : null), save: async () => { if (list) await api('/sound/defaults', window.soundPicker.body()); } };
   load().catch((error) => put('song-about', error.message));
 })();

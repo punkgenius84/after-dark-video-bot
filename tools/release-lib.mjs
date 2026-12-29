@@ -15,7 +15,7 @@ const NOT_IN_ZIP = new Set(['docs', 'tools', '.github', 'dist', '.gitignore', '.
 const NEVER = new Set(['node_modules', 'data', 'models', '.update', '.git']);
 // Your own scripts live in this folder too, so only these three names are released from it.
 const EXAMPLES = new Set(['sim-swap.md', 'quick-test.md', 'README.txt']);
-const KINDS = /\.(js|mjs|json|md|txt|html|css|bat|otf|ttf|woff2|svg|png|jpg|webp|yml|example)$|(^|\/)(LICENSE|NOTICE|\.gitignore|\.gitattributes|\.nojekyll)$/;
+const KINDS = /\.(js|mjs|json|md|txt|html|css|bat|otf|ttf|woff2|svg|png|ico|jpg|webp|yml|example)$|(^|\/)(LICENSE|NOTICE|\.gitignore|\.gitattributes|\.nojekyll)$/;
 
 // Sound and video only from these two places: the look previews the bot drew, and packs with a license beside them.
 const MEDIA = /^(?:dashboard\/looks\/[\w-]+\.mp4|assets\/[\w-]+\/(?:[\w .-]+\/)*[\w .-]+\.(?:mp3|ogg|opus|m4a|wav|flac|mp4))$/;

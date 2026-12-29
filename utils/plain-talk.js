@@ -88,9 +88,9 @@ const PACE = {
 };
 export function voiceRules(style = null) {
   return `How it has to sound, because it is heard and not read:
-- Like one person telling a friend something at the kitchen table. Speak to one viewer, as "you". Always use short forms: don't, it's, you're, that's, can't.
+- Like one person telling a friend something at the kitchen table. Speak to one viewer, as "you", ${style?.kind === 'story' ? 'but in a story stay with the people in it, and don\'t push a "you" into it' : 'wherever it is about them'}. Always use short forms: don't, it's, you're, that's, can't.
 - ${PACE[style?.energy] ?? PACE.steady} Never three sentences in a row with the same length or the same start.
-- Each line picks up the one before it: with "so", "but", "and", a question it answers, or a word it carries on. Only say that one thing caused another when a source says so.
+- Each line picks up the one before it: it answers it, carries on a word from it, or turns it around. "So" and "but" are for real turns, about one line in six. Never two lines in a row that start with one of them. Only say that one thing caused another when a source says so.
 - Never read numbers out like a table. Not "In 2020 it was A. In 2022 it was B. In 2024 it was C." but "It was A back in 2020. By 2024? C." Pick the one or two numbers that carry the point.
 - Don't read the screen out. On a chart, a list or a page, the picture shows it. The voice says what it means, or what to do about it.
 - An everyday example helps where it only shows what a source already says. Open it with "Say" or "Imagine", so nobody takes it for something that happened, and give it no name, place or number.

@@ -1,6 +1,6 @@
 {
   "name": "after-dark-video-bot",
-  "version": "2.6.2",
+  "version": "2.7.0",
   "description": "Turns a script or a topic into a real video on your own PC, checks its facts, and uploads it to YouTube once you approve it.",
   "license": "MIT",
   "private": true,

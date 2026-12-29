@@ -1,91 +1,137 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-cat="{{CAT}}" data-skin="{{SKIN}}">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="agent-key" content="{{TOKEN}}">
-<title>After Dark Video Bot</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/media.css"><link rel="stylesheet" href="/look-picker.css"><link rel="stylesheet" href="/trends.css"><link rel="stylesheet" href="/week.css"><link rel="stylesheet" href="/thumbnail.css"><link rel="stylesheet" href="/footage.css"><link rel="stylesheet" href="/sound.css"><link rel="stylesheet" href="/release.css"><link rel="stylesheet" href="/shorts.css"><link rel="stylesheet" href="/openings.css"><link rel="stylesheet" href="/channel.css"><link rel="stylesheet" href="/ask.css"><link rel="stylesheet" href="/spanish.css"><script src="/app.js" defer></script><script src="/media.js" defer></script><script src="/look-picker.js" defer></script><script src="/trends.js" defer></script><script src="/week.js" defer></script><script src="/thumbnail.js" defer></script><script src="/footage.js" defer></script><script src="/release.js" defer></script><script src="/shorts.js" defer></script><script src="/boring.js" defer></script><script src="/facts.js" defer></script><script src="/openings.js" defer></script><script src="/spanish.js" defer></script><script src="/channel.js" defer></script><script src="/sound.js" defer></script><script src="/ask.js" defer></script>
+<title>After Dark Video Bot</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/media.css"><link rel="stylesheet" href="/look-picker.css"><link rel="stylesheet" href="/trends.css"><link rel="stylesheet" href="/week.css"><link rel="stylesheet" href="/channels.css"><link rel="stylesheet" href="/thumbnail.css"><link rel="stylesheet" href="/footage.css"><link rel="stylesheet" href="/sound.css"><link rel="stylesheet" href="/release.css"><link rel="stylesheet" href="/shorts.css"><link rel="stylesheet" href="/openings.css"><link rel="stylesheet" href="/channel.css"><link rel="stylesheet" href="/ask.css"><link rel="stylesheet" href="/spanish.css"><link rel="stylesheet" href="/howto.css"><link rel="stylesheet" href="/make.css"><link rel="stylesheet" href="/skins/all.css"><script src="/app.js" defer></script><script src="/mics.js" defer></script><script src="/media.js" defer></script><script src="/look-picker.js" defer></script><script src="/trends.js" defer></script><script src="/week.js" defer></script><script src="/thumbnail.js" defer></script><script src="/footage.js" defer></script><script src="/release.js" defer></script><script src="/shorts.js" defer></script><script src="/boring.js" defer></script><script src="/facts.js" defer></script><script src="/openings.js" defer></script><script src="/spanish.js" defer></script><script src="/channel.js" defer></script><script src="/sound.js" defer></script><script src="/ask.js" defer></script><script src="/howto.js" defer></script><script src="/change.js" defer></script>
+<script src="/quit.js" defer></script>
+<script src="/scripts.js" defer></script>
+<script src="/channels.js" defer></script>
 </head>
 <body>
 <header>
   <a class="brand" href="#make" id="channel">After Dark Video Bot</a>
-  <nav aria-label="Pages"><a href="#make">Make</a><a href="#trends">Trends</a><a href="#week">Week <b id="week-count"></b></a><a href="#videos">Videos <b id="count"></b></a><a href="#setup">Setup <b id="setup-count"></b></a></nav>
+  <nav aria-label="Pages"><a href="#make">Make</a><a href="#week">Week <b id="week-count"></b></a><a href="#videos">Videos <b id="count"></b></a><a href="#setup">Setup <b id="setup-count"></b></a><a href="#howto">How to</a></nav>
   <a class="tally" id="tally" href="#make"><i></i><span id="job" role="status">Starting</span></a>
+  <button type="button" class="quit-open" id="quit-open" title="Closes the bot. Closing only the window leaves it on.">Quit</button>
 </header>
+<div class="unfinished" id="unfinished" role="status" hidden></div>
+<p class="busy-line" id="busy-line" role="status" hidden></p>
 <p class="alert" id="alert" role="alert" hidden><span id="alert-text"></span> <a id="alert-fix" href="#setup" hidden>Open Setup</a> <span id="alert-acts"></span> <button type="button" class="link" id="alert-close" hidden>Close</button></p>
 
 <main>
   <ol class="path" id="path" aria-label="The steps of this video"></ol>
 
   <section id="page-make">
-    <form id="make" class="desk">
+    <div id="make" class="desk">
+      <div class="kinds" id="kinds" role="radiogroup" aria-label="Kind of video">
+        <label><input type="radio" name="from" value="trends"><span><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Trends</span></label>
+        <label><input type="radio" name="from" value="topic"><span><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.500 1 2.500h6c0-1 .2-1.700 1-2.500A6 6 0 0 0 12 3z"/></svg>A topic</span></label>
+        <label><input type="radio" name="from" value="script" checked><span><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>My script</span></label>
+        <label><input type="radio" name="from" value="talk"><span><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>My recording</span></label>
+        <label><input type="radio" name="from" value="over"><span><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="1"/><path d="M15 11l6-4v10l-6-4z"/></svg>Voice over</span></label>
+      </div>
       <div class="controls">
-        <div class="start"><div class="tabs" role="radiogroup" aria-label="Start from">
-          <label><input type="radio" name="from" value="script" checked><span>My script</span></label>
-          <label><input type="radio" name="from" value="topic"><span>A topic</span></label>
-          <label><input type="radio" name="from" value="talk"><span>My recording</span></label>
-          <label><input type="radio" name="from" value="over"><span>Voice over a video</span></label>
+        <div class="changing" id="changing" hidden></div>
+        <div id="by-trends" class="part by-trends" hidden>
+          <div class="head"><h2><b class="step-no">1</b>Pick what it's about</h2><a class="how-link" href="#howto/trends">How it works</a><p id="trends-note" role="status"></p><p id="trends-ago"></p><button type="button" class="quiet" id="trends-look">Look now</button></div>
+      <p class="trend-alert" id="trends-problem" role="alert" hidden><span id="trends-problem-text"></span> <a href="#setup/youtube" id="trends-fix" hidden>Open Setup</a></p>
+      <div class="first" id="trends-first" hidden>
+      <h2>What is your channel about?</h2><p>Tap a few topics. Then see what people are watching on them this week.</p>
+      <div class="starters" id="trends-starters"></div>
+      <form class="tags" id="first-add"><input id="first-topic" maxlength="60" aria-label="A topic of your own" placeholder="Or type your own"><button>Add</button></form>
+      <div class="row"><button type="button" class="go" id="trends-show">Show me what's trending</button><p class="hint" id="trends-count" role="status"></p></div>
+    </div>
+      <form class="tags" id="trends-add"><span class="label" id="trends-label">Your topics</span><ul id="trends-topics" aria-labelledby="trends-label"></ul><input id="trends-topic" maxlength="60" aria-label="Add a topic" placeholder="Add a topic"><button>Add</button><span class="ideas" id="trends-suggest" role="group" aria-label="Topics you could add"></span></form>
+      <p class="narrow" id="trends-narrow" hidden></p>
+    <p class="hint" id="trends-auto" hidden>These came from your own channel. Take off any that don't fit.</p><p class="error" id="trends-add-error" role="alert"></p>
+          <div class="fact-switch slim-facts" id="facts-trends"></div>
+      <ol class="stages" id="trends-stages" hidden></ol>
+      <div class="trend-bar" id="trends-bar"><div class="chips" role="radiogroup" aria-label="Sort by"><label><input type="radio" name="trend-sort" value="new" checked><span>Newest and most watched</span></label><label><input type="radio" name="trend-sort" value="small"><span>Smallest channels first</span></label></div><p class="hint" id="trends-hidden"></p></div>
+      <ul class="trend-list" id="trends-list" aria-label="What people are watching"></ul>
+          <button type="button" class="quiet show-all" id="trends-all" hidden></button>
+          <form class="idea" id="idea-form"><h3>Got your own idea?</h3><p class="hint">Something you saw on TikTok or anywhere else. Say it in a few words and it gets made the same way.</p>
+        <div class="row"><input id="idea-subject" maxlength="300" aria-label="Your idea" placeholder="Fake wallet apps in the app stores"><button>Make this video</button></div><p class="error" id="idea-error" role="alert"></p><p id="idea-fix" hidden><a href="#setup/writer">Open Setup</a></p></form>
+          <div class="searched" id="trends-google" hidden><h3>Searched a lot on Google</h3><p class="hint" id="trends-google-note"></p><div class="chips" id="trends-terms"></div></div>
+      <details class="owner" id="owner"><summary><b>Make it sound like your channel</b> <span id="owner-state"></span></summary>
+      <form id="owner-form">
+        <label class="field">What your channel is about<input id="owner-about" maxlength="400" placeholder="Weeknight dinners for people with a tiny kitchen and no time"><span class="hint">Trends that don't belong here get passed over. Leave it blank and it goes by your topics.</span></label>
+        <label class="field">What you think, one thing per line<textarea id="owner-views" rows="4" placeholder="A cheap sharp knife beats an expensive dull one&#10;Recipes shouldn't need a trip to three stores"></textarea><span class="hint">When one fits the subject, the video stands on it, in your words. The bot never makes up an opinion for you.</span></label>
+        <label class="field">How you talk<textarea id="owner-talk" rows="3" maxlength="2000" placeholder="Paste a few things you really said, like a message to a friend or a bit of your last video"></textarea></label>
+        <div class="row"><button>Save</button><p class="hint" id="owner-said" role="status"></p></div><p class="error" id="owner-error" role="alert"></p>
+        <p class="hint">With Gemini as your writer, these lines go to Google together with each script. Don't put anything private in them.</p>
+      </form></details>
+          <details class="owner" id="by-day"><summary><b>Let it look every day</b> <span id="by-day-state"></span></summary>
+            <div class="trend-foot"><div class="by-itself" id="by-itself"><label class="check"><input type="checkbox" id="trends-daily"><span>Look by itself once a day, after 7 in the morning. It only fills this list.</span></label>
+        <label class="check"><input type="checkbox" id="trends-draft"><span>Also make one draft a day by itself. It never uploads.</span></label></div>
+            <p class="error" id="trends-daily-error" role="alert"></p><p class="hint" id="trends-left"></p>
+        <p class="hint" id="trends-gemini"></p>
+            <p class="hint">Titles, pictures and counts come from YouTube, and the titles and counts are deleted from this PC after 7 days. News pages are found with <a href="https://www.gdeltproject.org" target="_blank" rel="noreferrer">GDELT</a>. Top searches come from <a href="https://www.google.com/trends" target="_blank" rel="noreferrer">Google Trends</a>. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube's terms</a>, <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google's privacy policy</a></p></div></details>
         </div>
-          <div class="tabs shapes" id="shapes" role="radiogroup" aria-label="Shape">
+        <div id="by-topic" class="part" hidden>
+          <h2><b class="step-no">1</b>Say what it's about</h2>
+          <label class="field">Topic<input id="topic" maxlength="300" placeholder="How to sharpen a kitchen knife"></label>
+          <label class="field">Your take on it, if you have one<textarea id="angle" rows="3" maxlength="2000" placeholder="What you tell people that others leave out"></textarea></label>
+          <label class="field">Pages to take the facts from, one on each line<textarea id="sources" rows="2" placeholder="Leave it blank and the bot finds them"></textarea></label>
+          <div class="row save-topic"><button type="button" id="queue">Save it for later</button><ul class="queue" id="topics" aria-label="Topics saved for later"></ul></div>
+        </div>
+        <div id="by-script" class="part">
+          <h2><b class="step-no">1</b><span id="by-script-title">Pick your script</span></h2>
+          <div class="row script-tools"><button type="button" id="script-paste">Paste a script</button><button type="button" class="quiet" id="script-folder">Open the folder</button></div>
+          <form class="paste" id="paste-form" hidden><label class="field">The words<textarea id="paste-text" rows="8" placeholder="Paste or type what the voice says. A blank line starts a new part."></textarea></label><label class="field">Title, if you have one<input id="paste-name" maxlength="100"></label><div class="row"><button class="use">Use these words</button><button type="button" class="link" id="paste-shut">Close</button></div></form>
+          <p class="error" id="scripts-error" role="alert"></p>
+          <ul class="scripts" id="scripts" aria-label="Scripts"></ul>
+          <div class="split" id="split" hidden></div>
+          <p class="hint" id="scripts-hint">These are the files in your my-scripts folder.</p>
+        </div>
+        <div id="by-talk-part" class="part" hidden><h2><b class="step-no">1</b>Talk, or pick a file</h2><div id="by-talk" class="by-talk"></div></div>
+        <div id="own-first" class="part" hidden><h2><b class="step-no">1</b>Pick your video and type the words</h2></div>
+        <div class="fact-switch slim-facts" id="facts-topic" hidden></div>
+        <div class="pick-first" id="pick-first" hidden><label class="check"><input type="checkbox" id="pick-first-on"><span>Let me pick the opening first</span></label><p class="hint" id="pick-first-hint"></p></div>
+        <details class="fold" id="own-fold" hidden><summary>Put your own pictures and videos in <span class="now" id="now-own"></span></summary><div id="own-last"><div id="own"></div></div></details>
+        <details class="fold" id="clips-fold" hidden><summary>See the clips first, or swap some</summary><div id="footage"></div></details>
+      </div>
+      <aside class="monitor">
+        <div class="watch"><button type="button" class="step" id="back" aria-label="Scene before">&#8249;</button><div class="screen" id="screen"><img id="frame" alt="A real frame of this video"><p id="frame-note"></p></div><button type="button" class="step" id="next" aria-label="Next scene">&#8250;</button></div>
+        <div class="opts-head"><h2><b class="step-no">2</b>Look and sound</h2><p class="watch-line"><span id="scene">Scene 1</span> <span class="time" id="runtime"></span></p></div>
+        <div class="opts" id="opts">
+          <div class="opt-row"><span class="opt-name">Shape</span><div class="chips shapes" id="shapes" role="radiogroup" aria-label="Shape">
             <label><input type="radio" name="format" value="wide" checked><span><i class="wide"></i>Wide</span></label>
             <label><input type="radio" name="format" value="short"><span><i class="tall"></i>Short</span></label>
           </div></div>
-        <div id="by-script">
-          <ul class="scripts" id="scripts" aria-label="Scripts"></ul>
-          <p class="hint" id="scripts-hint">These are the files in your my-scripts folder.</p>
-        </div>
-        <div id="by-topic" hidden>
-          <div class="topic-row"><label class="field">Topic<input id="topic" maxlength="300" placeholder="Hardware wallets and seed phrases"></label><button type="button" class="quiet" id="queue">Save for later</button></div>
-          <p class="hint">The free AI writer finds the facts and writes it. You can stop here and press Make this video.</p>
-          <ul class="queue" id="topics" aria-label="Topics saved for later"></ul>
-        </div>
-        <div id="by-talk" class="by-talk" hidden></div>
-        <div id="own-first"></div>
-        <div class="fact-switch"></div>
-        <div class="groups">
-          <p class="label" id="groups-hint">The rest is set. Open one only if you want to change it.</p>
-          <details class="group" id="group-says"><summary><strong>What it says</strong><span class="now" id="now-says"></span></summary><div>
-            <div class="topic" id="topic-more" hidden>
-              <label class="field">Your take on it<textarea id="angle" rows="3" maxlength="2000" placeholder="What you tell people that others leave out"></textarea></label>
-              <label class="field">Pages to take the facts from, one per line<textarea id="sources" rows="3" placeholder="Blank uses Wikipedia"></textarea></label>
-              <div class="wide"><p class="label" id="length-label">Length</p><div class="chips" id="length" role="radiogroup" aria-labelledby="length-label"></div></div>
-            </div>
-            <div class="pick-first" id="pick-first" hidden><label class="check"><input type="checkbox" id="pick-first-on"><span>Let me pick the opening first</span></label><p class="hint" id="pick-first-hint"></p></div>
-          </div></details>
-          <details class="group" id="group-looks"><summary><strong>How it looks</strong><span class="now" id="now-looks"></span></summary><div>
-            <fieldset class="look-now"><legend>Look</legend><div class="look-row">
-              <button type="button" class="look-tile" id="look-tile"><video id="look-film" muted playsinline preload="none" tabindex="-1" aria-hidden="true"></video></button>
-              <div class="look-about"><p><strong id="look-name"></strong></p><p class="hint" id="look-blurb"></p><div class="swatches" id="looks"></div><button type="button" id="look-all">See all looks</button></div></div>
-            </fieldset>
+          <div class="opt-row" id="row-length"><span class="opt-name" id="length-label">Length</span><div class="chips" id="length" role="radiogroup" aria-labelledby="length-label"></div></div>
+          <details class="opt" id="opt-voice"><summary><span class="opt-name">Voice</span><span class="now" id="now-voice"></span><b class="opt-open">All voices</b><b class="opt-shut">Done</b></summary><div><div class="chips voices" id="voices" role="radiogroup" aria-label="Voice"></div></div></details>
+          <details class="opt" id="opt-look"><summary><span class="opt-name">Look</span><span class="now" id="now-look"></span><b class="opt-open" id="looks-many">All looks</b><b class="opt-shut">Done</b></summary><div>
+            <div class="look-row"><button type="button" class="look-tile" id="look-tile"><video id="look-film" muted playsinline preload="none" tabindex="-1" aria-hidden="true"></video></button>
+              <div class="look-about"><p><strong id="look-name"></strong></p><p class="hint" id="look-blurb"></p><button type="button" id="look-all">Big pictures and colors</button></div></div>
+            <div class="swatches" id="looks" role="radiogroup" aria-label="Look"></div></div></details>
+          <div class="opt-row" id="row-clips"><span class="opt-name">Clips</span><div id="clips"></div></div>
+          <details class="opt" id="opt-music"><summary><span class="opt-name">Music</span><span class="now" id="now-music"></span><b class="opt-open">Music and songs</b><b class="opt-shut">Done</b></summary><div id="sound"></div></details>
+          <details class="opt opt-more" id="opt-more"><summary><span class="opt-name">More options</span><span class="now" id="now-more"></span><b class="opt-open">Open</b><b class="opt-shut">Done</b></summary><div>
             <div id="captions"></div>
-          </div></details>
-          <details class="group" id="group-shows"><summary><strong>What it shows</strong><span class="now" id="now-shows"></span></summary><div>
-            <div id="footage"></div>
-            <div id="own-last"><div id="own"></div></div>
-            <fieldset><legend>Talking face</legend><div class="chips" id="faces"></div><p class="hint" id="face-hint" role="status"></p></fieldset>
-          </div></details>
-          <details class="group" id="group-sounds"><summary><strong>How it sounds</strong><span class="now" id="now-sounds"></span></summary><div>
-            <fieldset><legend>Voice</legend><div class="chips voices" id="voices"></div></fieldset>
-            <div id="sound"></div>
+            <fieldset id="effects-box"><legend>Sound effects</legend></fieldset>
+            <fieldset id="face-box"><legend>Talking face</legend><div class="chips" id="faces"></div><p class="hint" id="face-hint" role="status"></p></fieldset>
+            <div class="fact-switch" id="facts-more" hidden></div>
+            <div id="footage-ai"></div>
+            <div><button type="button" id="defaults">Start with these choices every time</button><p class="hint">Saves the shape, look, voice, clips, music and captions you have now.</p></div>
           </div></details>
         </div>
-      </div>
-      <aside class="monitor">
-        <div class="screen" id="screen"><img id="frame" alt="A real frame of this video"><p id="frame-note"></p></div>
-        <div class="transport">
-          <button type="button" class="step" id="back" aria-label="Scene before">&#8249;</button><span id="scene">Scene 1</span><button type="button" class="step" id="next" aria-label="Next scene">&#8250;</button>
-          <span class="time" id="runtime"></span>
+        <div class="send">
+          <div class="needs" id="needs" role="status" hidden><p id="needs-text"></p><a class="cta" id="needs-fix" href="#setup"></a></div>
+          <button type="button" class="go" id="go">Make this video</button>
+          <p class="holding" id="go-wait" role="status"></p>
+          <div class="ride" id="trends-ride" hidden><button type="button" class="go" id="trends-pick">Pick one and make it</button></div>
+          <p class="error" id="make-error" role="alert"></p>
+          <div class="ride-said" id="ride-said" hidden><p id="ride-next"></p><p class="ride-stop" id="ride-stop" role="alert" hidden><span id="ride-why"></span> <a class="button" id="ride-fix" href="#setup" hidden>Open Setup</a></p></div>
+          <p class="hint" id="shape-hint" role="status"></p>
         </div>
-        <p class="hint" id="shape-hint" role="status"></p>
-        <button class="go" id="go">Make this video</button>
-        <button type="button" class="link" id="defaults">Start with these choices every time</button>
-        <p class="error" id="make-error" role="alert"></p>
       </aside>
-    </form>
+    </div>
 
     <div id="making" class="making" hidden>
       <div class="hud">
         <div class="say"><p class="percent" aria-hidden="true"><b id="percent">0</b>%</p><div><h1 id="making-title"></h1><p id="making-step" role="status"></p><p class="making-did" id="making-did" hidden></p></div></div>
         <p class="hint" id="elapsed"></p>
-        <button type="button" class="quiet" id="stop">Stop</button>
+        <div class="stops"><button type="button" class="quiet" id="stop">Stop</button><button type="button" class="quiet" id="stop-change">Stop and change it</button><button type="button" class="quiet delete" id="stop-delete">Stop and delete it</button></div>
       </div>
       <div class="rig">
         <div class="screen live"><img id="live" alt="The video as it is being drawn" hidden><p id="live-note"></p></div>
@@ -96,7 +142,8 @@
   </section>
 
   <section id="page-videos" hidden>
-    <div class="head"><h1>Videos</h1><a class="to-channel" href="#channel">Where people stop watching</a><p id="stats-note" role="status"></p><button type="button" class="quiet" id="stats">Get my numbers</button></div>
+    <div class="head"><h1>Videos</h1><a class="to-channel" id="to-channel" href="#channel" hidden>Where people stop watching</a><p id="stats-note" role="status"></p><button type="button" class="quiet" id="stats" hidden>Get my numbers</button></div>
+    <p class="error" id="videos-error" role="alert"></p>
     <ul class="cards" id="videos"></ul>
   </section>
 
@@ -108,43 +155,12 @@
 
   <section id="page-video" hidden><div id="detail"></div></section>
 
-  <section id="page-trends" hidden>
-    <div class="head"><h1>Trends</h1><p id="trends-note" role="status"></p><p id="trends-ago"></p><button type="button" class="quiet" id="trends-look">Look now</button></div>
-    <p class="trend-alert" id="trends-problem" role="alert" hidden><span id="trends-problem-text"></span> <a href="#setup/youtube" id="trends-fix" hidden>Open Setup</a></p>
-    <div class="ride" id="trends-ride" hidden>
-      <button type="button" class="go" id="trends-pick">Pick one and make it</button>
-      <div><p id="ride-next"></p><p class="hint" id="ride-about">It picks the best trend you haven't covered, finds its facts, writes it in that energy, and makes a draft for you to check. Nothing goes on YouTube until you approve it.</p><p class="ride-stop" id="ride-stop" role="alert" hidden><span id="ride-why"></span> <a class="button" id="ride-fix" href="#setup" hidden>Open Setup</a></p></div>
-    </div>
-    <div class="fact-switch"></div>
-    <div class="first" id="trends-first" hidden>
-      <h2>What is your channel about?</h2><p>Tap a few topics. Then see what people are watching on them this week.</p>
-      <div class="starters" id="trends-starters"></div>
-      <form class="tags" id="first-add"><input id="first-topic" maxlength="60" aria-label="A topic of your own" placeholder="Or type your own"><button>Add</button></form>
-      <div class="row"><button type="button" class="go" id="trends-show">Show me what's trending</button><p class="hint" id="trends-count" role="status"></p></div>
-    </div>
-    <form class="tags" id="trends-add"><span class="label" id="trends-label">Your topics</span><ul id="trends-topics" aria-labelledby="trends-label"></ul><input id="trends-topic" maxlength="60" aria-label="Add a topic" placeholder="Add a topic"><button>Add</button><span class="ideas" id="trends-suggest" role="group" aria-label="Topics you could add"></span></form>
-    <p class="narrow" id="trends-narrow" hidden></p>
-    <p class="hint" id="trends-auto" hidden>These came from your own channel. Take off any that don't fit.</p><p class="error" id="trends-add-error" role="alert"></p>
-    <ol class="stages" id="trends-stages" hidden></ol>
-    <div class="trend-bar" id="trends-bar"><div class="chips" role="radiogroup" aria-label="Sort by"><label><input type="radio" name="trend-sort" value="new" checked><span>Newest and most watched</span></label><label><input type="radio" name="trend-sort" value="small"><span>Smallest channels first</span></label></div><p class="hint" id="trends-hidden"></p></div>
-    <ul class="trend-list" id="trends-list" aria-label="What people are watching"></ul>
-    <div class="trend-end">
-      <form class="panel idea" id="idea-form"><h2>Got your own idea?</h2><p class="hint">Something you saw on TikTok or anywhere else. Say it in a few words and it gets made the same way.</p>
-        <div class="row"><input id="idea-subject" maxlength="300" aria-label="Your idea" placeholder="Fake wallet apps in the app stores"><button>Make this video</button></div><p class="error" id="idea-error" role="alert"></p></form>
-      <div class="searched" id="trends-google" hidden><h2>Searched a lot on Google</h2><p class="hint" id="trends-google-note"></p><div class="chips" id="trends-terms"></div></div>
-      <div class="trend-foot">
-        <label class="check"><input type="checkbox" id="trends-daily"><span>Look by itself once a day, after 7 in the morning. It only fills this list.</span></label>
-        <label class="check"><input type="checkbox" id="trends-draft"><span>Also make one draft a day by itself. It never uploads.</span></label>
-        <p class="error" id="trends-daily-error" role="alert"></p><p class="hint" id="trends-left"></p>
-        <p class="hint" id="trends-gemini"></p>
-        <p class="hint">Titles, pictures and counts come from YouTube, and the titles and counts are deleted from this PC after 7 days. News pages are found with <a href="https://www.gdeltproject.org" target="_blank" rel="noreferrer">GDELT</a>. Top searches come from <a href="https://www.google.com/trends" target="_blank" rel="noreferrer">Google Trends</a>. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube's terms</a>, <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google's privacy policy</a></p></div>
-    </div>
-  </section>
-
   <section id="page-week" hidden><div class="fact-switch"></div></section>
 
+  <section id="page-howto" hidden></section>
+
   <section id="page-setup" hidden>
-    <div class="head"><h1 id="setup-title">EZSetup</h1><p id="setup-note"></p><button type="button" class="quiet" id="setup-stop" hidden>Stop</button></div>
+    <div class="head"><h1 id="setup-title">EZSetup</h1><p id="setup-note"></p><a class="cta" id="setup-next" href="#make" hidden></a><button type="button" class="quiet" id="setup-stop" hidden>Stop</button></div>
     <div class="setup">
       <ol class="stations">
         <li id="st-channel"><i></i><div class="station"><h2>Your channel <small>needed</small></h2><p class="state" id="channel-state"></p>
@@ -158,6 +174,19 @@
           </form></div></li>
         <li id="st-free"><i></i><div class="station"><h2>A free voice <small>needed</small></h2><p class="state" id="free-state"></p>
           <div id="free-get"><p>13 natural voices that run on this PC, with no account. It's a 334 MB download, once.</p><div class="row"><button type="button" id="free-button">Get the free voices</button><p class="error" id="free-error" role="alert"></p></div></div></div></li>
+        <li id="st-writer"><i></i><div class="station"><h2>The AI writer <small>optional</small></h2><p class="state" id="writer-state"></p>
+          <form id="writer-form"><p>It writes the script for <b>A topic</b>, <b>Trends</b> and your <b>Week</b>. You don't need it for your own scripts. The key is free. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Open Google's key page</a>, press Create API key, copy it, and paste it here.</p>
+            <div class="row"><input type="password" id="key" aria-label="Gemini key" autocomplete="off" spellcheck="false" placeholder="Paste the key"><button>Test and save</button></div><p class="hint">It stays on this PC and is never shown again. On the free plan, Google may use what you send it to improve its products.</p><p class="error" id="writer-error" role="alert"></p></form></div></li>
+        <li id="st-youtube"><i></i><div class="station"><h2>YouTube <small>optional</small></h2><p class="state" id="youtube-state"></p>
+          <div id="youtube-steps"><p>For uploading, Trends and your numbers. You can leave it for later: every finished video has its file and its text ready, so you can also upload it by hand. It takes about ten minutes, once.</p>
+            <ol class="steps">
+              <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Make a new Google project</a>. Any name works.</li>
+              <li>Press Enable on <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">YouTube Data API v3</a> and on <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noreferrer">YouTube Analytics API</a>.</li>
+              <li><a href="https://console.cloud.google.com/auth/overview/personal" target="_blank" rel="noreferrer">Set up the sign-in</a>. Pick <b>Desktop app</b> and press <b>Download JSON</b> before you close that window. Google shows it once.</li>
+              <li><label class="drop" id="drop"><input type="file" id="client-file" accept=".json,application/json"><span id="drop-text">Drop the client_secret file here, or click to find it in Downloads</span></label></li>
+              <li><button type="button" id="signin">Sign in to YouTube</button> Google's page opens. Tick both boxes.</li>
+            </ol></div><p id="verify">Optional: <a href="https://www.youtube.com/verify" target="_blank" rel="noreferrer">Verify your phone with YouTube</a>, so your own thumbnails work. <a href="https://support.google.com/youtube/answer/171664" target="_blank" rel="noreferrer">What YouTube says about it</a></p><button type="button" class="link" id="signin-again" hidden>Sign in again</button><p class="error" id="youtube-error" role="alert"></p></div></li>
+        <li id="st-footage"></li>
         <li id="st-voice"><i></i><div class="station"><h2>Your own voice <small>optional</small></h2><p class="state" id="voice-state"></p>
           <button type="button" id="voice-files" hidden>Get the files for the voice you added</button>
           <div id="voice-has" hidden>
@@ -169,6 +198,7 @@
             <p>Read this out loud, the way you talk to a friend. Quiet room, mouth close to the mic. 30 seconds is enough, and a minute is better.</p>
             <blockquote id="read"></blockquote>
             <div class="recorder"><button type="button" class="rec" id="rec"><i></i><span>Record</span></button><div class="level"><div class="meter" aria-hidden="true"><b id="level"></b></div><p id="level-note" role="status">The bar moves when you talk.</p></div><output id="rec-time">0:00</output></div>
+            <div id="voice-mic"></div>
             <p class="hint">Got a recording already, or one from your phone? <label class="file"><input type="file" id="voice-file" accept="audio/*,video/mp4,.m4a,.wav,.mp3"><span>Choose the file</span></label></p>
             <div id="take" hidden>
               <audio id="take-play" controls></audio><ul class="verdict" id="verdict"></ul>
@@ -176,28 +206,24 @@
               <label class="field start">Start copying at second <input id="take-from" type="number" min="0" max="590" step="0.1" placeholder="picks the best"></label>
               <p class="hint">It copies from 20 seconds of this. Leave the box empty and it picks the best part. Know a better one? Play it, and type where it starts.</p>
               <div class="row"><button type="button" class="use" id="take-use">Use this recording</button><p class="hint" id="take-size"></p></div>
+              <p class="holding" id="take-wait" role="status"></p>
             </div>
             <p class="error" id="voice-error" role="alert"></p>
           </div></div></li>
-        <li id="st-writer"><i></i><div class="station"><h2>The AI writer <small>optional</small></h2><p class="state" id="writer-state"></p>
-          <form id="writer-form"><p>You only need this to start from a topic. The key is free. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Open Google's key page</a>, press Create API key, copy it, and paste it here.</p>
-            <div class="row"><input type="password" id="key" aria-label="Gemini key" autocomplete="off" spellcheck="false" placeholder="Paste the key"><button>Test and save</button></div><p class="hint">It stays on this PC and is never shown again. On the free plan, Google may use what you send it to improve its products.</p><p class="error" id="writer-error" role="alert"></p></form></div></li>
-        <li id="st-footage"></li>
-        <li id="st-youtube"><i></i><div class="station"><h2>YouTube <small>optional</small></h2><p class="state" id="youtube-state"></p>
-          <div id="youtube-steps"><p>You can leave this for later. Every finished video has its file and its text ready, so you can also upload it by hand.</p>
-            <ol class="steps">
-              <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Make a new Google project</a>. Any name works.</li>
-              <li>Press Enable on <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">YouTube Data API v3</a> and on <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noreferrer">YouTube Analytics API</a>.</li>
-              <li><a href="https://console.cloud.google.com/auth/overview/personal" target="_blank" rel="noreferrer">Set up the sign-in</a>. Pick <b>Desktop app</b> and press <b>Download JSON</b> before you close that window. Google shows it once.</li>
-              <li><label class="drop" id="drop"><input type="file" id="client-file" accept=".json,application/json"><span id="drop-text">Drop the client_secret file here, or click to find it in Downloads</span></label></li>
-              <li><button type="button" id="signin">Sign in to YouTube</button> Google's page opens. Tick both boxes.</li>
-            </ol></div><p id="verify">Optional: <a href="https://www.youtube.com/verify" target="_blank" rel="noreferrer">Verify your phone with YouTube</a>, so your own thumbnails work. <a href="https://support.google.com/youtube/answer/171664" target="_blank" rel="noreferrer">What YouTube says about it</a></p><button type="button" class="link" id="signin-again" hidden>Sign in again, or use another channel</button><p class="error" id="youtube-error" role="alert"></p></div></li>
-        <li id="st-usual"><i></i><div class="station"><h2>What each video starts with</h2><p class="state" id="usual-state"></p><p>Set things the way you like them on the Make page, then press "Start with these choices every time" under the big button.</p><p><a href="#make">Open the Make page</a></p></div></li>
+        <li id="st-skin" class="done"><i></i><div class="station"><h2>Skin of this app <small>50 to pick from</small></h2><p class="state" id="skin-state"></p>
+          <p>This changes only these pages. Your videos stay the same, because their look is picked on Make.</p>
+          <div class="chips" id="skin-cats" role="radiogroup" aria-label="Kind of skin"></div>
+          <div class="skins" id="skin-tiles" role="radiogroup" aria-label="Skin"></div>
+          <p class="hint" id="skin-about"></p><p class="error" id="skin-error" role="alert"></p></div></li>
+        <li id="st-usual"><i></i><div class="station"><h2>What each video starts with</h2><p class="state" id="usual-state"></p><p>Set things the way you like them on the Make page, then open More options there and press "Start with these choices every time".</p><p><a href="#make">Open the Make page</a></p></div></li>
       </ol>
       <aside><h2>What's on this PC</h2><div class="checks" id="health"></div><button type="button" class="link" id="recheck">Check again</button><p class="hint" id="version"></p></aside>
     </div>
   </section>
 </main>
+
+<dialog class="quit" id="quit" aria-labelledby="quit-title"><h2 id="quit-title"></h2><div id="quit-says"></div>
+  <div class="row"><button type="button" class="go" id="quit-save">Save and quit</button><button type="button" class="delete" id="quit-now">Quit now</button><button type="button" id="quit-stay">Keep working</button></div><p class="error" id="quit-error" role="alert"></p><p class="hint">Closing only the window doesn't quit. The bot goes on in the background until you press Quit.</p></dialog>
 
 <dialog class="gallery" id="gallery" aria-labelledby="gallery-title">
   <div class="gallery-top"><h2 id="gallery-title">Pick a look</h2>
@@ -220,5 +246,6 @@
     </section>
   </div>
 </dialog>
+<script src="/skin-picker.js" defer></script>
 </body>
 </html>

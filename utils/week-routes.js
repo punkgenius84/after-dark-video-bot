@@ -5,6 +5,7 @@ import { againDay, changeDay, currentWeek, daysOf, dropDay, paidTool, planWeek, 
 import { askUpload } from '../schedules/week-runner.js';
 import { canMake } from './trend-make.js';
 import { findTrends, listTrends } from './trends.js';
+import { LENGTHS } from './lengths.js';
 import { getAuth } from './youtube-auth.js';
 import { chooseEngine } from './tts.js';
 import { UserError } from './logger.js';
@@ -12,7 +13,7 @@ import { UserError } from './logger.js';
 export function weekRoutes({ db, jobs, youtube, fetchImpl, pick, voiceReady = null, now = Date.now, auth = getAuth }) {
   const r = express.Router(); const net = fetchImpl ? { fetchImpl } : {}; const list = () => listTrends({ db, now: now() });
   const signIn = () => { if (youtube) return null; try { auth(); return null; } catch (error) { if (error instanceof UserError) return error.message; throw error; } };
-  const view = () => { const t = list(); const [problem, open] = [signIn(), t.rows.filter((x) => !x.made).length]; return { week: weekView({ db, now: now() }), today: dayText(new Date(now())), ways: Object.entries(WAYS).map(([id, w]) => ({ id, name: w.name })), trends: { open, topics: t.topics.length, fresh: t.fresh, problem }, saved: db.topics().filter((x) => x.status === 'waiting').length }; };
+  const view = () => { const t = list(); const [problem, open] = [signIn(), t.rows.filter((x) => !x.made).length]; return { week: weekView({ db, now: now() }), today: dayText(new Date(now())), ways: Object.entries(WAYS).map(([id, w]) => ({ id, name: w.name })), lengths: LENGTHS, trends: { open, topics: t.topics.length, fresh: t.fresh, problem }, saved: db.topics().filter((x) => x.status === 'waiting').length }; };
   const send = (res, more = {}) => { res.json({ ...view(), ...more }); }; const act = (work) => async (req, res) => { await work(req); send(res); };
   r.get('/', (req, res) => { send(res); });
   // Looks on YouTube first when Trends should fill days and its list is old. What it can't find stays an empty day.

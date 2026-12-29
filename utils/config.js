@@ -36,6 +36,8 @@ export const env = {
   get writer() { return fromEnv('WRITER', 'auto').toLowerCase(); },
   get geminiKey() { return fromEnv('GEMINI_API_KEY', ''); },
   get geminiModel() { return fromEnv('GEMINI_MODEL', ''); },
+  // How much work goes into an AI script: 'full' plans, writes and edits it. 'quick' writes it in one go, for fewer requests.
+  get scriptCare() { return fromEnv('SCRIPT_CARE', 'full').toLowerCase() === 'quick' ? 'quick' : 'full'; },
   get ollamaUrl() { return fromEnv('OLLAMA_URL', 'http://127.0.0.1:11434'); },
   get ollamaModel() { return fromEnv('OLLAMA_MODEL', ''); },
   get pexelsKey() { return fromEnv('PEXELS_API_KEY', ''); },
@@ -56,6 +58,8 @@ export const env = {
 // They start as null on purpose: the agent never answers them by itself.
 export const DEFAULT_SETTINGS = {
   channelName: '',
+  // How the pages of the app look. Your videos have their own looks.
+  skin: 'tech-1',
   // A look by its id, or 'auto': the bot picks one that suits each video.
   theme: 'auto',
   accent: '',
@@ -93,6 +97,8 @@ export const DEFAULT_SETTINGS = {
   factCheck: 'auto',
   // Short lines the AI writer reads before each script, like "Open with a question". Yours to change.
   lessons: [],
+  // What the channel is about, what its owner thinks and how they talk, all in their own words. See utils/owner.js.
+  owner: { about: '', views: [], talk: '' },
   trendTopics: [],
   // Who filled the list: '' nobody yet, 'you', or 'channel' for your channel's own keywords.
   trendTopicsBy: '',

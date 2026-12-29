@@ -11,6 +11,7 @@ import { UserError } from './logger.js';
 import { checkPlan, placeMedia } from './media-plan.js';
 import { forgetFrames, frameOf } from './preview.js';
 import { readScript } from './script-file.js';
+import { inFolder, versionOf } from './plain-script.js';
 import { setEnvLine } from './setup-routes.js';
 import { canSee } from './footage-eyes.js';
 import { clipId, clipOf } from './footage-clips.js';
@@ -22,7 +23,7 @@ const KEYS = { pexels: 'PEXELS_API_KEY', pixabay: 'PIXABAY_API_KEY' };
 // A script in the scripts folder, or the one kept with a finished video.
 function target(db, { script, video, format }) {
   if (video !== undefined) { const v = db.video(String(video)); if (!v) throw new UserError('That video is gone.', 'not_found'); const file = path.join(v.folder, 'script.md'); if (!fs.existsSync(file) || !v.details?.format) throw new UserError('The script of that video is gone, so its clips can\'t be changed.', 'not_found'); return { file, format: v.details.format, video: v }; }
-  let names = []; try { names = fs.readdirSync(paths.scripts); } catch { /* none */ } if (typeof script !== 'string' || !script.endsWith('.md') || !names.includes(script)) throw new UserError('Pick a script first.', 'not_found'); if (!['wide', 'short'].includes(format)) throw new UserError('Pick a shape first.'); return { file: path.join(paths.scripts, script), format };
+  if (!inFolder(script)) throw new UserError('Pick a script first.', 'not_found'); if (!['wide', 'short'].includes(format)) throw new UserError('Pick a shape first.'); return { file: path.join(paths.scripts, script), format };
 }
 // The words of a kept script can hold [image] lines whose files are gone. They only matter for the drawing.
 const read = (t) => readScript(t.file);
@@ -32,7 +33,7 @@ export function footageApi({ db, jobs, plans, pictures, writeEnv = setEnvLine, h
   const idle = () => { if (jobs.current && ['Finding footage', 'Making a video'].includes(jobs.current.kind)) throw new UserError(`Still busy: ${jobs.current.kind}. Wait for it to finish.`, 'busy'); };
   const answer = (t, script, plan, media, more = {}) => {
     if (!plan) return { plan: null, key: null, ...more }; const own = t.video ? null : checkPlan(media); for (const c of Object.values(plan.clips)) { pictures.delete(clipId(c.key)); pictures.set(clipId(c.key), c); } while (pictures.size > 3000) pictures.delete(pictures.keys().next().value);
-    const { mtimeMs: version } = fs.statSync(t.file); const key = crypto.createHash('sha256').update(JSON.stringify([t.file, version, t.format, own, plan.modes, plan.shots.map((s) => [s.pick, s.none])])).digest('hex').slice(0, 24); plans.delete(key); plans.set(key, { file: t.file, version, format: t.format, plan, own }); if (plans.size > 20) plans.delete(plans.keys().next().value); return { plan: showPlan(plan, script), key, ...more };
+    const version = versionOf(t.file); const key = crypto.createHash('sha256').update(JSON.stringify([t.file, version, t.format, own, plan.modes, plan.shots.map((s) => [s.pick, s.none])])).digest('hex').slice(0, 24); plans.delete(key); plans.set(key, { file: t.file, version, format: t.format, plan, own }); if (plans.size > 20) plans.delete(plans.keys().next().value); return { plan: showPlan(plan, script), key, ...more };
   };
   r.get('/', (req, res) => { const s = loadSettings(); res.json({ on: s.footage !== 'off', ai: s.footageAi === true, eyes: canSee(), sites: Object.keys(SITES).map((id) => ({ id, name: SITES[id], home: HOME[id], needsKey: Boolean(KEYS[id]), ready: ready(id) })) }); });
   r.post('/ai', (req, res) => { if (typeof req.body?.on !== 'boolean') throw new UserError('Say on or off.'); saveSettings({ footageAi: req.body.on }); res.json({ ok: true }); });

@@ -9,7 +9,7 @@ import { DiscordPoster, messageFor, readWebhook } from '../utils/discord.js';
 import { createApp, Jobs } from '../index.js';
 import { ReleaseJobs, releaseApi } from '../utils/release-parts.js';
 import { checkPermission, disconnect } from '../utils/youtube-consent.js';
-import { loadSettings, saveSettings } from '../utils/config.js';
+import { loadSettings, paths, saveSettings } from '../utils/config.js';
 import { hideSecrets } from '../utils/logger.js';
 
 const TOKEN = 'made-up_'.repeat(9); const HOOK = `https://discord.com/api/webhooks/123456789012345678/${TOKEN}`;
@@ -64,6 +64,6 @@ test('YouTube sign-in waits for the box, and Disconnect ends it at Google and he
   fs.writeFileSync(path.join(config, 'tokens.json'), '{"refresh_token":"made-up-r"}'); assert.equal((await disconnect({ db, fetchImpl: async () => { throw new Error('offline'); } })).ended, false); assert.ok(!fs.existsSync(path.join(config, 'tokens.json'))); await new Promise((r2) => { setTimeout(r2, 300); }); db.close();
 });
 test('a permission ended at Google: the saved numbers go after 25 days, and not because of a bad line', async () => {
-  const db = new Database(':memory:'); db.saveStats('a', { views: 1 }); saveSettings({ signInLostAt: '' }); const no = async () => { throw new Error('invalid_grant'); }; const day = 86400000; const t = Date.parse('2027-01-01'); const look = (ask, now) => checkPermission({ db, now, ask, isSignedIn: () => true });
-  assert.equal(await look(async () => { throw new Error('ENOTFOUND'); }, t), 'unknown'); assert.equal(await look(no, t), 'lost'); assert.equal(await look(no, t + 24 * day), 'lost'); assert.equal(db.stats('a').length, 1); assert.equal(await look(async () => {}, t + 24 * day), 'fine'); assert.equal(await look(no, t + 26 * day), 'lost'); assert.equal(await look(no, t + 52 * day), 'deleted'); assert.equal(db.stats('a').length, 0); db.close();
+  const db = new Database(':memory:'); fs.writeFileSync(path.join(paths.config, 'tokens.json'), '{"refresh_token":"made-up-r"}'); db.saveStats('a', { views: 1 }); const v = db.createVideo({ title: 'A', writtenBy: 'you' }); db.update(v.id, { status: 'uploaded', youtube_id: 'a' }); saveSettings({ signInLostAt: '' }); const no = async () => { throw new Error('invalid_grant'); }; const day = 86400000; const t = Date.now(); const look = async (ask, now) => (await checkPermission({ db, now, ask }))[0];
+  assert.equal(await look(async () => { throw new Error('ENOTFOUND'); }, t), 'unknown'); assert.equal(await look(no, t), 'lost'); assert.equal(await look(no, t + 24 * day), 'lost'); assert.equal(db.stats('a').length, 1); assert.equal(await look(async () => {}, t + 24 * day), 'fine'); assert.equal(await look(no, t + 26 * day), 'lost'); assert.equal(await look(no, t + 52 * day), 'deleted'); assert.equal(db.stats('a').length, 0); fs.rmSync(path.join(paths.config, 'tokens.json')); assert.deepEqual(await checkPermission({ db }), []); db.close();
 });

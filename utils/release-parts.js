@@ -2,11 +2,13 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import { channels } from './channels.js';
 import { paths } from './config.js';
 import { checkPermission, consentRoutes } from './youtube-consent.js';
 import { DiscordPoster } from './discord.js';
 import { discordRoutes } from './discord-routes.js';
 import { plainPage } from './plain-page.js';
+import { dressed } from './skins.js';
 import { UpdateWatcher, updateRoutes } from './update-routes.js';
 
 // Nothing here goes online before start().
@@ -23,6 +25,8 @@ export function releaseApi({ db, jobs, release, fetchImpl, writeEnv, root }) {
 
 export function releasePages() {
   const r = express.Router(); const page = path.join(paths.root, 'dashboard'); for (const f of ['release.js', 'release.css']) r.get(`/${f}`, (req, res) => { res.sendFile(path.join(page, f)); });
-  r.get('/privacy', (req, res) => { res.type('html').send(plainPage(fs.readFileSync(path.join(paths.root, 'PRIVACY.md'), 'utf8'), { head: '<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/release.css">', bodyClass: 'paper', back: '<p><a href="/#setup">Back to Setup</a></p>' })); });
+  // The channels' small pictures, saved at sign-in.
+  r.get('/channel-picture/:id', (req, res) => { const c = channels().find((x) => x.id && x.id === req.params.id); if (!c?.picture) { res.status(404).end(); return; } res.sendFile(path.join(paths.config, c.picture)); });
+  r.get('/privacy', (req, res) => { res.type('html').send(dressed(plainPage(fs.readFileSync(path.join(paths.root, 'PRIVACY.md'), 'utf8'), { head: '<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/release.css"><link rel="stylesheet" href="/skins/all.css">', bodyClass: 'paper', back: '<p><a href="/#setup">Back to Setup</a></p>' }).replace('<html lang="en">', '<html lang="en" data-cat="{{CAT}}" data-skin="{{SKIN}}">'))); });
   return r;
 }

@@ -42,22 +42,35 @@ Makes narrated videos on this PC and uploads them after a person approves them. 
 - **Pages and charts:** `utils/visuals.js`, `pages/` takes the pictures, `charts/` reads numbers and prices and draws.
 - **Footage:** `utils/footage.js` plans the clips and lays them under the voice. `footage-words.js` cuts shots and picks search words, `footage-sources.js` asks the sites, `footage-rules.js` says no, `footage-eyes.js` has Gemini look, `footage-clips.js` downloads and cuts, `footage-look.js` draws. Clips are in `data/footage` (3 GB, 45 days).
 - **Sound:** `utils/soundtrack.js` mixes voice, music and effects and sets the final level, so `render` gets `mastered: true`. `music.js` and `effects.js` give the same sound for the same video id. `word-times.js` finds when each word is said, `captions.js` draws them. Nothing else may draw in `captionArea()`.
+- **How a script is made:** `utils/script-plan.js` (plan, facts with their page's words, which pages are on the subject), `utils/craft.js` (the standard and its example), `utils/script-edit.js` (the hard edit), `utils/dull.js` (word count for general advice). `agents/script-writer-agent.js` runs them. `utils/in-context.js` compares what a number means. `utils/owner.js` holds what the owner says about their channel. Nothing about one person or subject goes in the code.
+- **Pages:** `utils/news.js` finds them, `utils/on-subject.js` decides if they are about the subject.
+- **Pace:** `utils/pace.js` keeps how fast each voice really talks. `cutShots` and the hard edit use it.
+- **Deleting:** `utils/delete-video.js`. Only a folder right inside `data/videos`, under the video's own id.
+- **Make page:** `dashboard/index.html` has one tab per kind of video (`from`). An option that a tab can't use is hidden there, never dead. Lengths: `utils/lengths.js`.
+- **Changing a video:** `utils/change-video.js` keeps `choices.json` beside each video and says when it can't be changed. `cli.js make --remake=ID`.
+- **Plain scripts:** `utils/plain-script.js` cuts Notepad text into parts and hands back every line it leaves out. The words may never change: `test/plain-script.test.js`. Read any script with `openScript` or `readScript`, never with `fs` alone.
+- **Quit:** `utils/quit.js`. `plan-now.json` in a video's folder is there only while it is being made, and `goOnWith` in `pipeline.js` goes on from it. Exit code 4 tells `EZSetup.bat` to close.
+- **Skins:** `dashboard/skins/` and `utils/skins.js`. Pages use the CSS variables only, so check a new part in a light skin too.
+- **Window and desktop icon:** `utils/open-window.mjs` opens the page. `utils/desktop-icon.js` makes the shortcut to `EZSetup.bat icon`, once. `utils/running.mjs` is what `EZSetup.bat` asks first: is this folder's bot open already?
+- **How to:** `dashboard/howto.js`. `test/howto.test.js` checks that every button it names is there, so change both together.
 - **"Hey AI":** `agents/talk-agent.js` takes a recording or a typed script to the list and on to the video. In `utils/ask/`: `hear.js` listens (two listeners, on this PC), `find.js` spots a request, `understand.js` turns it into what to show, `cut.js` takes the words out, `fill.js` gets each thing, `law.js`, `prices.js` and `old-prices.js` its sources, `faces.js` and `place.js` where it may go, `painter.js` draws it, `list.js` keeps `asks.json`. The page is `dashboard/ask.js`, its side in the server `utils/ask-routes.js`. A new kind of request goes in `KINDS`, `fill.js`, `painter.js` and `sayAsk`, with lines in `test/ask.test.js`.
 - **Own files:** `utils/media.js` takes them in (`heic.js` for iPhone photos), `media-plan.js` puts them on scenes or under a voice-over.
 - **Thumbnails:** `utils/thumbnail-choices.js` draws the three, `thumbnail-words.js` picks words and spots ones the video doesn't say. `thumbnail.jpg` counts, and the approval covers it.
 - **Faces:** `utils/faces.js` decides which scenes and guards the price. `heygen.js` and `musetalk.js` make them.
 - **After a video:** `utils/finished.js` reads it back with the time of every line. `shorts.js` picks and cuts between lines, `agents/shorts-agent.js` makes them through `produce()`. `boring-check.js` finds slow spots. `second-opinion.js` asks the AI for both and checks its answer.
 - **Channel page:** `utils/channel.js` lays YouTube's line beside what the video said. Its advice is words from open rules, never a score. `lessons` in the settings go to the writer.
+- **YouTube channels:** `utils/channels.js` keeps the list. The first sign-in stays in `config/tokens.json`, so 2.6.2 can still read it. An approval names its channel, and `channelFor()` never falls back to another one. For a channel that isn't the first, the approval's fingerprint ends in its id, so an older version asks for a new approval and can't send it to the wrong place. Numbers of different channels are never put together (YouTube's rule III.E.2).
 - **Upload and after:** `agents/publishing-scheduling-agent.js`, `utils/youtube-says.js` turns Google's messages into plain text, `utils/youtube-consent.js` asks for the yes and disconnects, `utils/discord.js` posts a public video once. A lost answer is asked about, never sent again by itself.
 - **Spanish:** `utils/spanish.js` keeps `spanish.json` and `captions.es.srt` in the video's folder. `spanish-check.js` compares it with the English and never judges the Spanish. It has its own yes, tied to the exact text (`seen`). Approving a video never approves its Spanish. A new fixed line in a video's description needs its Spanish in `FIXED` in `utils/spanish.js`, or the translator gets it. `spanish-pc.js` runs a downloaded engine: keep the checksum check on download and before every run.
 - **Updates:** `utils/update.js` finds and checks a version, `utils/update-files.mjs` puts it in or back while the bot is closed. That file uses Node alone, and its commands and exit code 75 can't change meaning. `tools/` builds and signs releases, `HOSTING.md` says how.
 
 ## Commands
-- `npm test` runs all tests. `node cli.js doctor` checks the PC.
+- `npm test` runs all tests. `node cli.js doctor` checks the PC. The tests in `test/clicks.test.js` press the real page through `test/page.js`. They need jsdom, which is not one of the parts: JSDOM=path/to/jsdom/lib/api.js.
 - `node cli.js make --script my-scripts/quick-test.md` is a fast real run.
 - `node tools/check-release.mjs` before every push.
 
 ## Gotchas
+- A test that writes scripts sets `paths.scripts` to a temporary folder first. The helper doesn't.
 - Keep `sherpa-onnx-node` at 1.13.8. Version 2 skips numbers and names it doesn't know, without an error. `test/voice.test.js` catches it.
 - The voice copier's `encoder.onnx` is made to hear one second. `hearAll` in `utils/my-voice.js` sets it to the length of the sample. Without that the copy sounds like a stranger.
 - What any voice reads comes from `utils/say-numbers.js`. `sayWords` returns exactly one piece for each word on screen, or the captions lose their timing. A new rule needs a line in `test/numbers.test.js`.

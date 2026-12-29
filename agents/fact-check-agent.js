@@ -3,12 +3,14 @@
 // can't judge whether a sentence without numbers is true.
 import { sentences } from '../utils/script-file.js';
 import { visualClaims } from '../utils/visual-tags.js';
+import { contextOf } from '../utils/in-context.js';
 
 const SCALE = { thousand: 1e3, k: 1e3, million: 1e6, m: 1e6, billion: 1e9, b: 1e9, bn: 1e9, trillion: 1e12 };
 const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 };
 const wordNumber = Object.keys(WORDS).join('|');
 
-const DIGITS = /(?<![\w.,])([$€£]?)(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?:\s*(%|percent\b|times\b|x\b|thousand\b|million\b|billion\b|trillion\b|bn\b|[kmb]\b))?/gi;
+// One letter after a space is a unit: "70 m" is 70 meters. "70m" and "$70 m" are millions.
+const DIGITS = /(?<![\w.,])([$€£]?)(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?:\s*(%|percent\b|times\b|thousand\b|million\b|billion\b|trillion\b|bn\b)|(x\b|[kmb]\b)|(?<=[$€£][\d.,]+)\s+([kmb]\b))?/gi;
 const SPELLED = new RegExp(`\\b(?:(${wordNumber})(?:[- ](${wordNumber}))?)\\s+(percent|times|thousand|million|billion|trillion)\\b`, 'gi');
 const RATIO = new RegExp(`\\b(\\d+|${wordNumber}) (?:in|out of) (?:every )?(\\d+|${wordNumber})\\b`, 'gi');
 const FRACTION = /\b(half|a third|two[- ]thirds|a quarter|three[- ]quarters|most|the majority) of (?:all |the )?(?:people|users|americans|adults|victims|companies|investors|customers|men|women|consumers|businesses)\b/gi;
@@ -27,7 +29,7 @@ export function findFigures(text) {
   }
   for (const m of text.matchAll(DIGITS)) {
     if (!free(m)) continue;
-    const plain = m[2].replace(/,/g, ''); const unit = (m[3] ?? '').toLowerCase();
+    const plain = m[2].replace(/,/g, ''); const unit = (m[3] ?? m[4] ?? m[5] ?? '').toLowerCase();
     const scale = SCALE[unit] ?? 1; const decimals = plain.split('.')[1]?.length ?? 0;
     const kind = unit === '%' || unit === 'percent' ? 'percent' : unit === 'times' || unit === 'x' ? 'times' : 'number';
     add(m, { kind, money: Boolean(m[1]), value: Number(plain) * scale, step: scale * 10 ** -decimals });
@@ -53,26 +55,32 @@ const VAGUE = [
   [/\bguarantee(?:d|s)?\b|\bcan'?t lose\b|\brisk[- ]free\b|\b100% (?:safe|certain|sure)\b/i, 'promises a sure result'],
 ];
 
+// A page is read for its figures once, however often a script is checked against it.
+const read = new WeakMap(); function figuresOf(page) { if (!read.has(page)) read.set(page, findFigures(page.text)); return read.get(page); }
+
 export function checkFacts(script, sources) {
   const readable = sources.filter((s) => s.text);
   const unread = sources.filter((s) => !s.text);
-  const inSources = readable.map((s) => ({ name: s.name, figures: findFigures(s.text) }));
+  const inSources = readable.map((s) => ({ name: s.name, page: s, figures: figuresOf(s) }));
   const inNotes = findFigures(script.notes.join('\n'));
   const figures = []; const warnings = [];
 
   const places = [{ where: 'title', text: script.title }, { where: 'thumbnail', text: script.thumbnail }, { where: 'description', text: script.description }];
   script.scenes.forEach((s, i) => {
-    const where = `scene ${i + 1}`;
-    places.push({ where, text: s.heading }, { where, text: [s.big, s.label].filter(Boolean).join(' ') }, ...[...s.items, ...visualClaims(s)].map((text) => ({ where, text })), ...sentences(s.narration).map((text) => ({ where, text })));
+    const where = `scene ${i + 1}`; const around = [s.heading, s.narration].filter(Boolean).join(' ');
+    places.push(...[s.heading, [s.big, s.label].filter(Boolean).join(' '), ...s.items, ...visualClaims(s), ...sentences(s.narration)].map((text) => ({ where, text, around })));
   });
-  for (const { where, text } of places) {
+  for (const { where, text, around = script.description } of places) {
     if (!text) continue;
     for (const claim of findFigures(text)) {
       // Small bare counts ("3 steps") describe the video itself, not the world.
       if (claim.kind === 'number' && !claim.money && claim.step === 1 && claim.value <= 12) continue;
-      const source = inSources.find((s) => s.figures.some((f) => backs(f, claim)));
-      const status = source ? 'in source' : inNotes.some((f) => backs(f, claim)) ? 'your note' : unread.length ? 'not checked' : 'not found';
-      figures.push({ where, figure: claim.text, sentence: text, status, source: source?.name ?? null });
+      const has = inSources.filter((s) => s.figures.some((f) => backs(f, claim))); const noted = inNotes.some((f) => backs(f, claim));
+      // On the page isn't enough: the page has to use the figure for the same thing. The first page that does is named.
+      let source = has[0]; let context = null; for (const s of has) { const c = contextOf(claim, { sentence: text, around, topic: script.title }, s.page, { findFigures, backs }); if (!context || (context.other && c && !c.other)) { context = c; source = s; } if (c && !c.other) break; }
+      const status = source ? 'in source' : noted ? 'your note' : unread.length ? 'not checked' : 'not found';
+      figures.push({ where, figure: claim.text, sentence: text, status, source: source?.name ?? null, ...(context ? { said: context.said } : {}) });
+      if (context?.other && !noted && !warnings.some((w) => w.sentence === text && w.figure === claim.text)) warnings.push({ where, sentence: text, figure: claim.text, why: `uses ${claim.text}, but the page seems to say it about something else: "${context.said.length > 170 ? `${context.said.slice(0, 167).replace(/\s+\S*$/, '')}...` : context.said}"` });
     }
     for (const [pattern, why] of VAGUE) if (pattern.test(text)) warnings.push({ where, sentence: text, why });
   }

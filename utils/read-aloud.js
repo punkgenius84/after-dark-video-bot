@@ -12,7 +12,8 @@ const log = new Logger('aloud'); const REAL = 12; // lines. A script this long i
 const SCHEMA = { type: 'object', required: ['scenes'], properties: { scenes: { type: 'array', items: { type: 'object', required: ['scene', 'narration'], properties: { scene: { type: 'integer' }, narration: { type: 'string' } } } } } };
 
 export const linesOf = (script) => script.scenes.flatMap((s, scene) => sentences(s.narration).map((text) => ({ text, scene })));
-const spotsOf = (script, energy) => stiffSpots(linesOf(script), { screens: script.scenes.map(onScreen), energy });
+// A story can go a long way without a "you".
+const spotsOf = (script, energy, kind) => stiffSpots(linesOf(script), { screens: script.scenes.map(onScreen), energy }).filter((s) => !(s.kind === 'viewer' && kind === 'story'));
 
 /* is it still saying the same? */
 const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
@@ -85,14 +86,14 @@ export function aloudPrompt(script, { style, spots, words, keep = '' }) {
   return `You are the voice coach for a narrated YouTube video. Read this script as if out loud, from the first line to the last, and say the stiff lines the way a person would. Leave good lines alone.
 
 ${voiceRules(style)}
-${style ? `\nIt should feel like this: ${style.words}. Tone: ${style.tone}. Pace: ${style.pace}. Keep the kind of opening it has.\n` : ''}
+${style?.words ? `\nIt should feel like this: ${style.words}. Tone: ${style.tone}. Pace: ${style.pace}. Keep the kind of opening it has.\n` : ''}
 What may not change. A scene that breaks one of these is thrown away:
 - Every figure, date, amount and percentage stays, written the same way and in the same order. No new ones. The figures of a sentence may only be left out together, and only when that scene shows all of them on screen, like a chart does.
 - Every name stays, and so does who said what: "says", "claims", "reported". Quotes stay word for word. "May", "some", "about", "up to" and "at least" stay too.
 - No new fact, reason, name, promise or example of something that happened. Don't add "always", "never", "because", "only", "best" or "worst".
 - The narrator is a computer voice. Never "I" or "my", and never a job, a test or an experience.
 - Each scene keeps its own points, in its own place. The words of the lines on screen still get said, in the same order, just not as a copy.
-${keep ? `- Scene 1 still starts with exactly this: "${keep.replace(/[<>]/g, ' ')}"\n` : ''}- About ${words} words in all, as now. No headings, brackets or notes, only the words to say.
+${keep ? `- Scene 1 still starts with exactly this: "${keep.replace(/[<>]/g, ' ')}"\n` : ''}- At most ${words} words in all, as now. No headings, brackets or notes, only the words to say.
 
 Answer with only the scenes you changed: "scene" is its number, "narration" its whole new text, with every sentence of that scene and without line numbers.
 ${notes.length ? `\nLines that a simple word check found stiff. There may be more:\n${notes.map((x) => `- ${x.to > x.at ? `lines ${x.at + 1} to ${x.to + 1}` : `line ${x.at + 1}`}: ${x.note}`).join('\n')}\n` : ''}
@@ -110,10 +111,10 @@ const withWords = (script, words) => ({ ...script, scenes: script.scenes.map((s,
 // judge(script) runs the fact check and everything else a draft is held to, and says how many
 // problems it has. The new words only stay when that is not more than before. "keep" is the
 // opening the owner gets to pick from, so it stays as it is at the start of the first scene.
-export async function readAloud({ script, sources = [], style = null, writer, fetchImpl = fetch, judge, keep = '' }) {
+export async function readAloud({ script, sources = [], style = null, writer, fetchImpl = fetch, judge, keep = '', edited = false }) { // edited: it had a hard edit already, so it is only read when a rule finds something
   const energy = style?.energy; const nothing = { script, changed: 0, said: '' }; if (!isEnglish(linesOf(script).map((l) => l.text).join(' '))) return nothing;
-  const spots = spotsOf(script, energy); const lines = linesOf(script); let next = script; const refused = [];
-  if (spots.length || lines.length >= REAL) {
+  const spots = spotsOf(script, energy, style?.kind); const lines = linesOf(script); let next = script; const refused = [];
+  if (spots.length || (!edited && lines.length >= REAL)) {
     try {
       const { text } = await writer(aloudPrompt(script, { style, spots, words: lines.reduce((n, l) => n + wordCount(l.text), 0), keep }), SCHEMA, { fetchImpl });
       const answers = JSON.parse(text.replace(/^\s*```(?:json)?|```\s*$/g, '')).scenes; const words = []; const own = [script.title, script.description, ...script.scenes.map((s) => `${s.narration} ${[s.heading, s.big, s.label, ...(s.items ?? [])].filter(Boolean).join('. ')}`)].join('. ');

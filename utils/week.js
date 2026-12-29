@@ -9,13 +9,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { env, loadSettings, paths } from './config.js';
 import { AUTO, isLook, LOOK_IDS, LOOKS, pickLook, recentLooks } from './looks.js';
-import { parseScript } from './script-file.js';
+import { openScript } from './script-file.js';
+import { inFolder } from './plain-script.js';
 import { alike, KINDS, plainName, wordsOf } from './trend-names.js';
-import { checkPages, checkSubject, listTrends } from './trends.js';
+import { bestFirst, checkPages, checkSubject, listTrends } from './trends.js';
 import { UserError } from './logger.js';
+import { checkLength, lengthFor } from './lengths.js';
 
 export const MOST = 7; const DAY = 86400000; const AHEAD = 60; const KEEP_KEYS = 7 * DAY; const RECENT = 30 * DAY;
-export const LENGTHS = ['short', 'medium', 'long'];
 
 // The ways a video can be told, for subjects that don't come from a trend with a way of its own.
 export const WAYS = {
@@ -58,14 +59,14 @@ export function checkTime(time) { if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time ?
 const wayOf = (subject) => plainName({ topic: subject, examples: [{ id: '', title: subject, seconds: null }] }).style;
 const said = (subject, more = {}) => { const { kind, energy } = wayOf(subject); return { from: 'idea', subject, topic: subject, take: '', kind: kind === 'explainer' ? null : kind, energy, length: 'medium', ...more }; }; // an explainer is what the rules say when they can't tell
 const fromRow = (r) => ({ from: 'trend', key: r.key, subject: r.subject, named: r.by === 'ai', topic: r.topic, take: '', kind: r.by !== 'ai' && r.style.kind === 'explainer' ? null : r.style.kind, energy: r.style.energy, words: r.style.words, length: r.length });
-export function readOwn(name) { if (typeof name !== 'string' || path.basename(name) !== name || !name.endsWith('.md') || !fs.existsSync(path.join(paths.scripts, name))) throw new UserError('That script file isn\'t in the scripts folder.', 'not_found'); return parseScript(fs.readFileSync(path.join(paths.scripts, name), 'utf8'), name); }
+export function readOwn(name) { if (typeof name !== 'string' || path.basename(name) !== name || !inFolder(name)) throw new UserError('That script file isn\'t in the scripts folder.', 'not_found'); return openScript(path.join(paths.scripts, name)).script; }
 function fromScript(name) { const s = readOwn(name); const { energy } = wayOf(s.title); return { from: 'script', script: name, subject: s.title || name, topic: s.title || name, take: '', kind: 'own', energy, length: null }; }
 const waiting = (db) => db.topics().filter((t) => t.status === 'waiting'); const fromTopic = (t) => said(t.topic, { take: t.angle ?? '', topicId: t.id });
 const close = (a, b) => { const [x, y] = [wordsOf(a), wordsOf(b)]; return Math.min(x.size, y.size) > 1 && alike(x, y, 0.6); };
 const tooClose = (item, others) => others.some((o) => close(item.subject, o.subject) || (o.key && o.key === item.key));
 
 // Trends you haven't covered, best first, and no more than a fair share for each of your topics.
-function openRows(db, now, settings) { const rows = listTrends({ db, now, settings }).rows.filter((r) => !r.made); return [...rows.filter((r) => r.by === 'ai'), ...rows.filter((r) => r.by !== 'ai')].map(fromRow); }
+function openRows(db, now, settings) { return bestFirst(listTrends({ db, now, settings }).rows).map(fromRow); }
 function choose(list, many, had) {
   const out = []; const left = [...list]; const uses = new Map(); while (out.length < many && left.length) { let best = -1; let least = Infinity; left.forEach((x, i) => { if (tooClose(x, [...had, ...out])) return; const cost = (uses.get(x.topic) ?? 0) * 6 + i; if (cost < least) { least = cost; best = i; } }); if (best < 0) break; const [x] = left.splice(best, 1); uses.set(x.topic, (uses.get(x.topic) ?? 0) + 1); out.push(x); } return out;
 }
@@ -95,7 +96,7 @@ export function planWeek({ db, days, time = '17:00', ideas = [], scripts = [], t
   if (saved) chosen.push(...choose(waiting(db).map(fromTopic), on.length - chosen.length, chosen)); if (trends) chosen.push(...choose(openRows(db, now, settings), on.length - chosen.length, [...chosen, ...covered]));
   const items = dress(arrange(chosen), { settings: { ...settings, weekLooks: looks }, recent: recentLooks(db.videos()) }); while (items.length < on.length) items.push({ ...NOTHING }); const d = open(db, now); const at = new Date(now).toISOString();
   if (had) d.prepare("UPDATE weeks SET state = 'gone' WHERE id = ?").run(had.id); const id = Number(d.prepare('INSERT INTO weeks (state, data, created_at) VALUES (?, ?, ?)').run('plan', JSON.stringify({ time, format: shape, looks, notes, skipped: [] }), at).lastInsertRowid);
-  items.forEach((x, i) => { d.prepare("INSERT INTO week_days (week, day, state, data, created_at) VALUES (?, ?, 'planned', ?, ?)").run(id, on[i], JSON.stringify({ ...x, ...(shape === 'short' && x.length ? { length: 'short' } : {}), format: shape, time }), at); }); return currentWeek(db);
+  items.forEach((x, i) => { d.prepare("INSERT INTO week_days (week, day, state, data, created_at) VALUES (?, ?, 'planned', ?, ?)").run(id, on[i], JSON.stringify({ ...x, ...(x.length ? { length: lengthFor(shape === 'short' ? null : x.length, shape).id } : {}), format: shape, time }), at); }); return currentWeek(db);
 }
 
 /* changing it */
@@ -106,7 +107,7 @@ const others = (db, d) => daysOf(db, d.week).filter((x) => x.id !== d.id && x.da
 function put(db, d, item, { settings, theme = null }) {
   const rest = others(db, d); const taken = new Set(rest.map((x) => x.data.theme)); const week = row(open(db).prepare('SELECT * FROM weeks WHERE id = ?').get(d.week)); const before = [...rest.filter((x) => x.day < d.day).map((x) => x.data.theme).reverse(), ...recentLooks(db.videos())].filter(Boolean);
   const kinds = rest.map((x) => x.data.kind); const kind = item.kind ?? [...TURNS].sort((a, b) => kinds.filter((k) => k === a).length - kinds.filter((k) => k === b).length || TURNS.indexOf(a) - TURNS.indexOf(b))[0]; const next = { ...item, kind }; const { time, format } = d.data;
-  const data = { ...next, theme: theme ?? (week.data.looks === 'mine' ? settings.theme : lookFor(next, { taken, before, settings })), time, format, length: format === 'short' && item.from !== 'script' ? 'short' : item.length }; open(db).prepare("UPDATE week_days SET data = ?, state = 'planned', video = NULL WHERE id = ?").run(JSON.stringify(data), d.id); return dayById(db, d.id);
+  const data = { ...next, theme: theme ?? (week.data.looks === 'mine' ? settings.theme : lookFor(next, { taken, before, settings })), time, format, length: item.from === 'script' ? item.length : lengthFor(format === 'short' ? null : item.length, format).id }; open(db).prepare("UPDATE week_days SET data = ?, state = 'planned', video = NULL WHERE id = ?").run(JSON.stringify(data), d.id); return dayById(db, d.id);
 }
 // Something else for that day, from your saved topics and the Trends list. What you passed over doesn't come back.
 export function swapDay({ db, id, now = Date.now(), settings = loadSettings() }) {
@@ -116,12 +117,12 @@ export function swapDay({ db, id, now = Date.now(), settings = loadSettings() })
 }
 export function changeDay({ db, id, changes = {}, now = Date.now(), settings = loadSettings() }) {
   let d = need(db, id); const { subject, take, way, length, format, theme, script, time, day, pages } = changes; const text = (v, name) => { if (v !== undefined && typeof v !== 'string') throw new UserError(`Type the ${name} as text.`); };
-  for (const [v, name] of [[subject, 'subject'], [take, 'take']]) text(v, name); for (const [v, all, name] of [[way, KINDS, 'way to tell it'], [length, LENGTHS, 'length'], [format, ['wide', 'short'], 'shape']]) if (v !== undefined && !all.includes(v)) throw new UserError(`Pick a ${name} from the list.`); if (theme !== undefined && !isLook(theme)) throw new UserError('Pick a look from the list.');
+  for (const [v, name] of [[subject, 'subject'], [take, 'take']]) text(v, name); for (const [v, all, name] of [[way, KINDS, 'way to tell it'], [format, ['wide', 'short'], 'shape']]) if (v !== undefined && !all.includes(v)) throw new UserError(`Pick a ${name} from the list.`); if (theme !== undefined && !isLook(theme)) throw new UserError('Pick a look from the list.');
   const slot = {}; if (time !== undefined) slot.time = checkTime(time); if (Object.keys(changes).some((k) => !['time', 'day'].includes(k))) still(d); const fixed = (x) => ['approved', 'uploading', 'uploaded'].includes(db.video(x.video ?? '')?.status);
   if ((slot.time || day !== undefined) && fixed(d)) throw new UserError('That one is approved for its time already. Open the video and approve it again with another time.', 'wrong_state');
   if (day !== undefined && day !== d.day) { checkDay(day, now); const there = daysOf(db, d.week).find((x) => x.day === day && x.id !== d.id); if (there) { if (fixed(there)) throw new UserError('The video on that day is approved already, so it stays there.', 'wrong_state'); saveDay(db, there.id, { day: d.day }); } slot.day = day; }
   if (script !== undefined) d = put(db, d, fromScript(script), { settings }); else if (subject !== undefined && checkSubject(subject) !== d.data.subject) d = put(db, d, said(checkSubject(subject), { take: take ?? '' }), { settings });
-  const set = { ...slot }; if (take !== undefined) set.take = take.trim().slice(0, 2000); if (way !== undefined && d.data.from !== 'script') set.kind = way; if (theme !== undefined) set.theme = theme; if (pages !== undefined) set.pages = checkPages(pages); if (format !== undefined) { set.format = format; if (format === 'short' && d.data.from !== 'script') set.length = 'short'; } if (length !== undefined && d.data.from !== 'script' && (set.format ?? d.data.format) !== 'short') set.length = length;
+  const set = { ...slot }; if (take !== undefined) set.take = take.trim().slice(0, 2000); if (way !== undefined && d.data.from !== 'script') set.kind = way; if (theme !== undefined) set.theme = theme; if (pages !== undefined) set.pages = checkPages(pages); if (format !== undefined) set.format = format; const shape = set.format ?? d.data.format; if (d.data.from !== 'script') { if (length !== undefined) checkLength(length, shape); if (length !== undefined || format !== undefined) set.length = lengthFor(length ?? (shape === d.data.format ? d.data.length : null), shape).id; }
   const redo = d.state === 'failed' && Object.keys(changes).some((k) => !['time', 'day'].includes(k)); return saveDay(db, d.id, { ...set, ...(redo ? fresh : {}) });
 }
 export function dropDay({ db, id }) { const d = still(need(db, id)); saveDay(db, d.id, { state: 'dropped' }); const week = currentWeek(db); if (!daysOf(db, week.id).length) saveWeek(db, week, { state: 'gone' }); }
@@ -138,8 +139,8 @@ export function weekView({ db, now = Date.now(), settings = loadSettings() }) {
   const week = currentWeek(db); if (!week) return null; const list = daysOf(db, week.id); const videos = db.videos(); const kinds = list.filter((d) => d.data.subject && d.data.from !== 'script').map((d) => d.data.kind); const top = [...new Set(kinds)].map((k) => [k, kinds.filter((x) => x === k).length]).sort((a, b) => b[1] - a[1])[0];
   const notes = [...(week.data.notes ?? [])]; if (top && top[1] > 2 && top[1] / kinds.length > 0.6) notes.push(`${top[1]} of these are told the same way: ${WAYS[top[0]].name.toLowerCase()}. A mix keeps your channel from looking mass-produced.`);
   return { id: week.id, state: week.state, notes, why: week.data.why ?? null, hold: week.data.hold && week.data.hold.until > now ? { until: week.data.hold.until, text: week.data.hold.text } : null, format: week.data.format, time: week.data.time, looks: week.data.looks,
-    days: list.map((d) => { const v = d.video ? videos.find((x) => x.id === d.video) : null; const { key, topicId, tries, failCode, startedAt, named, sendAt, ...x } = d.data; return { id: d.id, day: d.day, state: d.state, ...x, way: x.from === 'script' ? null : WAYS[x.kind]?.name ?? null, look: LOOKS[x.theme]?.name ?? (x.theme === AUTO ? 'The bot picks' : null), late: slotOf(d).getTime() < now + 15 * 60000, warn: d.state === 'planned' ? warnings(d, list, videos, now) : [],
-      video: v ? { id: v.id, title: v.title, status: v.status, choose: v.details?.choose ?? null, publishAt: v.approval?.publishAt ?? null, privacy: v.approval?.privacy ?? null, seconds: v.details?.seconds ?? null, needsReview: Boolean(v.facts?.needsReview), basis: v.facts?.basis ?? null, error: v.error ?? null } : null }; }) };
+    days: list.map((d) => { const v = d.video ? videos.find((x) => x.id === d.video) : null; const { key, topicId, tries, failCode, startedAt, named, sendAt, ...x } = d.data; return { id: d.id, day: d.day, state: d.state, ...x, length: x.from === 'script' ? null : lengthFor(x.length, x.format).id, way: x.from === 'script' ? null : WAYS[x.kind]?.name ?? null, look: LOOKS[x.theme]?.name ?? (x.theme === AUTO ? 'The bot picks' : null), late: slotOf(d).getTime() < now + 15 * 60000, warn: d.state === 'planned' ? warnings(d, list, videos, now) : [],
+      video: v ? { id: v.id, title: v.title, status: v.status, choose: v.details?.choose ?? null, publishAt: v.approval?.publishAt ?? null, privacy: v.approval?.privacy ?? null, channel: v.approval?.channel ?? null, seconds: v.details?.seconds ?? null, needsReview: Boolean(v.facts?.needsReview), basis: v.facts?.basis ?? null, error: v.error ?? null } : null }; }) };
 }
 // The few words every page gets: how far it is, and the time each finished video was planned for.
 export function weekLine(db) {
@@ -153,7 +154,7 @@ export function weekLine(db) {
 export function argsFor(d, { rows = [], not = [], settings = loadSettings() } = {}) {
   const x = d.data; const args = ['make']; if (x.from === 'script') { readOwn(x.script); args.push(`--script=${path.join(paths.scripts, x.script)}`); } else {
     const listed = x.key && rows.some((r) => r.key === x.key); if (x.from === 'trend' && !listed && !x.named) throw new UserError('This one isn\'t on the Trends list anymore. Swap it for another one.', 'not_found');
-    args.push(`--trend=${listed ? x.key : ''}`); if (!listed) args.push(`--subject=${x.subject}`); args.push(`--way=${x.kind}`); const own = x.take || x.pages?.length; if (listed && !own) args.push('--or-next', ...not.filter((k) => k && k !== x.key).map((k) => `--not=${k}`)); else if (x.take || !listed) args.push(`--angle=${x.take || WAYS[x.kind].ask}`); for (const p of x.pages ?? []) args.push(`--source=${p}`); if (x.length) args.push(`--length=${x.length}`);
+    args.push(`--trend=${listed ? x.key : ''}`); if (!listed) args.push(`--subject=${x.subject}`); args.push(`--way=${x.kind}`); const own = x.take || x.pages?.length; if (listed && !own) args.push('--or-next', ...not.filter((k) => k && k !== x.key).map((k) => `--not=${k}`)); else if (x.take || !listed) args.push(`--angle=${x.take || WAYS[x.kind].ask}`); for (const p of x.pages ?? []) args.push(`--source=${p}`); if (x.length) args.push(`--length=${lengthFor(x.length, x.format).id}`);
   }
   args.push(`--format=${x.format}`, `--theme=${x.theme ?? AUTO}`); if (settings.face === 'heygen') args.push('--face=off'); return args;
 }

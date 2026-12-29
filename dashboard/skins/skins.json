@@ -1,0 +1,275 @@
+{
+ "first": "tech-1",
+ "categories": [
+  {
+   "id": "tech",
+   "name": "Tech",
+   "about": "Control room panels",
+   "skins": [
+    {
+     "id": "tech-1",
+     "name": "Control Room"
+    },
+    {
+     "id": "tech-2",
+     "name": "Reactor"
+    },
+    {
+     "id": "tech-3",
+     "name": "Red Alert"
+    },
+    {
+     "id": "tech-4",
+     "name": "Deep Dive"
+    },
+    {
+     "id": "tech-5",
+     "name": "Blue Circuit"
+    }
+   ]
+  },
+  {
+   "id": "hacker",
+   "name": "Hacker",
+   "about": "A terminal",
+   "skins": [
+    {
+     "id": "hacker-1",
+     "name": "Green Screen"
+    },
+    {
+     "id": "hacker-2",
+     "name": "Amber Screen"
+    },
+    {
+     "id": "hacker-3",
+     "name": "Ice Shell"
+    },
+    {
+     "id": "hacker-4",
+     "name": "Purple Team"
+    },
+    {
+     "id": "hacker-5",
+     "name": "Plain Text"
+    }
+   ]
+  },
+  {
+   "id": "science",
+   "name": "Science",
+   "about": "Lab instruments and graphs",
+   "skins": [
+    {
+     "id": "science-1",
+     "name": "Lab Bench"
+    },
+    {
+     "id": "science-2",
+     "name": "Oscilloscope"
+    },
+    {
+     "id": "science-3",
+     "name": "Pulse"
+    },
+    {
+     "id": "science-4",
+     "name": "Spectrum"
+    },
+    {
+     "id": "science-5",
+     "name": "Blueprint"
+    }
+   ]
+  },
+  {
+   "id": "space",
+   "name": "Space",
+   "about": "Stars and deep sky",
+   "skins": [
+    {
+     "id": "space-1",
+     "name": "Orbit"
+    },
+    {
+     "id": "space-2",
+     "name": "Red Planet"
+    },
+    {
+     "id": "space-3",
+     "name": "Aurora"
+    },
+    {
+     "id": "space-4",
+     "name": "Eclipse"
+    },
+    {
+     "id": "space-5",
+     "name": "Ice Moon"
+    }
+   ]
+  },
+  {
+   "id": "dark",
+   "name": "After Dark",
+   "about": "Neon city at night",
+   "skins": [
+    {
+     "id": "dark-1",
+     "name": "Phoenix"
+    },
+    {
+     "id": "dark-2",
+     "name": "Midnight Pink"
+    },
+    {
+     "id": "dark-3",
+     "name": "Electric Rain"
+    },
+    {
+     "id": "dark-4",
+     "name": "Gold Rush"
+    },
+    {
+     "id": "dark-5",
+     "name": "Toxic Alley"
+    }
+   ]
+  },
+  {
+   "id": "crypto",
+   "name": "Crypto",
+   "about": "A trading screen",
+   "skins": [
+    {
+     "id": "crypto-1",
+     "name": "Green Candles"
+    },
+    {
+     "id": "crypto-2",
+     "name": "Blue Hour"
+    },
+    {
+     "id": "crypto-3",
+     "name": "Vault Gold"
+    },
+    {
+     "id": "crypto-4",
+     "name": "Violet Depth"
+    },
+    {
+     "id": "crypto-5",
+     "name": "Deep Water"
+    }
+   ]
+  },
+  {
+   "id": "retro",
+   "name": "Retro",
+   "about": "80s arcade",
+   "skins": [
+    {
+     "id": "retro-1",
+     "name": "Arcade"
+    },
+    {
+     "id": "retro-2",
+     "name": "Brick Buster"
+    },
+    {
+     "id": "retro-3",
+     "name": "Pixel Hills"
+    },
+    {
+     "id": "retro-4",
+     "name": "City Run"
+    },
+    {
+     "id": "retro-5",
+     "name": "Wave Rider"
+    }
+   ]
+  },
+  {
+   "id": "garage",
+   "name": "Garage",
+   "about": "Painted tool chest and carbon",
+   "skins": [
+    {
+     "id": "garage-1",
+     "name": "Red Chest"
+    },
+    {
+     "id": "garage-2",
+     "name": "Blue Chest"
+    },
+    {
+     "id": "garage-3",
+     "name": "Black Chest"
+    },
+    {
+     "id": "garage-4",
+     "name": "Racing Green"
+    },
+    {
+     "id": "garage-5",
+     "name": "Purple Metal Flake"
+    }
+   ]
+  },
+  {
+   "id": "outdoors",
+   "name": "Outdoors",
+   "about": "Field gear and maps",
+   "skins": [
+    {
+     "id": "outdoors-1",
+     "name": "Pine Camp"
+    },
+    {
+     "id": "outdoors-2",
+     "name": "High Peaks"
+    },
+    {
+     "id": "outdoors-3",
+     "name": "Sand Dunes"
+    },
+    {
+     "id": "outdoors-4",
+     "name": "Glades"
+    },
+    {
+     "id": "outdoors-5",
+     "name": "Red Mesa"
+    }
+   ]
+  },
+  {
+   "id": "clean",
+   "name": "Clean",
+   "about": "Light and simple",
+   "skins": [
+    {
+     "id": "clean-1",
+     "name": "Violet"
+    },
+    {
+     "id": "clean-2",
+     "name": "Ocean"
+    },
+    {
+     "id": "clean-3",
+     "name": "Forest"
+    },
+    {
+     "id": "clean-4",
+     "name": "Sunset"
+    },
+    {
+     "id": "clean-5",
+     "name": "Paper"
+    }
+   ]
+  }
+ ]
+}

@@ -26,18 +26,34 @@ Free space: about 1.5 GB while it installs, 700 MB after. Your own voice adds ab
 
 1. Extract the zip to a folder you'll keep, like `D:\video-bot`. If C: is tight, keep the big files on another drive: copy `.env.example` to `.env`, open it in Notepad, and take the `#` off the `MODELS_DIR` and `DATA_DIR` lines.
 2. Double-click `EZSetup.bat`. If Node.js or ffmpeg is missing, it offers to install them. Both are free. Windows may ask if that is OK. Then it gets the packages, once.
-3. Your browser opens on **Setup**. Type your channel's name, press **Get the free voices**, and you can make a video. The rest of that page is optional.
-4. Press **Make**, pick **Quick test** and press **Make this video**. If you hear a voice, it all works.
+3. The bot opens on **Setup**, in a window of its own. Type your channel's name, press **Get the free voices**, and you can make a video. The rest of that page is optional.
+4. Press **Make**, then **My script**, pick **Quick test** and press **Make this video**. If you hear a voice, it all works.
 
-Keep the black window open while you use it. Next time, open `EZSetup.bat` again.
+### Open it and close it
+
+The black window is the bot itself. Leave it open while you use the bot. The first time, it also puts an **After Dark Video Bot** icon on your desktop and in the Start menu. From that icon the black window starts small, and it only comes up when something needs you.
+
+The bot's page opens in Chrome or Edge, in a window without tabs. That window counts as another browser, so it asks for your microphone and camera once more. Would you rather have a tab in your own browser? Take the tick off **Open the bot in a window of its own** in Setup.
+
+Closing that window doesn't close the bot. **Quit** at the top does. When it's in the middle of something, it asks:
+
+- **Save and quit** keeps what is done: the script, the voice and the clips. Next time it offers to go on. Drawing the video starts over.
+- **Quit now** drops only the video it is making. Finished videos and your recordings stay. A recording that you didn't make into a video yet is lost, and it tells you that first.
+- **Keep working** goes back.
+
+An upload that you stop goes on from where it was, and can't end up on your channel twice. A week that isn't finished goes on the next time you open the bot. The daily look at Trends needs the bot open. A video that is on YouTube with a time goes public by itself.
+
+Next time, double-click the icon. If it's open already, only the page opens. Deleted the icon? **Setup** has a button that brings it back, under **Updates and the desktop icon**. `EZSetup.bat` works too.
 
 ## The Make page
 
-Pick where the video starts: **My script**, **A topic** or **Voice over a video**. Then the choices below. Each one has a sample, and you see real frames of your own script before anything is made. **Start with these choices every time** keeps them.
+New here? **How to** at the top of the page has the steps for each thing you can do.
+
+There is a tab for each kind of video: **Trends**, **A topic**, **My script**, **My recording** and **Voice over**. On the left you say what it's about, and on the right you pick the shape, length, voice, look, clips and music. Captions, sound effects and a talking face are under **More options**. If something is missing, like a voice or a key, a box says so in place of the button and takes you there. Then the choices below. Each one has a sample, and you see real frames of your own script before anything is made. **Start with these choices every time** keeps them.
 
 ### Looks
 
-There are 32. Each has its own moving background, lettering, lists and scene changes. Press **See all looks** to watch them move, in wide or Short.
+There are 32. Each has its own moving background, lettering, lists and scene changes. Press **All looks**, then **Big pictures and colors** to watch them move, in wide or Short.
 
 - **Let the bot pick** is the normal way. It goes by what the script is about, and skips the looks of your last four videos. The log says why it picked one.
 - Every look has three colors: background, main and second. Change them in the window with all looks, and press **Save my colors**. **Back to the look's own colors** undoes it. If a color would make words hard to read, the bot shifts it a little.
@@ -53,7 +69,7 @@ This needs an AI writer. For a topic it's on until you untick it. For your own s
 
 ### Music, effects and captions
 
-Every video gets background music that drops when the voice talks, small sound effects, and captions that light up word by word. Under **Music and captions**:
+Every video gets background music that drops when the voice talks, small sound effects, and captions that light up word by word. Music is under **Music and songs**, the rest under **More options**:
 
 - **Music:** Pick for me goes by the script. Or pick one: Night Shift (calm), Paper Trail (curious), Under Watch (tense), Live Wire (tech), Open Road (upbeat), Deep Water (serious), or no music. Press play to hear a sample. The songs are written on your PC, new for each video, so there's nothing to pay and no credit to give.
 - **A song of your own:** WAV, MP3, M4A, FLAC or OGG, up to 150 MB. Tick that you may use it, and type the credit line if it needs one. That line then goes in the description.
@@ -75,7 +91,19 @@ It can't take clips from YouTube, and it won't.
 
 ### Shape, length and voice
 
-**Wide** is a normal video. **Short** is upright, 3 minutes at most. There are 13 free voices, and [your own](#use-your-own-voice).
+**Wide** is a normal video: about 3 minutes, about 6, or a little over 8. YouTube allows ads in the middle of a video from 8 minutes on. **Short** is upright: 30, 60 or 90 seconds, or just under 3 minutes, which is the most a Short can be. A Short longer than a minute gets blocked when somebody else's claimed music or video is in it. The length is for scripts the bot writes. If there isn't enough to say, it's shorter and not padded. Your own script is as long as its words. There are 13 free voices, and [your own](#use-your-own-voice).
+
+### Change it, or delete it
+
+Every video has **Change it** and **Delete**, on its page and under **Videos**, at every stage.
+
+**Change it** opens Make with what the video was made with. Keep its words and pick another look, voice, length or shape, type other words, or have it written new. It becomes a new video, and the old one stays until you delete it. With a recording of yours, it opens your "hey AI" list again.
+
+It can't change a Short that was cut from a longer video, so change the long one. It also can't change a video that is on its way to YouTube, a recording that is on YouTube already, or one whose script or recording was deleted. Take your approval back first when you approved a recording.
+
+### The skin of the app
+
+**Setup** has 50 skins for these pages: Tech, Hacker, Science, Space, After Dark, Crypto, Retro, Garage, Outdoors and Clean, five of each. They don't change your videos.
 
 ## Use your own voice
 
@@ -93,7 +121,7 @@ Only copy a voice whose owner said yes.
 
 ## Three ways to get a script
 
-- **Write it.** Copy `my-scripts/sim-swap.md`, change it in Notepad, and it shows up under **My script**. No key needed.
+- **Write it.** On **My script**, press **Paste a script**, or drop a .txt file in the folder. Plain text is fine, see [below](#plain-text-from-notepad). No key needed.
 - **Give it a topic**, or let [Trends](#let-trends-find-the-idea) find one. Both need a free Gemini key, below.
 - **Ask Claude Code.** Open the bot's folder in Claude Code and ask for a video on your topic. It researches, writes the script file and makes the draft. A hook stops it from approving or uploading.
 
@@ -105,7 +133,7 @@ The key goes in the file `.env` on this PC and is never shown again. Don't paste
 
 For **A topic** it writes from the pages you name, or looks on Wikipedia. An everyday subject, like fixing a sink, can also be written from what the AI knows. [The fact check](#the-fact-check) setting decides that. Good sources make good scripts, so name them, and type your own take.
 
-After writing, it reads the script once more as if out loud and says stiff lines the way a person would. Then it checks the facts again. That takes one more free request. A script you wrote yourself is never changed.
+It first plans what the video has to say, then writes it, then edits it hard. If stiff lines are left, it reads the script once more as if out loud. Then it checks the facts again. That takes three to five free requests in all. A script you wrote yourself is never changed.
 
 If Gemini doesn't answer, the page says why: too busy, your free requests are used up for now, a key it didn't accept, or no internet. Nothing is made up in its place.
 
@@ -124,7 +152,21 @@ node cli.js next
 
 Ollama works too, with no key and nothing leaving your PC. On 16 GB without a graphics card it is slow, and small models write weaker scripts.
 
+### Plain text from Notepad
+
+Any .txt or .md file in `my-scripts` shows up under **My script** by itself, however Notepad saved it. The bot never changes your words. It only cuts them into parts:
+
+- A blank line starts a new part. Long blocks are cut between two sentences, and very short ones go together.
+- A short first line is the title. Without one, the file's name is.
+- A few lines that start with a dash or a number also show up as a list.
+- Lines like "Scene 1", "[music]", "VISUAL: ..." or "NARRATOR:" aren't read out loud. The page lists every line it left out.
+- A line with a web address, like "Source: https://...", goes to the fact check.
+
+You see the parts before anything is made. **Change the parts** lets you type other words, join two parts or cut one, and your file stays as it is. A Word file or a PDF has to become text first: copy the words and paste them.
+
 ### The script format
+
+This is for when you want to say exactly what is on the screen. `my-scripts/sim-swap.md` is an example.
 
 ```
 title: What the video is called
@@ -178,13 +220,17 @@ What the voice says here.
 
 This needs the [YouTube sign-in](#connect-youtube) and an AI writer. Both are free.
 
-1. Open **Trends**. It starts with topics from your own channel's keywords, or tap a few ideas. Two or three words work best, and 8 topics is the most.
+1. Open **Make**, then **Trends**. It starts with topics from your own channel's keywords, or tap a few ideas. Two or three words work best, and 8 topics is the most.
 2. Press **Look now**. Each card says in plain words what people are watching, with the views and subscribers as YouTube gives them. Videos in other languages are left out.
 3. Press **Pick one and make it**, and the bot takes the best one you haven't covered. Or open a card, change the subject, your take, the look or the length, and press **Make this video**.
 
 Then it finds news pages from the last month, or the last 90 days for an everyday subject. It adds Wikipedia for background, writes a new script with a matching energy, and makes a draft with three thumbnails. It says how many pages it found.
 
 If it finds none, an everyday subject can be written without a page. For anything else, **Pick one and make it** goes on down your list, up to 8 subjects, and so does the daily draft. If you picked the subject yourself, it writes nothing and asks you for the address of an article. How strict it is about this is up to you, with [the fact check](#the-fact-check) under the big button.
+
+**Make it sound like your channel.** Open that box on Trends and fill in what you want: what your channel is about, what you think, and how you talk. Trends that don't belong to your channel get passed over. When one of your views fits the subject, the video stands on it. Blank is fine too.
+
+The bot also passes over a subject when it finds too little on it, or when the script would be dull. The video's page lists those, with the reason. A subject you pick yourself is always made.
 
 - **It never copies.** Not the title, the words, the picture or a clip. Words from a trending title are caught before they get into yours. It also doesn't watch the video, because YouTube's rules for programs don't allow that. The energy comes from the titles and the length.
 - **A claim stays a claim.** If a trend is somebody's prediction or accusation, the script says who says so.
@@ -211,7 +257,7 @@ On the Make page, drop files into **Your pictures and videos**. JPG, PNG, WebP, 
 
 Tick the ones for this video and they are spread over the scenes in order. Or drag one onto a scene, or press it and pick the scene from the list. The words of that scene are still spoken and captioned. Your script file isn't changed. For each file you choose whether it fills the frame or shows whole. For a video you also choose where it starts and ends, whether its own sound is off, low or on, and what happens when it is shorter than the words.
 
-**Voice over a video** is the third way to start. Pick one video, type what your voice says (a blank line is a one second pause) or use a script, and the whole video is the picture.
+**Voice over** has its own tab. Pick one video, type what your voice says (a blank line is a one second pause) or use a script, and the whole video is the picture.
 
 Only use pictures and videos you made or have the right to use. A realistic AI-made one still needs your Yes to YouTube's question when you approve.
 
@@ -274,6 +320,19 @@ Open **Setup** and find **YouTube**. It has the links in order.
 3. Drop the file on the page. It is saved in the `config` folder.
 4. Press **Sign in to YouTube** and tick both boxes on Google's page.
 
+### More than one channel
+
+Press **Add another channel** in Setup and pick the other channel on Google's page. Your channels are listed there by name and picture, and you pick one each time you approve a video. The button says its name. With one channel, none of this shows.
+
+- **The main one** is already picked when you approve, and Trends uses its sign-in. Your first channel is the main one until you press **Make it the main one** on another.
+- **A video stays with its channel.** The approval, the upload, the thumbnail, the captions, the Spanish and the numbers all use the channel you approved it for. If that one is signed out, the bot stops and says so. It never picks another one. To change the channel, take your approval back and approve again.
+- **They share one Google project,** so also what Google allows it: 100 uploads and 100 searches a day for all channels together. YouTube has its own daily limit for each channel too, and doesn't say how high it is.
+- **Under which Google account?** A project in Personal mode lets in only the Google account that made it, so your other channels have to be under that account. If a channel isn't on Google's page, or Google says no, make a new project the normal way (External, Testing), add each Google account as a test user, and drop its file in Setup. That signs out what you had, and Google asks for a new sign-in every 7 days.
+- **Take it off** ends the sign-in of one channel and deletes its saved numbers. Google can end the sign-in of other channels under the same Google account with it. The bot checks right away and says which ones need you to sign in again.
+- **What all channels share:** the name you typed in Setup, your voice, the looks, your topics and what you wrote in "Make it sound like your channel".
+
+Commands: `node cli.js signin --add`, `node cli.js channels`, and `--channel "NAME"` when you approve.
+
 To disconnect, press **Disconnect YouTube from this PC** in Setup. It ends the permission at Google and deletes the sign-in, your saved numbers and the Trends list. Your videos stay. You can also end it on [Google's security page](https://security.google.com/settings/security/permissions).
 
 ## Before you approve
@@ -310,6 +369,8 @@ A video that is already on YouTube works too. Then the button is **Approve and s
 ### Approve and upload
 
 Pick one of the three thumbnails, type other words, or use a picture of yours. Answer YouTube's three questions, press **Approve**, and press **Upload to YouTube**. It uploads as private unless you pick something else. If you set a publish time, YouTube publishes it then, even with your PC off.
+
+Changed your mind before you upload? Press **Take my approval back**, change it, and approve it again. No YouTube connected? Then the page says how to upload it yourself, with buttons that copy the title, the description and the tags.
 
 Your own thumbnails work once you [verify your phone with YouTube](https://www.youtube.com/verify). If one didn't go up, the video's page says so and has a button to send only that again. If an upload stops, press the button again and it carries on where it was.
 
@@ -421,7 +482,7 @@ These are only in `config/settings.json`. Close the bot before you change them:
 
 ## If something goes wrong
 
-- **"The agent isn't running"** on the page: the black window has to stay open while you use it. Open `EZSetup.bat` again, then reload the page.
+- **"The agent isn't running"** on the page: the black window has to stay open while you use it. Double-click the icon on your desktop, then reload the page.
 - **The AI writer didn't answer:** the page says why. When Google is busy, wait a few minutes. When your free requests are used up, some come back within a minute and the daily ones overnight.
 - **"I found no page to take the facts from":** the message says why this subject needs one. Paste the address of an article about it, or pick another subject. If your fact check is set to **On**, set it to **Automatic**. The red line at the top has a button that turns it off and one that takes you to the box for the page. News needs a page either way.
 - **"I went through 8 subjects on your list":** none of them could be backed with a page. Add another topic, look again later, or press **Change it first** on a subject and paste the address of an article.
@@ -434,6 +495,7 @@ These are only in `config/settings.json`. Close the bot before you change them:
 - **"This text doesn't fit on screen":** shorten that heading or bullet.
 - **"The upload address is gone":** look in YouTube Studio first. If the video isn't there, run `node cli.js reset ID` and approve it again.
 - **A new version doesn't work:** press **Go back to version ...** in Setup, or close the bot and open `Undo last update.bat`.
+- **A video didn't finish:** open it under **Videos**. It says what went wrong, and **Make it again** starts it with the same script, look and voice.
 - **What's on this PC** in Setup says what is missing and how to fix it. The full log is `data\logs\agent.log`. Keys and sign-in codes are hidden in it.
 
 Still stuck? Write on [the Issues page](https://github.com/punkgenius84/after-dark-video-bot/issues). Everybody can read it, so leave out keys and private things.

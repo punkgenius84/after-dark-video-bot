@@ -22,6 +22,7 @@ import { creditLine, makeSoundtrack } from '../utils/soundtrack.js';
 import { soundFor } from '../utils/sound-choices.js';
 import { addStill, mixSounds, overPicture, slices } from '../utils/media-plan.js';
 import { footageLine, layFootage } from '../utils/footage.js';
+import { keepPace } from '../utils/pace.js';
 
 export class ProductionManagementAgent {
   // speakWith lets the tests use a stand-in voice. Real runs never set it.
@@ -39,7 +40,7 @@ export class ProductionManagementAgent {
     const say = this.speakWith ?? (async (text) => { const { samples, heard } = await speakLine(text, { engine, settings, cacheDir: path.join(paths.data, 'voice-cache') }); if (heard) listenTo.push({ text, heard }); return samples; });
     let line = 0; const aloud = async (text) => { const from = Date.now(); const samples = await say(text); line += 1; note(`Voice ${line}: ${text}${Date.now() - from < 60 ? '  (kept from before)' : ''}`); tell({ line, said: text.slice(0, 200), wave: peaks(samples, RATE) }); return samples; };
     const ring = heard.music === 'off' || script.over ? {} : { end: format === 'short' ? 1.8 : 2.8 }; // room for the last chord
-    const timeline = script.talk ? script.talk.timeline : await buildTimeline(script, aloud, (p) => onProgress('Speaking the script', p), { ...ring, ...pace }); tell({ did: { voice: clock(timeline.seconds) } }); note(`Voice done: ${clock(timeline.seconds)} of sound`);
+    const timeline = script.talk ? script.talk.timeline : await buildTimeline(script, aloud, (p) => onProgress('Speaking the script', p), { ...ring, ...pace }); tell({ did: { voice: clock(timeline.seconds) } }); note(`Voice done: ${clock(timeline.seconds)} of sound`); if (!script.talk && !this.speakWith) keepPace(timeline, settings);
     if (!script.talk) { addWordTimes(timeline, { language: settings.language }); note('Found when every word is said, for the captions'); }
     // Your voice over a video: one long scene, as long as you asked for.
     const shown = script.over ? overPicture(script, timeline) : { script, timeline }; const voiced = timeline.scenes.flatMap((s) => s.sentences).reduce((n, s) => n + s.end - s.start, 0);

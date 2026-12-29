@@ -8,7 +8,7 @@
 import path from 'node:path';
 import { loadSettings, paths } from '../utils/config.js';
 import { argsFor, currentWeek, dayById, daysOf, markTopic, paidTool, saveDay, saveWeek, uploadsAsked } from '../utils/week.js';
-import { clearStale } from '../pipeline.js';
+import { canGoOn, clearStale } from '../pipeline.js';
 import { alive } from '../utils/lock.js';
 import fs from 'node:fs';
 import { listTrends, resetsAt } from '../utils/trends.js';
@@ -37,6 +37,8 @@ export class WeekRunner {
     const { current, last } = this.jobs; const mine = (j) => j?.weekDay === day.id && j.weekTry === day.data.startedAt; const seen = (mine(current) ? current : mine(last) ? last : null)?.video ?? day.video ?? this.found(day); if (seen && seen !== day.video) day = saveDay(this.db, day.id, { video: seen }); if (mine(current)) return false;
     const ended = mine(last) ? last : null; if (!ended && !day.video && this.busyElsewhere()) return false; clearStale(this.db); const v = day.video ? this.db.video(day.video) : null; if (v?.status === 'making') return false; // its program is still running, though this page was closed
     if (v && NEXT[v.status]) { const t = v.details?.trend ?? v.details?.plan?.trend; const other = day.data.key && t?.key && t.key !== day.data.key; saveDay(this.db, day.id, { state: 'made', error: null, after: null, ...(other ? { key: t.key, subject: t.subject, instead: day.data.subject } : {}) }); log.ok(`Your week: "${v.title}" is ready to watch`); return true; }
+    // The bot was closed halfway through it: the words are there, so it goes on with them.
+    const tries = (day.data.tries ?? 0) + 1; if (!ended && v && canGoOn(v) && tries < TRIES && !this.jobs.current && !this.busyElsewhere()) { const at = this.now(); saveDay(this.db, day.id, { tries, startedAt: at }); this.jobs.start('Making a video', ['goon', v.id], { title: v.title, video: v.id, written: true, format: day.data.format, weekDay: day.id, weekTry: at }); return false; }
     this.failed(day, ended, v); return true;
   }
   // A restart lost the job's messages. Only one video is made at a time, so the first one after this day began is this day's.
@@ -75,12 +77,13 @@ export class WeekRunner {
   settleUpload() {
     for (const d of uploadsAsked(this.db)) if (d.data.send === 'now') {
       const { current, last } = this.jobs; const mine = (j) => j?.weekUpload === d.id && j.weekTry === d.data.sendAt; if (mine(current)) continue; const v = this.db.video(d.video); if (!v || v.status === 'uploaded') { saveDay(this.db, d.id, { send: null, sendError: null }); continue; }
-      const said = (mine(last) ? last.error : null) ?? v.error ?? 'It was stopped before it finished.'; if (UPLOADS_FULL.test(said)) { this.full(said); continue; } saveDay(this.db, d.id, { send: null, sendError: said.slice(0, 400) });
+      const said = (mine(last) ? last.error : null) ?? v.error ?? 'It was stopped before it finished.'; if (UPLOADS_FULL.test(said)) { this.full(said, v.approval?.channel?.id); continue; } saveDay(this.db, d.id, { send: null, sendError: said.slice(0, 400) });
     }
   }
-  full(said) {
+  // Google's daily limit is for all your channels together. YouTube's own is for one channel.
+  full(said, channel) {
     const now = this.now(); const project = /quotaExceeded|dailyLimitExceeded/i.test(said); const when = timeOf(project ? resetsAt(now) : now + 24 * 60 * MINUTE, now);
-    const text = project ? `Your Google project has used what YouTube allows it for today. Press Upload again after ${when}.` : `YouTube takes no more videos from your channel right now. It has a daily limit and doesn't say how high it is. Press Upload again after ${when}.`; for (const d of uploadsAsked(this.db)) saveDay(this.db, d.id, { send: null, sendError: text }); log.warn(text);
+    const text = project ? `Your Google project has used what YouTube allows it for today. Press Upload again after ${when}.` : `YouTube takes no more videos from your channel right now. It has a daily limit and doesn't say how high it is. Press Upload again after ${when}.`; for (const d of uploadsAsked(this.db)) if (project || !channel || (this.db.video(d.video)?.approval?.channel?.id ?? channel) === channel) saveDay(this.db, d.id, { send: null, sendError: text }); log.warn(text);
   }
   upload() {
     for (const d of uploadsAsked(this.db)) {

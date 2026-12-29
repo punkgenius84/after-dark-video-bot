@@ -12,7 +12,7 @@ import { capturePage } from '../pages/capture.js';
 import { hostOf, mayShow, siteName } from '../pages/sites.js';
 import { says } from '../visuals.js';
 import { longDate } from '../charts/numbers.js';
-import { findFor, takeFor, thumbFor } from './pictures.js';
+import { findFor, findThing, takeFor, thingOf, thumbFor } from './pictures.js';
 import { priceChart } from './prices.js';
 import { readLaw, sameWords, suggestLaws } from './law.js';
 import { citeOf } from './understand.js';
@@ -31,19 +31,21 @@ export async function fill(a, ctx) {
 const how = ({ fetchImpl, checkHost, signal }) => ({ ...(fetchImpl ? { fetchImpl } : {}), ...(checkHost ? { checkHost } : {}), ...(signal ? { signal } : {}) });
 export const isCareful = (a, ctx) => ctx.careful || touchy(`${ctx.title ?? ''} ${a.line ?? ''} ${a.text}`);
 
+// A clock or a poster on a video of you is cut out and goes beside your head. With the whole screen it is a clip.
+const asThing = (a, ctx) => Boolean(a.want.thing && ctx.film && a.full !== true);
 async function found(a, ctx) {
-  const { kind, about } = a.want; if (!about) return problem('Say what it should show, like "a phone on a table".'); const careful = isCareful(a, ctx); const seconds = a.seconds ?? 5; const { list, notes } = await findFor({ kind, about, careful, tall: ctx.format === 'short', seconds, ...how(ctx) }); const what = kind === 'clip' ? 'clip' : 'picture';
+  const alone = asThing(a, ctx); const { about } = a.want; const kind = alone ? 'thing' : a.want.kind; if (!about) return problem('Say what it should show, like "a phone on a table".'); const careful = isCareful(a, ctx); const seconds = a.seconds ?? 5; const { list, notes } = alone ? await findThing({ about, careful, ...how(ctx) }) : await findFor({ kind, about, careful, tall: ctx.format === 'short', seconds, ...how(ctx) }); const what = kind === 'clip' ? 'clip' : 'picture';
   if (!list.length) return problem(careful && notes.length ? `I found no ${what} of "${about}" without a person in it. This part is about a crime, so I don't show strangers there. Try a thing, like "phone on a table", or use your own.` : `I found no ${what} for "${about}". Try other words, or use your own.`, { notes }); let last;
   if (!list[0].fits) return problem(`I found ${what}s, but none that clearly shows "${about}". Tap one if it fits, or say it another way.`, { options: list.map(slim), pick: -1, notes });
-  for (const [n, pick] of list.slice(0, 4).entries()) if (pick.fits) try { const got = await takeFor({ kind, pick, folder: homeOf(ctx.folder, a), seconds, ...how(ctx) }); return { ...show(a, pick, got), options: list.map(slim), pick: n, notes }; } catch (error) { if (error.code === 'missing_program') throw error; last = error; } return problem(`I found some, but couldn't download them (${say(last)}). Try again.`);
+  for (const [n, pick] of list.slice(0, 4).entries()) if (pick.fits) try { const got = await takeFor({ kind, pick, folder: homeOf(ctx.folder, a), seconds, ...how(ctx) }); return { ...show(a, pick, got, alone), options: list.map(slim), pick: n, notes }; } catch (error) { if (error.code === 'missing_program') throw error; last = error; } return problem(`I found some, but couldn't download them (${say(last)}). Try again.`);
 }
 const slim = ({ words, n, rank, fits, instead, loose, ...c }) => c;
-function show(a, pick, got) { const clip = a.want.kind === 'clip'; return { scene: clip ? { kind: 'clip', clipFile: rel(a, got.file), own: { start: 0, end: got.seconds, slow: 1, whole: false, loop: true, sound: 'off', cut: true } } : { kind: 'image', imageFile: rel(a, got.file) }, file: rel(a, got.file), thumb: clip ? rel(a, 'thumb.jpg') : rel(a, got.file), w: got.w, h: got.h, about: `${pick.title}${pick.by ? `, by ${pick.by}` : ''}`, credit: got.credit }; }
+function show(a, pick, got, alone = false) { const clip = a.want.kind === 'clip' && !alone; return { ...(alone ? { thing: true } : {}), scene: alone ? { kind: 'image', imageFile: rel(a, got.file), thing: got.clean ? 'cut' : 'photo' } : clip ? { kind: 'clip', clipFile: rel(a, got.file), own: { start: 0, end: got.seconds, slow: 1, whole: false, loop: true, sound: 'off', cut: true } } : { kind: 'image', imageFile: rel(a, got.file) }, file: rel(a, got.file), thumb: clip ? rel(a, 'thumb.jpg') : rel(a, got.file), w: got.w, h: got.h, about: `${pick.title}${pick.by ? `, by ${pick.by}` : ''}`, credit: got.credit }; }
 // The next one of the list that was found.
 export async function pickOther(a, n, ctx) {
   const list = a.got?.options; const pick = list?.[n]; if (!pick) throw new UserError('That one isn\'t in the list any more. Ask again.', 'not_found');
   if (a.want.kind === 'own') return own({ ...a, want: { ...a.want, id: pick.id } }, ctx);
-  try { const got = await takeFor({ kind: a.want.kind, pick, folder: homeOf(ctx.folder, a), seconds: a.seconds ?? 5, ...how(ctx) }); return { ...a.got, ...show(a, pick, got), pick: n, problem: undefined }; } catch (error) { if (error.code === 'missing_program') throw error; throw new UserError(`That one can't be used: ${say(error)}. Pick another one.`, 'bad_clip'); }
+  const alone = asThing(a, ctx); try { const got = await takeFor({ kind: alone ? 'thing' : a.want.kind, pick, folder: homeOf(ctx.folder, a), seconds: a.seconds ?? 5, ...how(ctx) }); return { ...a.got, ...show(a, pick, got, alone), pick: n, problem: undefined }; } catch (error) { if (error.code === 'missing_program') throw error; throw new UserError(`That one can't be used: ${say(error)}. Pick another one.`, 'bad_clip'); }
 }
 export const optionThumb = (a, n, ctx) => { const c = a.got?.options?.[n]; if (!c) throw new UserError('No such picture.', 'not_found'); if (c.id && a.want.kind === 'own') return fs.readFileSync(mediaItem(c.id).thumb); return thumbFor(c, how(ctx)); };
 
@@ -54,7 +56,8 @@ async function own(a, ctx) {
   const want = (about ?? '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !WEAK.test(w)).map(stem); const score = (m) => { const has = m.name.toLowerCase().split(/[^a-z0-9]+/).map(stem); return want.filter((w) => has.some((h) => h === w || (w.length > 3 && h.includes(w)))).length; }; const list = all.map((m) => ({ m, n: score(m) })).sort((x, y) => y.n - x.n); const options = list.slice(0, 12).map(({ m }) => ({ id: m.id, title: m.name, kind: m.kind }));
   const best = id ? mediaItem(id) : list[0].n > 0 || (!want.length && all.length === 1) ? list[0].m : null; if (!best) return problem(want.length ? `None of your files is called "${about}". Pick one.` : 'Pick which one of your files.', { options, need: 'media' });
   const name = best.kind === 'video' ? 'own.mp4' : `own${path.extname(best.file)}`; const to = path.join(homeOf(ctx.folder, a), name); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.rmSync(to, { force: true }); try { fs.linkSync(best.file, to); } catch { fs.copyFileSync(best.file, to); } fs.copyFileSync(best.thumb, path.join(path.dirname(to), 'thumb.jpg'));
-  const video = best.kind === 'video'; return { scene: video ? { kind: 'clip', clipFile: rel(a, name), own: { start: 0, end: best.seconds, slow: 1, whole: false, loop: false, sound: 'off', cut: true } } : { kind: 'image', imageFile: rel(a, name) }, file: rel(a, name), thumb: rel(a, 'thumb.jpg'), w: best.w, h: best.h, ...(video ? { seconds: Math.min(8, Math.max(2, best.seconds)) } : {}), about: best.name, options, pick: options.findIndex((o) => o.id === best.id), credit: [] };
+  const video = best.kind === 'video'; if (!video && a.want.near && ctx.film && a.full !== true) { const got = await thingOf(best.file, path.dirname(to)); return { thing: true, scene: { kind: 'image', imageFile: rel(a, got.file), thing: got.clean ? 'cut' : 'photo' }, file: rel(a, got.file), thumb: rel(a, 'thumb.jpg'), w: got.w, h: got.h, about: best.name, options, pick: options.findIndex((o) => o.id === best.id), credit: [] }; }
+  return { scene: video ? { kind: 'clip', clipFile: rel(a, name), own: { start: 0, end: best.seconds, slow: 1, whole: false, loop: false, sound: 'off', cut: true } } : { kind: 'image', imageFile: rel(a, name) }, file: rel(a, name), thumb: rel(a, 'thumb.jpg'), w: best.w, h: best.h, ...(video ? { seconds: Math.min(8, Math.max(2, best.seconds)) } : {}), about: best.name, options, pick: options.findIndex((o) => o.id === best.id), credit: [] };
 }
 
 /* a page of an agency, with one line of it */
@@ -96,6 +99,6 @@ async function lawCard(a, ctx, l, list) { const got = await shot(a, ctx, { url: 
 
 // What goes on screen, with real paths. The file may have moved along with the folder.
 export function sceneOf(a, folder, format = 'wide') {
-  const s = structuredClone(a.got.scene); if (['image', 'clip'].includes(s.kind) && a.got.w) s.own = { ...s.own, whole: fitFor(a.got, format) === 'whole', sides: 'blur' }; for (const k of ['clipFile', 'imageFile']) if (s[k]) s[k] = path.join(folder, s[k]); if (s.page?.shot) for (const k of ['lineFile', 'topFile']) if (s.page.shot[k]) s.page.shot[k] = path.join(folder, s.page.shot[k]);
+  const s = structuredClone(a.got.scene); if (['image', 'clip'].includes(s.kind) && a.got.w && !s.thing) s.own = { ...s.own, whole: fitFor(a.got, format) === 'whole', sides: 'blur' }; for (const k of ['clipFile', 'imageFile']) if (s[k]) s[k] = path.join(folder, s[k]); if (s.page?.shot) for (const k of ['lineFile', 'topFile']) if (s.page.shot[k]) s.page.shot[k] = path.join(folder, s.page.shot[k]);
   return { heading: '', items: [], marks: [], narration: a.line ?? '', icon: '', big: '', label: '', image: '', clip: '', face: false, columns: [], ...s };
 }

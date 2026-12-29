@@ -6,7 +6,7 @@ import { after } from 'node:test';
 
 export const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'yta-test-'));
 for (const k of ['GEMINI_API_KEY', 'GEMINI_MODEL', 'OPENAI_API_KEY', 'ELEVENLABS_API_KEY']) process.env[k] = '';
-Object.assign(process.env, { DATA_DIR: path.join(temp, 'data'), CONFIG_DIR: path.join(temp, 'config'), WRITER: 'auto', OLLAMA_URL: 'http://127.0.0.1:9', WRITER_WAIT: '1' });
+Object.assign(process.env, { DATA_DIR: path.join(temp, 'data'), CONFIG_DIR: path.join(temp, 'config'), WRITER: 'auto', SCRIPT_CARE: 'quick', OLLAMA_URL: 'http://127.0.0.1:9', WRITER_WAIT: '1' });
 after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 5 }));
 
 export const SMALL = `title: Two locks beat one

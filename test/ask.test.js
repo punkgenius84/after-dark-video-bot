@@ -4,6 +4,7 @@ import { temp } from './helpers.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { cutFor, keptPieces, cutSound, lengthOf, moved, original } from '../utils/ask/cut.js';
@@ -103,6 +104,15 @@ test('old prices: every day is a real trade, a file of your own comes first, and
   const { createCanvas } = await import('@napi-rs/canvas'); const { THEMES } = await import('../utils/looks.js'); const theme = Object.values(THEMES)[0]; const shot = (data) => { const canvas = createCanvas(1200, 700); chartScene({ scene: { kind: 'chart', heading: '', chart: { type: 'price' }, data, narration: '' }, time: { start: 0, end: 8, sentences: [{ text: 'x', start: 0, end: 8, words: [] }] }, theme, box: { x: 0, y: 0, w: 1200, h: 700 }, tall: false, fonts: null }).draw(canvas.getContext('2d'), 7.5); return canvas.data(); }; assert.ok(!shot(c.data).equals(shot({ ...c.data, mark: undefined })), 'the day you asked for is marked');
 });
 
+// A chart of the last year has no single day in it. Its source was read all the same, and one that wasn't still says so.
+test('a chart counts as read, with or without one day in it, and a page that is gone does not', async () => {
+  const { checkAsked, sourcesOf } = await import('../agents/talk-agent.js'); const today = Date.UTC(2023, 11, 31); let csv = 'Date,Close\n'; for (let i = 0; i < 400; i += 1) csv += `${new Date(today - (399 - i) * 864e5).toISOString().slice(0, 10)},${(0.4 + i / 1000).toFixed(3)}\n`; addOwn({ coin: 'xrp', text: csv, from: 'My export' });
+  const span = await priceChart({ coins: ['xrp'], when: { days: 90 } }, { now: today }); const day = await priceChart({ coins: ['xrp'], when: { day: Date.UTC(2023, 9, 1) } }, { now: today }); forgetOwn('xrp'); assert.equal(span.data.mark, undefined); assert.match(span.facts.text, /^XRP, October 2, 2023 to December 31, 2023: \$0\.709 on October 2, 2023\. \$0\.799 on December 31, 2023\. Up 12\.7%\. Highest daily price \$0\.799/); assert.match(day.facts.text, /^XRP on October 1, 2023: \$0\.708\.\n/);
+  const video = { folder: fs.mkdtempSync(path.join(os.tmpdir(), 'read-')) }; const ask = (id, kind, got) => ({ id, by: 'said', state: 'on', ok: true, want: { kind }, got }); const of = (c) => ({ scene: { kind: 'chart', data: c.data }, says: c.says, source: { name: c.facts.name, url: c.facts.url || 'https://prices.example' } }); const page = { scene: { kind: 'source' }, source: { name: 'A page', url: 'https://page.example' } };
+  const both = { ...span, data: { ...span.data, growth: true, series: ['XRP', 'Bitcoin'].map((name) => ({ name, kind: 'percent', points: [{ at: today - 864e5, value: 0 }, { at: today, value: -4.26 }] })) } }; const list = { kind: 'voice', asks: [ask('a', 'chart', of(span)), ask('b', 'chart', of(day)), ask('c', 'chart', of(both)), ask('d', 'page', page)] }; const read = sourcesOf(video, list);
+  assert.deepEqual(read.map((s) => s.error), [undefined, undefined, undefined, 'nothing was read']); assert.match(read[2].text, /Bitcoin, .*: down 4\.3%\./); const script = (narration) => ({ title: 'XRP chart', thumbnail: '', description: '', notes: [], sources: [], scenes: [{ heading: '', items: [], narration }] }); const facts = checkAsked(script('XRP went up 12.7% since October.'), read.slice(0, 2), list); assert.deepEqual(facts.unreadSources, []); assert.equal(facts.figures[0].status, 'in source'); assert.equal(facts.needsReview, false);
+  assert.equal(checkAsked(script('XRP went up 55% since October.'), read.slice(0, 2), list).figures[0].status, 'not found'); assert.deepEqual(checkAsked(script('Hello.'), read, list).unreadSources.map((s) => s.name), ['A page']);
+});
 test('Claude can read the list, but the yes to a law and the recordings stay with the owner', () => {
   const guard = path.join(import.meta.dirname, '..', '.claude', 'hooks', 'guard.mjs'); const blocked = (input) => spawnSync(process.execPath, [guard], { input: JSON.stringify({ tool_input: input }) }).status === 2;
   for (const ok of [{ command: 'cat data/videos/x/asks.json' }, { file_path: 'data/videos/x/asks.json' }, { command: 'node cli.js talk "C:\\Users\\me\\recording\\one.m4a"' }, { command: 'node cli.js asked 2026-x --look paper' }, { file_path: 'utils/ask/record.js', new_string: 'x' }]) assert.equal(blocked(ok), false, JSON.stringify(ok));

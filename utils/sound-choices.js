@@ -24,6 +24,6 @@ export function soundFlags({ music, volume: loud, effects, captions }) { if (eff
 // For the page: every choice with its name, and what is picked now.
 export function soundChoices(settings) {
   let now; try { now = soundFor(settings); } catch { now = { music: 'auto', volume: 'normal', effects: true, captions: 'pop' }; } // a song that was deleted
-  return { now, songs: [{ id: 'auto', name: 'Pick for me', about: 'Goes by what your script is about' }, ...Object.entries(SONGS).map(([id, s]) => ({ id, name: s.name, about: s.about })), { id: 'off', name: 'No music', about: 'Only the voice' }], own: mySongs().map((s) => ({ id: s.id, name: s.name, credit: s.credit, seconds: s.seconds })), captions: Object.entries(CAPTIONS).map(([id, c]) => ({ id, ...c })), volumes: Object.keys(VOLUMES) };
+  return { now, songs: [{ id: 'auto', name: 'New song for this video, the bot picks the mood', about: 'It goes by what your script is about' }, ...Object.entries(SONGS).map(([id, s]) => ({ id, name: s.name, about: s.about })), { id: 'off', name: 'No music', about: 'Only the voice' }], own: mySongs().map((s) => ({ id: s.id, name: s.name, credit: s.credit, seconds: s.seconds })), captions: Object.entries(CAPTIONS).map(([id, c]) => ({ id, ...c })), volumes: Object.keys(VOLUMES) };
 }
 export { MUSIC };

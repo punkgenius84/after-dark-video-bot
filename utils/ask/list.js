@@ -62,13 +62,14 @@ export function layCards(asks, { ends = [], seconds }) {
 
 /* what you can change */
 const find = (list, aid) => { const a = list.asks.find((x) => x.id === aid); if (!a || a.state === 'cut') throw new UserError('That one is gone from the list. Reload the page.', 'not_found'); return a; };
-export const MODES = ['auto', 'full', 'beside'];
+export const MODES = ['auto', 'full', 'beside', 'half', 'small'];
 // One change at a time. Answers the ask when the bot has to get something for it again.
 export function change(list, aid, what, { words = null, now = Date.now() } = {}) {
   const a = find(list, aid); const again = () => { a.got = null; delete a.ok; return a; };
   if (typeof what.text === 'string') { const text = what.text.replace(/\s+/g, ' ').trim().slice(0, 300); if (text.length < 2) throw new UserError('Type what it should add.'); const w = wish(text.replace(/^hey,? a\.?i\.?[,.]? */i, ''), now, true); a.text = text; a.want = w.want; if (w.full) a.full = true; a.side = w.side ?? a.side; a.seconds = w.seconds ?? a.seconds; if (['off', 'maybe'].includes(a.state)) a.state = 'on'; delete a.why; return again(); }
   if (what.want) { const law = what.want.law; if (!law || !((law.place === 'us' && Number.isInteger(law.title)) || law.place === 'fl') || !/^[\dA-Za-z.-]{1,16}$/.test(law.section ?? '')) throw new UserError('Pick one from the list.'); a.want = { kind: 'law', law: { place: law.place, ...(law.place === 'us' ? { title: law.title } : {}), section: law.section, ...(/^(?:\([0-9a-zA-Z]{1,4}\)){1,4}$/.test(law.part ?? '') ? { part: law.part } : {}) } }; return again(); }
-  if (what.mode !== undefined) { if (!MODES.includes(what.mode)) throw new UserError('Pick how it shows.'); a.full = what.mode === 'full' ? true : what.mode === 'beside' ? false : null; return null; }
+  if (what.mode !== undefined) { if (!MODES.includes(what.mode)) throw new UserError('Pick how it shows.'); const was = a.full === true; a.full = what.mode === 'full' ? true : what.mode === 'auto' ? null : false; a.size = ['half', 'small'].includes(what.mode) ? what.mode : null; if (a.want.thing && was !== (a.full === true)) return again(); /* a clock beside you is cut out, on the whole screen it is a clip */ return null; }
+  if (what.side !== undefined) { if (![null, '', 'left', 'right', 'top'].includes(what.side)) throw new UserError('Pick a side.'); a.side = what.side || null; return null; }
   if (what.seconds !== undefined) { const s = what.seconds === null || what.seconds === '' ? null : Number(what.seconds); if (s !== null && !(s >= 2 && s <= 60)) throw new UserError('Type 2 to 60 seconds.'); a.seconds = s; return null; }
   if (what.on !== undefined) { if (!['on', 'off'].includes(a.state)) throw new UserError('Answer yes or no on that one first.'); a.state = what.on ? 'on' : 'off'; delete a.why; return a.state === 'on' && !a.got ? a : null; }
   if (what.keep === true) { if (a.by !== 'said') throw new UserError('That one was typed, so there are no words to keep.'); a.state = 'kept'; return null; } if (what.request === true) { a.state = 'on'; return a.got ? null : a; }

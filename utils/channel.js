@@ -13,18 +13,20 @@ import { Logger, UserError } from './logger.js';
 import { aboutLooks } from './looks.js';
 import { kindOf, OPENINGS } from './openings.js';
 import { parseScript, sentences } from './script-file.js';
-import { getAuth, whoIsIn } from './youtube-auth.js';
+import { changeChannel, channels, nameOf, ownerOf } from './channels.js';
+import { getAuth } from './youtube-auth.js';
 import { plain } from './youtube-says.js';
 
 const log = new Logger('channel'); const DAY = 86400000; const KEEP = 30 * DAY; export const ENOUGH = 100; const MOST = 25; const GROUP = 4;
 export const METRICS = ['views', 'averageViewDuration', 'averageViewPercentage', 'estimatedMinutesWatched', 'subscribersGained'];
 
 const ready = new WeakSet();
-function open(db) { if (!ready.has(db)) { db.db.exec('CREATE TABLE IF NOT EXISTS channel_numbers (youtube_id TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS channel_who (one INTEGER PRIMARY KEY CHECK (one = 1), who TEXT NOT NULL);'); ready.add(db); } return db.db; }
-// Old numbers go, and all of them go when somebody else signs in or nobody is.
-export function forgetNumbers(db, { now = Date.now(), who = whoIsIn() } = {}) {
-  const d = open(db); const had = d.prepare('SELECT who FROM channel_who').get()?.who; if (!who || (had && had !== who)) d.exec('DELETE FROM channel_numbers; DELETE FROM stats; DELETE FROM channel_who');
-  if (who) d.prepare('INSERT OR IGNORE INTO channel_who VALUES (1, ?)').run(who); d.prepare('DELETE FROM channel_numbers WHERE at < ?').run(now - KEEP); d.prepare('DELETE FROM stats WHERE day < ?').run(new Date(now - KEEP).toISOString().slice(0, 10));
+function open(db) { if (!ready.has(db)) { db.db.exec('CREATE TABLE IF NOT EXISTS channel_numbers (youtube_id TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL);'); ready.add(db); } return db.db; }
+// Old numbers go, and a channel's numbers go when it's taken off or when somebody else may have signed in.
+export function forgetNumbers(db, { now = Date.now(), list = channels() } = {}) {
+  const d = open(db); if (!list.length) d.exec('DELETE FROM channel_numbers; DELETE FROM stats');
+  else for (const v of db.videos()) if (v.youtube_id) { const c = ownerOf(v, list); if (c && !c.since) continue; d.prepare('DELETE FROM channel_numbers WHERE youtube_id = ? AND at < ?').run(v.youtube_id, c?.since ?? now + 1); d.prepare('DELETE FROM stats WHERE youtube_id = ? AND day < ?').run(v.youtube_id, c ? day(c.since) : '9'); }
+  d.prepare('DELETE FROM channel_numbers WHERE at < ?').run(now - KEEP); d.prepare('DELETE FROM stats WHERE day < ?').run(day(now - KEEP));
 }
 const kept = (db) => new Map(open(db).prepare('SELECT * FROM channel_numbers').all().map((r) => [r.youtube_id, { at: r.at, ...JSON.parse(r.data) }]));
 
@@ -39,9 +41,15 @@ export function explain(error) {
   return { text: `YouTube said: ${said.slice(0, 200) || 'nothing about why'}`, setup: false, stop: status === 403 || status >= 500 };
 }
 const day = (at) => new Date(at).toISOString().slice(0, 10); const EARLY = 'YouTube has no line for it yet. It draws one when enough people watched, and that can take a few days.';
-export async function readNumbers({ db, analytics, now = Date.now(), who = whoIsIn() }) {
-  forgetNumbers(db, { now, who }); const mine = db.videos().filter((v) => v.status === 'uploaded' && v.youtube_id).slice(0, MOST); if (!mine.length) return null;
-  try { analytics ??= analyticsApi({ version: 'v2', auth: getAuth() }); } catch (error) { return explain(error); }
+const videosOf = (db, c, list) => db.videos().filter((v) => v.status === 'uploaded' && v.youtube_id && ownerOf(v, list) === c);
+// Each channel's videos are asked for with that channel's own sign-in, and one that has ended doesn't
+// stop the others. "id" reads only one channel.
+export async function readNumbers({ db, analytics, now = Date.now(), list = channels(), id }) {
+  forgetNumbers(db, { now, list }); if (!list.length) try { getAuth(); } catch (error) { return db.videos().some((v) => v.status === 'uploaded') ? explain(error) : null; }
+  let problem = null; for (const c of id ? list.filter((x) => x.id === id) : list) { const said = await readOne({ db, analytics, now, c, mine: videosOf(db, c, list).slice(0, MOST), list }); if (said) problem ??= list.length > 1 ? { ...said, text: `${nameOf(c)}: ${said.text}` } : said; } return problem;
+}
+async function readOne({ db, analytics, now, c, mine, list }) {
+  if (!mine.length) return null; try { analytics ??= analyticsApi({ version: 'v2', auth: getAuth(c) }); } catch (error) { return explain(error); }
   const put = open(db).prepare('INSERT OR REPLACE INTO channel_numbers VALUES (?, ?, ?)');
   for (const v of mine) {
     const ask = async (metrics, more = {}) => (await analytics.reports.query({ ids: 'channel==MINE', startDate: day(Date.parse(v.created_at) - DAY), endDate: day(now), metrics, filters: `video==${v.youtube_id}`, ...more })).data.rows ?? [];
@@ -50,7 +58,7 @@ export async function readNumbers({ db, analytics, now = Date.now(), who = whoIs
       const [row] = await ask(METRICS.join(',')); if (row) got.numbers = Object.fromEntries(METRICS.map((m, i) => [m, row[i]]));
       if (row?.[0]) { got.traffic = (await ask('views', { dimensions: 'insightTrafficSourceType', sort: '-views' })).map(([type, views]) => ({ type, views })); try { got.curve = await ask('audienceWatchRatio,relativeRetentionPerformance', { dimensions: 'elapsedVideoTimeRatio' }); } catch (error) { const said = explain(error); if (said.stop) throw error; got.why = said.text; } }
       if (!got.curve.length) got.why ??= EARLY; put.run(v.youtube_id, now, JSON.stringify(got));
-    } catch (error) { const said = explain(error); log.warn(`Your channel's numbers: ${said.text}`); if (said.left) forgetNumbers(db, { now, who: null }); if (said.stop) return said; put.run(v.youtube_id, now, JSON.stringify({ ...got, why: said.text })); }
+    } catch (error) { const said = explain(error); log.warn(`Your channel's numbers: ${said.text}`); if (said.left) { forgetNumbers(db, { now, list: list.filter((x) => x !== c) }); if (!c.lostAt) changeChannel(c.file, { lostAt: new Date(now).toISOString() }); } if (said.stop) return said; put.run(v.youtube_id, now, JSON.stringify({ ...got, why: said.text })); }
   }
   return null;
 }
@@ -116,7 +124,8 @@ export function changeLessons({ add, remove, from, to }) {
   else { const old = remove ?? from; if (!had.includes(old)) throw new UserError('That line isn\'t on the list anymore.', 'not_found'); if (from !== undefined && !line) throw new UserError('Type something, or take the line off.'); next = cleanLessons(had.flatMap((l) => (l !== old ? [l] : from === undefined ? [] : [line]))); }
   saveSettings({ lessons: next }); return next;
 }
-export function channelView({ db, now = Date.now(), who = whoIsIn() }) {
-  forgetNumbers(db, { now, who }); const had = kept(db); const looks = aboutLooks(loadSettings()); const up = db.videos().filter((v) => v.status === 'uploaded' && v.youtube_id); const videos = up.slice(0, MOST).map((v) => about(v, had.get(v.youtube_id), looks)); const times = videos.map((v) => v.at).filter(Boolean); const at = times.length ? Math.min(...times) : null;
-  return { signedIn: Boolean(who), videos, left: up.length - videos.length, at, old: videos.some((v) => !v.at) || (at !== null && now - at > DAY), need: ENOUGH, group: GROUP, enough: videos.filter((v) => v.enough).length, ...tips(videos), lessons: cleanLessons(loadSettings().lessons) };
+// One channel at a time. YouTube's rules don't want numbers of different channels thrown together.
+export function channelView({ db, now = Date.now(), list = channels(), id }) {
+  forgetNumbers(db, { now, list }); const c = list.find((x) => x.id && x.id === id) ?? list.find((x) => x.main) ?? list[0] ?? null; const had = kept(db); const looks = aboutLooks(loadSettings()); const up = c ? videosOf(db, c, list) : db.videos().filter((v) => v.status === 'uploaded' && v.youtube_id); const videos = up.slice(0, MOST).map((v) => about(v, had.get(v.youtube_id), looks)); const times = videos.map((v) => v.at).filter(Boolean); const at = times.length ? Math.min(...times) : null;
+  return { signedIn: Boolean(c), channel: c?.id ?? null, videos, left: up.length - videos.length, at, old: videos.some((v) => !v.at) || (at !== null && now - at > DAY), need: ENOUGH, group: GROUP, enough: videos.filter((v) => v.enough).length, ...tips(videos), lessons: cleanLessons(loadSettings().lessons) };
 }

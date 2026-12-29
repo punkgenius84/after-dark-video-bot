@@ -69,10 +69,10 @@ const pieces = (text) => { const w = String(text).toLowerCase().match(/[\p{L}\p{
 export function sameStory(a, b) { const [x, y] = [pieces(a), pieces(b)]; const small = Math.min(x.size, y.size); return small > 20 && [...x].filter((p) => y.has(p)).length / small > 0.4; }
 
 // Reads a few at a time, so a slow site doesn't hold up the rest and no more is read than needed.
-async function readThem(found, words, { fetchImpl, checkHost, want, good = [], until }) {
+async function readThem(found, words, { fetchImpl, checkHost, want, good = [], until, also = [] }) { // also: words of which the page has to hold half
   const options = { fetchImpl, timeout: 12000, ...(checkHost ? { checkHost } : {}) }; const robots = new Map(); const out = [];
   for (let i = 0; i < found.length && out.length < want && Date.now() < until; i += 4) {
-    const read = await Promise.all(found.slice(i, i + 4).map(async (p) => { try { if (!await allowed(p.url, options, robots)) return null; const text = (await readPage(p.url, options)).slice(0, 200_000); return text.length >= 800 && isAbout(`${p.title} ${text.slice(0, 6000)}`, words) ? { name: `${p.title || p.host} (${p.host}${p.at ? `, ${day(p.at)}` : ''})`, url: p.url, text, at: p.at, from: p.from, kind: p.kind ?? 'news' } : null; } catch { return null; } }));
+    const read = await Promise.all(found.slice(i, i + 4).map(async (p) => { try { if (!await allowed(p.url, options, robots)) return null; const text = (await readPage(p.url, options)).slice(0, 200_000); return text.length >= 800 && isAbout(`${p.title} ${text.slice(0, 6000)}`, words) && also.filter((w) => isAbout(text.slice(0, 20000), [w])).length >= Math.ceil(also.length / 2) ? { name: `${p.title || p.host} (${p.host}${p.at ? `, ${day(p.at)}` : ''})`, url: p.url, text, at: p.at, from: p.from, kind: p.kind ?? 'news' } : null; } catch { return null; } }));
     for (const p of read) if (p && out.length < want && ![...good, ...out].some((q) => sameStory(q.text, p.text))) out.push(p);
   }
   return out;
@@ -102,5 +102,7 @@ export async function backgroundSources(subject, { search = '', fetchImpl = fetc
   const [article] = articles.filter((a) => a.text.length >= 400 && (isAbout(`${a.title} ${a.text.slice(0, 1500)}`, words) || (wide && newsWords(a.title).length > 0 && newsWords(a.title).every((w) => words.some((x) => one(w) === one(x))))) && (wide ? newsWords(a.title).some((w) => words.slice(0, 6).some((x) => one(w) === one(x))) : words.slice(0, 3).some((w) => isAbout(a.title, [w])))); if (!article) return [];
   const { name, url, text, page: id } = article; const own = { name, url, text, at: null, kind: 'background' }; if (!cited) return [own]; let links = []; try { links = await citedLinks(id, { fetchImpl, language }); } catch (error) { log.info(`The article's own sources didn't load: ${error.message}`); }
   const seen = new Set(good.map((g) => new URL(g.url).hostname.replace(/^www\./, ''))); const found = links.map((u) => page(u, '', NaN, 'Wikipedia')).filter((p) => { if (!p || seen.has(p.host)) return false; seen.add(p.host); return true; }).map((p, i) => ({ ...p, kind: 'cited', rank: (words.some((w) => isAbout(p.url.replace(/[-_/%.=+]/g, ' '), [w])) ? -100 : 0) + i })).sort((a, b) => a.rank - b.rank).slice(0, 12);
-  return [own, ...await readThem(found, words, { fetchImpl, checkHost, want: cited, good: [...good, own], until })];
+  // What an article cites is often about another corner of it. For "rooftop solar and your power bill" the page
+  // on Solar power cites a desert mirror plant. So a cited page also has to hold what the article's name doesn't say.
+  const also = words.slice(0, 6).filter((w) => !isAbout(article.title, [w])); return [own, ...await readThem(found, words, { fetchImpl, checkHost, want: cited, good: [...good, own], until, also })];
 }

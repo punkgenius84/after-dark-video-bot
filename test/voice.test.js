@@ -32,6 +32,20 @@ test('hearing the line back: a wrong figure fails, spelling doesn\'t', () => {
   assert.equal(compare('On December twenty eighth', 'On December 27th').figuresMatch, false); assert.equal(compare('five to ten dollars', '$5 to $12').figuresMatch, false);
   assert.equal(compare('They lost $17.4 million.', 'They lost $17 million.').figuresMatch, false); assert.equal(compare('They lost $17.4 million.', 'They lost 774 million.').figuresMatch, false);
 });
+test('a name counts as heard when it sounds the same, and nothing else does', () => {
+  for (const [meant, heard] of [['Sam Daodu thinks hitting ten dollars by twenty thirty looks unlikely.', 'Sam Daudou thinks hitting $10 by 2030 looks unlikely.'], ['Then Jingqi Zhang wrote to PsyPost.', 'Then Jingxi Zhang wrote to Cypost.'], ['We asked Mr Okonkwo about it.', 'We asked Mr. O Konk wo about it.'], ['It was Leah and Thiago.', 'It was Lea and Tiago.']]) { const r = compare(meant, heard); assert.equal(r.wrong, 0, heard); assert.equal(r.named, true); assert.equal(r.figuresMatch, true); }
+  for (const [meant, heard] of [['Sam Daodu thinks so.', 'Sam Patel thinks so.'], ['Most wallets are fine.', 'Must wallets are fine.'], ['The wallet is fine.', 'The wallets is fine.'], ['We asked Ripple.', 'We asked.'], ['The bank said no to Bill.', 'The bunk said no to Bill.']]) assert.ok(compare(meant, heard).wrong > 0.05, heard); assert.equal(compare('Ann Seven lost five dollars.', 'Ann Seven lost nine dollars.').figuresMatch, false);
+  // The stop from a real video: hardly a pause after the warm-up, and a name the listener can't spell.
+  const line = 'Sam Daodu thinks hitting ten dollars by twenty thirty looks unlikely.'; const runOn = new Int16Array(RATE * 5.4); runOn.fill(9000, 0, RATE * 0.8); runOn.fill(9000, RATE * 0.92); let tries = 0; const hear = (heard) => (x) => (x.length / RATE < 1.5 ? 'Let me tell you something.' : heard); const say = () => { tries += 1; return runOn; };
+  const said = speakAsMe(line, { say, hear: hear('Sam Daudou thinks hitting $10 by 2030 looks unlikely.') }); assert.equal(tries, 1); assert.equal(said.named, true); assert.ok(said.samples.length / RATE < 4.6);
+  // Another word heard wrong: all tries, then the best one, as with a clear pause. A wrong first word or figure still stops it.
+  tries = 0; assert.equal(speakAsMe(line, { say, hear: hear('Sam Daodu thinks hitting $10 by 2030 seems unlikely.') }).heard, 'Sam Daodu thinks hitting $10 by 2030 seems unlikely.'); assert.equal(tries, 10); for (const bad of ['Sam Daodu thinks hitting $10 by 2030 looks likely.', 'Ham Daodu thinks hitting $10 by 2030 looks unlikely.', 'Sam Daodu thinks hitting $12 by 2030 looks unlikely.']) assert.throws(() => speakAsMe(line, { say, hear: hear(bad) }), /misread|right/, bad);
+});
+// One word can turn a line around, and then it doesn't matter that all the others are right.
+test('a line that came out as its opposite never counts as said', () => {
+  for (const [meant, heard] of [['Hitting ten by June looks unlikely.', 'Hitting ten by June looks likely.'], ['You can\'t get it back.', 'You can get it back.'], ['Prices rose in March.', 'Prices fell in March.'], ['It is not a bank.', 'It is a bank.'], ['Pay after you check it.', 'Pay before you check it.']]) assert.equal(compare(meant, heard).turned, true, heard);
+  for (const [meant, heard] of [['You can\'t lose it.', 'You cannot lose it.'], ['It isn\'t legal.', 'It is not legal.'], ['There is no fee.', 'There is know fee.'], ['I know there is no way.', 'I no there is no way.'], ['He left without it.', 'He left with out it.'], ['It went into the bank.', 'It went in to the bank.']]) assert.equal(compare(meant, heard).turned, undefined, heard);
+});
 // A lead sentence, a pause, then the line, as the copier says it.
 const withLead = (seconds, pause = 0.25) => { const a = RATE * 0.2; const b = Math.round(RATE * pause); const x = new Int16Array(a + b + RATE * seconds); x.fill(9000, 0, a); x.fill(9000, a + b); return x; };
 test('the line starts after the pause where it is heard whole', () => {

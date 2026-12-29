@@ -60,6 +60,9 @@ export class Database {
   // started at once can't both win.
   move(id, from, to) { return this.db.prepare('UPDATE videos SET status = ?, updated_at = ? WHERE id = ? AND status = ?').run(to, now(), id, from).changes === 1; }
 
+  // The row and its numbers. One that is being made stays.
+  deleteVideo(id) { const v = this.video(id); const gone = this.db.prepare("DELETE FROM videos WHERE id = ? AND status <> 'making'").run(id).changes === 1; if (gone && v.youtube_id) this.db.prepare('DELETE FROM stats WHERE youtube_id = ?').run(v.youtube_id); return gone; }
+
   addTopic(topic, angle = '') { return this.db.prepare('INSERT OR IGNORE INTO topics (topic, angle, added_at) VALUES (?, ?, ?)').run(topic.trim(), angle.trim(), now()).changes === 1; }
   topics() { return this.db.prepare('SELECT * FROM topics ORDER BY id').all(); }
   takeTopic() {

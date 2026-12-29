@@ -65,6 +65,13 @@ export function scenesOf(list, seconds, { title }) {
   });
   const times = groups.map((g, i) => ({ start: i ? (groups[i - 1].at(-1).end + g[0].start) / 2 : 0, end: groups[i + 1] ? (g.at(-1).end + groups[i + 1][0].start) / 2 : seconds, sentences: g })); return { scenes, times };
 }
+// One part of a script somebody typed without marks: a heading out of its own words, a small picture,
+// and its figure big, like in a recording. p: { text, items, kind, cut: { name } }
+export function sceneFor(p, { first, title, used, icon }) {
+  const base = { items: p.items ?? [], marks: (p.items ?? []).map(() => ''), narration: p.text, icon: '', big: '', label: '', image: '', clip: '', face: false, columns: [] }; const list = sentences(p.text).map((text) => ({ text })); const named = p.cut?.name?.slice(0, 88);
+  if (named) used.add(named.toLowerCase()); if (p.items) return { ...base, kind: p.kind, heading: named || (/:/.test(p.text) && p.text.indexOf(':') < 70 ? capital(p.text.slice(0, p.text.indexOf(':'))) : first ? title.slice(0, 88) : headingOf(list, { used })) }; if (first) return { ...base, kind: 'title', heading: named || title.slice(0, 88), icon: iconOf(`${title} ${p.text}`, '') };
+  const hit = list.map((s) => FIGURE.exec(s.text)).find(Boolean); const heading = named || headingOf(list, { used }); if (hit && !heading.includes(hit[0])) return { ...base, kind: 'number', heading, big: hit[0].replace(/\spercent$/i, '%').replace(/[.,]+$/, '') }; return { ...base, kind: 'statement', heading, icon: iconOf(p.text, icon) };
+}
 export function titleFrom(words, name = '') { const n = name.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[-_]+/g, ' ').trim(); if (n && /[a-z]{3,} [a-z]{2,}/i.test(n) && !/^(?:recording|new recording|voice|audio|video|vid|img|dsc|movie|mov|pxl|whatsapp|untitled|screen)\b/i.test(n)) return capital(n).slice(0, 90); const list = sentencesOf(words.slice(0, 60)); return headingOf(list, { most: 70 }).replace(/[<>]/g, ''); }
 
 // The whole recording as a script and a timeline.

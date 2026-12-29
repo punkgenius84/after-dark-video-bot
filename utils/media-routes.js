@@ -9,6 +9,7 @@ import { loadSettings, paths } from './config.js';
 import { isLook } from './looks.js';
 import { forgetFrames, frameOf } from './preview.js';
 import { parseScript, readScript } from './script-file.js';
+import { inFolder, versionOf } from './plain-script.js';
 import { convert, LIMITS, listMedia, mediaItem, receive, removeMedia, tidyMedia } from './media.js';
 import { aboutPlan, checkPlan, placeMedia, planIds, wordsToScript } from './media-plan.js';
 import { checkSound } from './sound-choices.js';
@@ -48,7 +49,7 @@ export function mediaRoutes({ jobs, token, limits = LIMITS }) {
   // Checks a plan and says what it comes to. The key it answers with opens the real frames.
   api.post('/plan', async (req, res) => {
     const { script, format, media } = req.body ?? {}; if (!['wide', 'short'].includes(format)) throw new UserError('Pick a shape first.'); const plan = checkPlan(media); let file = null; let version = 0;
-    if (script) { let names = []; try { names = fs.readdirSync(paths.scripts); } catch { /* none */ } if (!names.includes(script) || !script.endsWith('.md')) throw new UserError('That script file isn\'t in the scripts folder.', 'not_found'); file = path.join(paths.scripts, script); version = fs.statSync(file).mtimeMs; }
+    if (script) { if (!inFolder(script)) throw new UserError('That script file isn\'t in the scripts folder.', 'not_found'); file = path.join(paths.scripts, script); version = versionOf(file); }
     const words = plan?.over?.words ? wordsToScript(plan.over.words, plan.over.title || 'No title yet') : null; const base = words ?? (file ? readScript(file) : null); let what = {}; if (base) what = await aboutPlan(base, plan, format); else if (plan?.over) what = { voice: null, video: plan.over.end - plan.over.start };
     if (plan?.over && words) plan.over.title ||= 'No title yet'; let key = null; if (plan) { key = crypto.createHash('sha256').update(JSON.stringify([file, version, plan])).digest('hex').slice(0, 24); plans.delete(key); plans.set(key, { file, plan, words }); if (plans.size > 30) plans.delete(plans.keys().next().value); }
     res.json({ key, ...what });

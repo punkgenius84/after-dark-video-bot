@@ -4,9 +4,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { library, LOCAL, addMediaFile, mediaItem, move, shownName } from './media.js';
-import { loadSettings, writeJsonFile } from './config.js';
+import { loadSettings, paths, writeJsonFile } from './config.js';
 import { ffmpeg } from './ffmpeg.js';
 import { buildTimeline, guessSeconds } from './timeline.js';
+import { paceOf } from './pace.js';
 import { validateScript } from './script-file.js';
 import { RATE } from './tts.js';
 import { UserError } from './logger.js';
@@ -91,7 +92,7 @@ export function overPicture(script, timeline) {
 export const slices = (seconds) => ({ seconds, scenes: Array.from({ length: OVER_FRAMES }, (_, i) => { const t = seconds * (i + 0.5) / OVER_FRAMES; return { start: t, end: t + 0.35, sentences: [{ end: t + 0.35 }] }; }) });
 
 /* guesses for the page, before anything is spoken */
-export const perWord = () => { const s = loadSettings(); return 0.3 / (['kokoro', 'auto'].includes(s.voiceEngine) ? s.speed || 1 : 1); };
+export const perWord = () => paceOf();
 export const silentVoice = (each = 0.3) => async (text) => new Int16Array(Math.round(text.split(/\s+/).length * each * RATE));
 export async function aboutPlan(script, plan, format) {
   if (plan?.over) { const over = { ...plan.over, seconds: plan.over.end - plan.over.start }; const voice = guessSeconds(script, perWord()); return { voice, video: over.seconds, total: overLength(voice, over).seconds }; }
@@ -136,7 +137,7 @@ export async function planFromFlags({ media = [], over, script, title, fit, soun
   if (!media.length && !over) return {}; const add = async (f) => (mediaItem(f) ?? await addMediaFile(path.resolve(f), (p) => onProgress('Reading your files', p ?? 0)));
   if (media.length === 1 && media[0].endsWith('.json')) { const file = path.resolve(media[0]); const root = path.join(path.dirname(file), 'media'); let raw; try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { throw new UserError(`${file} can't be read. Pick your files again.`); } return { media: checkPlan(raw, root), mediaRoot: root }; }
   if (over) {
-    if (media.length) throw new UserError('--over-video uses one video for everything, so leave --media out.'); const item = await add(over); const plain = script && !/\.md$/i.test(script); if (plain && !fs.existsSync(script)) throw new UserError(`There is no file at ${script}`, 'no_script');
+    if (media.length) throw new UserError('--over-video uses one video for everything, so leave --media out.'); const item = await add(over); const plain = script && !/\.md$/i.test(script) && path.dirname(path.resolve(script)) !== path.resolve(paths.scripts); if (plain && !fs.existsSync(script)) throw new UserError(`There is no file at ${script}`, 'no_script');
     if (!script) throw new UserError('Say what the voice reads: --script words.txt   A blank line in it is a one second pause.'); return { media: checkPlan({ over: { id: item.id, fit, sound, ...(plain ? { words: fs.readFileSync(script, 'utf8'), title: title ?? shownName(path.basename(script, path.extname(script))).replace(/[-_]+/g, ' ') } : {}) } }), ...(plain ? { scriptFile: undefined } : {}) };
   }
   const items = []; for (const m of media) { const [, n, f] = /^(?:(\d+):)?(.+)$/s.exec(m) ?? [null, undefined, m]; if (n === '0') throw new UserError('The first scene is 1, like --media "1:photo.jpg"'); const item = await add(f); items.push({ id: item.id, scene: n ? Number(n) - 1 : null, fit, ...(item.kind === 'video' ? { sound } : {}) }); }

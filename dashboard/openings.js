@@ -3,7 +3,7 @@
 (() => {
   let can = null; let own = {}; // what is typed stays when the page is drawn again
   const from = () => { const f = picked('from'); return f === 'topic' ? 'topic' : f === 'script' && !window.ownFiles?.over() ? 'script' : null; };
-  function draw() { const f = from(); const box = f && can?.[f]; $('pick-first').hidden = !box?.can; if (box) { $('pick-first-on').checked = box.on; put('pick-first-hint', f === 'topic' ? 'It writes three first lines, then waits for you. The voice and the picture come after.' : 'The free AI writer adds three first lines to yours. The rest of your script stays as it is.'); } sums(); }
+  function draw() { const f = from(); const box = f && !window.changeIt?.keeps() && can?.[f]; $('pick-first').hidden = !box?.can; if (box) { $('pick-first-on').checked = box.on; put('pick-first-hint', f === 'topic' ? 'It writes three first lines, then waits for you. The voice and the picture come after.' : 'The free AI writer adds three first lines to yours. The rest of your script stays as it is.'); } sums(); }
   async function look() { try { can = await api('/openings'); draw(); } catch { /* the choice isn't shown */ } }
   $('pick-first-on').onchange = async (e) => { const f = from(); if (!f || !can) return; can[f].on = e.target.checked; try { await api('/openings', { from: f, on: e.target.checked }); } catch (error) { put('make-error', error.message); } };
   const body = () => { const f = from(); return f && can?.[f]?.can ? { pickOpening: can[f].on } : {}; };

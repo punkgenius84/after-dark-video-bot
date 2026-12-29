@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { UserError } from './logger.js';
+import { decode, isMarked, keptParts, plainScript } from './plain-script.js';
 import { ICON_NAMES } from './icons.js';
 import { VISUAL_KINDS, readVisualTag, visualProblems, writeVisualTag } from './visual-tags.js';
 
@@ -88,9 +89,14 @@ export function validateScript(script) {
   return script;
 }
 
+// A script file as it lies on the disk, in the bot's own format or as plain text. text: always in the
+// bot's own format. left: the lines of plain text that aren't read out loud. changed: you moved its parts.
+export function openScript(file) {
+  if (!fs.existsSync(file)) throw new UserError(`There is no script file at ${file}`, 'no_script'); const name = path.basename(file); const bytes = fs.readFileSync(file); const raw = decode(bytes); if (!raw.trim()) throw new UserError('This file is empty.', 'bad_script');
+  if (isMarked(raw)) return { text: raw, script: parseScript(raw, name), plain: false, left: [], changed: false, bytes }; const { script, left } = plainScript(raw, name); const kept = keptParts(bytes); const text = kept ?? formatScript(script); return { text, script: parseScript(text, name), plain: true, left, changed: kept !== null, bytes };
+}
 export function readScript(file) {
-  if (!fs.existsSync(file)) throw new UserError(`There is no script file at ${file}`, 'no_script');
-  const script = validateScript(parseScript(fs.readFileSync(file, 'utf8'), path.basename(file)));
+  const script = validateScript(openScript(file).script);
   for (const s of script.scenes) {
     if (!['image', 'clip'].includes(s.kind)) continue;
     const name = s[s.kind]; s[`${s.kind}File`] = path.resolve(path.dirname(file), name);

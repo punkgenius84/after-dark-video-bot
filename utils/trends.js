@@ -17,6 +17,7 @@ import { AUTO, pickLook, recentLooks } from './looks.js';
 import { alike, checkName, isForeign, NAMES, namesPrompt, plainName, split, topicName, wordsOf } from './trend-names.js';
 import { readChannel, STARTERS, suggestTopics } from './trend-topics.js';
 import { freeWriter, whyNot } from './writers.js';
+import { ownerOf } from './owner.js';
 import { getAuth } from './youtube-auth.js';
 import { plain as decoded } from './youtube-says.js';
 import { Logger, UserError } from './logger.js';
@@ -128,12 +129,12 @@ const answer = (text) => JSON.parse(String(text).replace(/^\s*```(?:json)?|```\s
 const keepNames = (db, rows, text, now) => { const put = open(db).prepare('INSERT OR REPLACE INTO trend_names VALUES (?, ?, ?)'); let n = 0; const all = answer(text)?.subjects; for (const e of Array.isArray(all) ? all : []) { const row = rows[Number(e?.n) - 1]; const name = row && checkName(e, row); if (!name) continue; n += 1; for (const id of row.ids) put.run(id, now, JSON.stringify(name)); } return n; };
 // Up to 12 rows a question. Rows that already have a name are left alone, and one that has none is
 // asked about again on the next look. An answer that comes after the wait is still kept.
-async function nameThem(db, rows, { now, fetchImpl, pick, language, patience = PATIENCE }) {
+async function nameThem(db, rows, { now, fetchImpl, pick, language, about = '', patience = PATIENCE }) {
   let left = rows.filter((r) => r.by === 'title'); if (!left.length) return null; const until = Date.now() + patience;
   try {
     const writer = await pick({ fetchImpl }); if (!writer) return null; nowAt(db, 'naming', left.length);
     while (left.length) {
-      const some = left.slice(0, NAMED); left = left.slice(NAMED); let timer; const asked = Promise.resolve(writer(namesPrompt(some, language), NAMES, { fetchImpl, quick: true, small: true })).then(({ text }) => keepNames(db, some, text, now));
+      const some = left.slice(0, NAMED); left = left.slice(NAMED); let timer; const asked = Promise.resolve(writer(namesPrompt(some, language, about), NAMES, { fetchImpl, quick: true, small: true })).then(({ text }) => keepNames(db, some, text, now));
       asked.catch(() => {}); // it may still fail after nobody waits for it anymore
       try { await Promise.race([asked, new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('no answer in time'), { why: 'slow' })), Math.max(1, until - Date.now())); })]); } finally { clearTimeout(timer); }
       nowAt(db, 'naming', left.length);
@@ -141,6 +142,15 @@ async function nameThem(db, rows, { now, fetchImpl, pick, language, patience = P
     return null;
   } catch (error) { log.warn(`The subjects weren't named by the AI writer: ${error.message}`); return `${whyNot(error).text} Until then, some subjects below come from the strongest title.`; }
 }
+
+// What the bot takes when it picks by itself. A row that isn't about the channel, or that holds nothing
+// to tell, is never one of them. The rest goes by how well it fits and how much there is to tell, both
+// judged from the words of the titles. YouTube's own order, newest and most watched, settles a tie.
+export const isOff = (r) => (r?.fits ?? 3) < 2 || (r?.pull ?? 3) < 1;
+const worth = (r) => (r.by === 'ai' ? 10 : 0) + (r.fits ?? 2) * 2 + (r.pull ?? 1.5) * 1.5;
+export const bestFirst = (rows) => rows.filter((r) => !r.made && !isOff(r)).map((r, i) => ({ r, i })).sort((a, b) => worth(b.r) - worth(a.r) || a.i - b.i).map(({ r }) => r);
+// After the owner changed what the channel is about, everything has to be judged again.
+export const forgetNames = (db) => { open(db).exec('DELETE FROM trend_names'); };
 
 // A topic that is really one video's title finds only that video. These are wider words to look for in its place.
 function wider(topic) { const said = topic.normalize('NFKC').split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').replace(/[\u2019']s$/iu, '')); const names = []; let run = []; said.forEach((w, i) => { if (i && /^\p{Lu}/u.test(w) && wordsOf(w).size) run.push(w); else { if (run.length) names.push(run.join(' ')); run = []; } }); if (run.length) names.push(run.join(' ')); const caps = said.filter((w) => /^\p{Lu}/u.test(w)).length; const words = said.filter((w) => wordsOf(w).size); return [...new Set([...(caps < said.length * 0.7 ? names : []), words.slice(0, 2).join(' ')])].filter((t) => t && wordsOf(t).size < LONG).slice(0, 3); }
@@ -156,22 +166,22 @@ export const cleanTopics = (list) => { const seen = new Map(); for (const t of A
 
 function listed({ db, now, settings }) {
   forgetOld(db, now); const topics = cleanTopics(settings.trendTopics); const ratios = settings.trendRatios === true; const had = looks(db); const seen = new Set(); const videos = []; let foreign = 0;
-  const names = new Map(open(db).prepare('SELECT video, data FROM trend_names').all().map((r) => [r.video, JSON.parse(r.data)]).filter(([, n]) => n.v === 2)); // names from 2.4 had no takes or style, so they are asked for again
+  const names = new Map(open(db).prepare('SELECT video, data FROM trend_names').all().map((r) => [r.video, JSON.parse(r.data)]).filter(([, n]) => n.v === 2)); // names from 2.4 had no takes or style, so they are asked for again. Ones from before 2.7 have no "fits", and that counts as not known
   for (const topic of topics) for (const v of had.get(topic)?.data ?? []) if (!seen.has(v.id)) { seen.add(v.id); if (isForeign(v, settings.language)) foreign += 1; else videos.push({ ...v, topic, at: had.get(topic).at }); }
   const called = new Map(topics.map((t) => [t, topicName(t, videos.filter((v) => v.topic === t).map((v) => v.title))])); const before = already(db); const mine = settings.trendLook === 'mine' && settings.theme !== AUTO; const recent = recentLooks(db.videos());
   const rows = group(videos, { ratios }).slice(0, ROWS).map((g) => {
     const examples = g.videos.slice(0, 3); const name = g.videos.map((v) => names.get(v.id)).find(Boolean); const rules = plainName({ topic: g.topic, called: called.get(g.topic), examples }); const { style, length, takes, claim, search, questions } = name ?? rules;
-    const row = { key: examples[0].id, topic: g.topic, subject: name?.subject ?? rules.subject, by: name?.subject ? 'ai' : 'title', takes, style, look: mine ? settings.theme : pickLook({ title: name?.subject ?? rules.subject, topic: g.topic, style, recent, settings }).id, length, why: whyHot(examples[0], { ratios }), count: g.videos.length, examples: examples.map(({ topic: _, at, audio, text, ...v }) => ({ thumb: null, ...v })) };
+    const row = { key: examples[0].id, topic: g.topic, subject: name?.subject ?? rules.subject, by: name?.subject ? 'ai' : 'title', takes, style, fits: name?.fits ?? null, pull: name?.pull ?? null, off: isOff(name), look: mine ? settings.theme : pickLook({ title: name?.subject ?? rules.subject, topic: g.topic, style, recent, settings }).id, length, why: whyHot(examples[0], { ratios }), count: g.videos.length, examples: examples.map(({ topic: _, at, audio, text, ...v }) => ({ thumb: null, ...v })) };
     return { ...row, made: before(row), more: { called: called.get(g.topic), claim, search, questions, ids: g.videos.map((v) => v.id), titles: g.videos.map((v) => v.title) } };
   });
   return { rows, had, topics, ratios, foreign };
 }
 export function listTrends({ db, now = Date.now(), settings = loadSettings(), full = false }) {
   const { rows: all, had, topics, ratios, foreign } = listed({ db, now, settings }); const doing = working(db); const naming = doing?.stage === 'naming' || doing?.stage === 'asking';
-  const rows = naming && doing.pending ? all.filter((r) => r.by === 'ai') : all; const open_ = rows.filter((r) => !r.made); const pick = (open_.find((r) => r.by === 'ai') ?? open_[0])?.key ?? null;
+  const rows = naming && doing.pending ? all.filter((r) => r.by === 'ai') : all; const open_ = rows.filter((r) => !r.made); const pick = bestFirst(rows)[0]?.key ?? null;
   const times = topics.map((t) => had.get(t)?.at).filter(Boolean); const about = topics.map(wordsOf); const google = had.get(GOOGLE);
   return { topics, max: MAX_TOPICS, auto: settings.trendTopicsBy === 'channel' && topics.length > 0, daily: settings.trendDaily === true, autoDraft: settings.trendAutoDraft === true, watch: settings.trendWatch === true, ratios,
-    rows: full ? rows : rows.map(({ more, ...r }) => r), pick, hidden: { language: foreign }, looked: times.length ? Math.min(...times) : null, fresh: topics.length > 0 && topics.every((t) => had.has(t) && now - had.get(t).at < FRESH), empty: topics.filter((t) => had.get(t)?.data.length === 0), narrow: topics.filter((t) => wordsOf(t).size >= LONG).map((topic) => ({ topic, instead: wider(topic).filter((w) => !topics.includes(w)) })), waiting: topics.filter((t) => !had.has(t)),
+    rows: full ? rows : rows.map(({ more, ...r }) => r), pick, hidden: { language: foreign }, about: ownerOf(settings).about, looked: times.length ? Math.min(...times) : null, fresh: topics.length > 0 && topics.every((t) => had.has(t) && now - had.get(t).at < FRESH), empty: topics.filter((t) => had.get(t)?.data.length === 0), narrow: topics.filter((t) => wordsOf(t).size >= LONG).map((topic) => ({ topic, instead: wider(topic).filter((w) => !topics.includes(w)) })), waiting: topics.filter((t) => !had.has(t)),
     suggest: suggestTopics({ channel: had.get(CHANNEL)?.data, videos: db.videos(), have: topics }), starters: STARTERS,
     google: google ? { of: google.data.length, terms: google.data.filter((t) => { const w = wordsOf(t.term); return about.some((a) => [...a].some((x) => w.has(x))); }).slice(0, 6) } : null, left: searchesLeft(db, now), of: SEARCHES, resets: resetsAt(now), busy: Boolean(doing), stage: doing?.stage ?? null, pending: all.length - rows.length };
 }
@@ -205,7 +215,7 @@ export async function findTrends({ db, topics, again = false, names = false, ful
     } catch (error) { problem = explain(error, db, now); }
     if (!problem && !names && (again || now - old(GOOGLE) >= FRESH)) try { keepLook(db, GOOGLE, now, await readGoogle(all.region || 'US', fetchImpl)); } catch (error) { log.warn(`Google's top searches didn't load: ${error.message}`); notes.push('Google\'s list of top searches didn\'t load this time.'); }
     // Also when a search went wrong: what was found before still needs a name.
-    const said = await nameThem(db, listed({ db, now, settings: all }).rows.map((r) => ({ ...r, called: r.more.called, ids: r.more.ids })), { now, fetchImpl, pick, language: all.language, patience }); if (said) notes.push(said);
+    const said = await nameThem(db, listed({ db, now, settings: all }).rows.map((r) => ({ ...r, called: r.more.called, ids: r.more.ids })), { now, fetchImpl, pick, language: all.language, about: ownerOf(all).about, patience }); if (said) notes.push(said);
   } finally { finished(db); }
   if (problem) log.warn(problem.message); return { ...listTrends({ db, now, settings: all, full }), notes, problem: problem && { text: problem.message, setup: ['no_client', 'not_signed_in'].includes(problem.code) } };
 }

@@ -27,8 +27,9 @@ export class ClipReader {
   #openOwn(index) {
     const { start, end, slow = 1, whole, sides } = this.own; const { w, h } = this; const long = Math.max(0.05, (Math.min(end, this.seconds) - start) * slow); const at = index / FPS; const early = this.earlier ?? 0; const from = Math.max(0, this.loop ? at % long - early : Math.min(at, long - 0.1 - early));
     const size = (how, x = w, y = h) => `scale=${x}:${y}:force_original_aspect_ratio=${how}:flags=bicubic`; const inside = `${size('decrease')},setsar=1`;
-    const look = !whole ? `${size('increase')},crop=${w}:${h},setsar=1` : sides === 'theme' ? `${inside},format=rgba,pad=${w}:${h}:-1:-1:color=black@0`
-      : `split[a][b];[a]${size('increase', Math.round(w / 24) * 2, Math.round(h / 24) * 2)},crop=${Math.round(w / 24) * 2}:${Math.round(h / 24) * 2},gblur=sigma=4,format=rgb24,colorchannelmixer=rr=0.6:gg=0.6:bb=0.6,scale=${w}:${h}:flags=bicubic,setsar=1[c];[b]${inside},format=rgb24[d];[c][d]overlay=(W-w)/2:(H-h)/2:format=rgb`;
+    // The sides are the edges of your picture drawn out and blurred, so it's more of your wall and never a second you.
+    const across = w >= h; const part = (v) => Math.max(2, Math.round(v / 24)) * 2; const half = across ? `${part(w / 2)}:${part(h)}` : `${part(w)}:${part(h / 2)}`; const look = !whole ? `${size('increase')},crop=${w}:${h},setsar=1` : sides === 'theme' ? `${inside},format=rgba,pad=${w}:${h}:-1:-1:color=black@0`
+      : `split=3[a][e][b];[a]crop=${across ? 'iw*0.06:ih:0:0' : 'iw:ih*0.06:0:0'},scale=${half}:flags=area,setsar=1[l];[e]crop=${across ? 'iw*0.06:ih:iw*0.94:0' : 'iw:ih*0.06:0:ih*0.94'},scale=${half}:flags=area,setsar=1[r];[l][r]${across ? 'hstack' : 'vstack'},format=rgb24,gblur=sigma=7,colorchannelmixer=rr=0.55:gg=0.55:bb=0.55,scale=${w}:${h}:flags=bicubic,setsar=1[c];[b]${inside},format=rgb24[d];[c][d]overlay=(W-w)/2:(H-h)/2:format=rgb`;
     this.#play(index, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-protocol_whitelist', 'file,pipe', '-ss', (start + from / slow).toFixed(3), '-t', Math.max(0.034, (long - from) / slow).toFixed(3), '-i', this.file, '-an', '-vf', `${slow !== 1 ? `setpts=PTS*${slow.toFixed(6)},` : ''}fps=fps=${FPS}:start_time=0,${look}`, '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1']);
   }
 

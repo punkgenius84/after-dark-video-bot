@@ -12,6 +12,7 @@ All of this is in the bot's own folder, or in the folder you chose for it:
 
 - your scripts, videos, thumbnails, pictures, clips and songs
 - your voice recording and the copy made from it, and your photo or video if you add one for a talking face
+- text you typed and didn't use yet, when you press **Save and quit**. The browser window keeps it until you open that page again
 - recordings and videos of you talking, what the bot heard in them, and where in the picture your face is
 - your keys and your Discord webhook, in the file `.env`, and your YouTube sign-in, in the `config` folder. They aren't encrypted, so anyone who can open that folder can use them
 - your settings, a log of what the bot did, and a list of your videos
@@ -23,14 +24,16 @@ The bot sets no cookies. To take a picture of a source page it opens that page i
 
 ## What it reads from YouTube, and why
 
-You sign in with a Google project that you make yourself, so the permission is between you, your own project and Google. You give two permissions:
+You sign in with a Google project that you make yourself, so the permission is between you, your own project and Google. If you add more than one channel, you do this for each of them. You give two permissions:
 
-- **Manage your YouTube account:** to upload the videos you approve, add their thumbnail and captions, add a Spanish caption track, title and description if you approve them, see if they are public, and read their views, likes and comment counts. For Trends it also reads your channel's name and keywords, to suggest topics, and searches public videos. The permission itself allows more than that. The bot doesn't use the rest.
+- **Manage your YouTube account:** to upload the videos you approve, add their thumbnail and captions, add a Spanish caption track, title and description if you approve them, see if they are public, and read their views, likes and comment counts. It reads your channel's name, handle and small picture, and keeps them on this PC, so you can see which channel a video goes to. For Trends it also reads your channel's keywords, to suggest topics, and searches public videos. The permission itself allows more than that. The bot doesn't use the rest.
 - **See your YouTube Analytics reports:** to show you, on the Channel page, how long people watched, where they stopped, where they came from, and how many subscribed.
 
 If you use Trends, it reads the titles, channel names, dates, lengths, languages, views and subscriber counts of public videos on your topics, and shows their small pictures. It never reads their descriptions and never downloads the videos.
 
-**How long it keeps that.** Your own numbers are refreshed once a day while you're signed in, and numbers older than 30 days are deleted. What Trends read is deleted after 7 days. The bot does this when it's open. Topics that came from your channel's keywords stay in your settings until you take them off the list or disconnect YouTube.
+**How long it keeps that.** Your own numbers are refreshed once a day while you're signed in, and numbers older than 30 days are deleted. Your channel's name and picture are read again once a week. What Trends read is deleted after 7 days. The bot does this when it's open. Topics that came from your channel's keywords stay in your settings until you take them off the list or disconnect YouTube.
+
+**With several channels,** each has its own sign-in and its own numbers. They are never added together or compared with each other, and a video goes only to the channel you approved it for.
 
 **Who else gets it.** Your own numbers go to nobody, and to no AI writer. If you use an AI writer, titles from Trends go to it, so it can name the subjects. None of it is sold or used for ads.
 
@@ -38,8 +41,8 @@ If you use Trends, it reads the titles, channel names, dates, lengths, languages
 
 Everybody on this list sees your internet address, like any website you open. Most also see the name of the program that asks. Beyond that, only the parts you use send anything:
 
-- **YouTube (Google):** the videos, thumbnails, captions and text you approve, the Spanish ones too, your topics when you look at Trends, and the questions for your numbers. The small pictures on the Trends page load from YouTube in your own browser.
-- **Google Gemini**, if you add a key: your topic, your own take, your channel's name, the lines you gave the writer, text from the pages the bot finds for it, and titles from Trends. The script goes too when the AI wrote it. Your own script goes only when you turn on openings for it, let the AI pick clips for it, or ask for Short ideas or a second opinion. If you choose Gemini for Spanish subtitles, it gets every spoken line, the title and the description of each finished video, also of your own scripts. When you say or type "hey AI" and the bot has to look for a law or an agency's page, the subject you asked for goes, and for a law also the line you said before it. A recording or a video of you never goes. With real clips turned on, it also gets small pictures of the clips and the search words. On the free plan Google may use what it gets to improve its products. A setting that is off as it comes, `trendWatch`, would let Gemini watch a public YouTube video by its address.
+- **YouTube (Google):** the videos, thumbnails, captions and text you approve, the Spanish ones too, your topics when you look at Trends, and the questions for your numbers. The small picture of your channel comes from Google's picture server (ggpht.com or googleusercontent.com) once a week. The small pictures on the Trends page load from YouTube in your own browser.
+- **Google Gemini**, if you add a key: your topic, your own take, your channel's name, the lines you gave the writer, what you wrote about your channel, your views and how you talk, text from the pages the bot finds for it, and titles from Trends. The script goes too when the AI wrote it. Your own script goes only when you turn on openings for it, let the AI pick clips for it, or ask for Short ideas or a second opinion. If you choose Gemini for Spanish subtitles, it gets every spoken line, the title and the description of each finished video, also of your own scripts. When you say or type "hey AI" and the bot has to look for a law or an agency's page, the subject you asked for goes, and for a law also the line you said before it. A recording or a video of you never goes. With real clips turned on, it also gets small pictures of the clips and the search words. On the free plan Google may use what it gets to improve its products. A setting that is off as it comes, `trendWatch`, would let Gemini watch a public YouTube video by its address.
 - **OpenAI**, only if you add its paid key and choose it as the writer: the same text that Gemini would get, without the clips.
 - **News search for Trends:** the [GDELT Project](https://www.gdeltproject.org) and Hacker News search (run by Algolia) get a few words about the subject. Then the bot opens the news pages it found.
 - **Wikipedia:** your topic, or a few words of it.
@@ -59,7 +62,8 @@ Each of them has its own privacy policy. With Ollama as the AI writer, writing s
 
 ## How to take it back
 
-- **Disconnect YouTube:** press **Disconnect YouTube from this PC** in Setup. It ends the permission at Google and deletes the sign-in, your saved numbers, the Trends list and the topics it took from your channel right away. The videos stay, here and on your channel.
+- **Disconnect YouTube:** press **Disconnect YouTube from this PC** in Setup. It ends the permission at Google and deletes every sign-in, your saved numbers, the Trends list and the topics it took from your channel right away. The videos stay, here and on your channel.
+- **One of several channels:** press **Take it off** beside it. That ends its permission at Google and deletes its sign-in, name, picture and saved numbers. The others stay, unless Google ends them with it, and then the bot tells you.
 - You can also end the permission on [Google's security page](https://security.google.com/settings/security/permissions). Then press Disconnect in the bot too, so what it saved is deleted right away. If you don't, the bot notices and deletes it within 30 days, as long as you still open it.
 - **Your voice:** press **Delete my voice from this PC** in Setup. **Your face:** run `node cli.js my-face forget`.
 - **Spanish subtitles:** turn them off on the page of a video. `node cli.js spanish forget` deletes the translator.

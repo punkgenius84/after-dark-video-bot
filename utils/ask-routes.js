@@ -16,8 +16,8 @@ import { soundArgs } from './sound-choices.js';
 import { contextOf } from '../agents/talk-agent.js';
 import { add, change, drop, linesOfTalk, loadList, needsYou, saveList, sayAsk, anew } from './ask/list.js';
 import { fill, optionThumb, pickLine, pickOther } from './ask/fill.js';
-import { previewOf } from './ask/preview.js';
-import { aboutRecording, takesHome, talkWords, tidyTakes } from './ask/record.js';
+import { previewOf, whereIs } from './ask/preview.js';
+import { aboutRecording, mustHear, takesHome, talkWords, tidyTakes } from './ask/record.js';
 import { listenerSize, missingListeners } from './ask/hear.js';
 import { addOwn, forgetOwn, ownPrices } from './ask/old-prices.js';
 
@@ -37,7 +37,7 @@ export function askParts({ db, jobs, more = {} }) {
     const pick = ({ scene, options, ...g }) => ({ ...g, thumb: Boolean(g.thumb), look: scene ? crypto.createHash('sha256').update(JSON.stringify(scene)).digest('hex').slice(0, 12) : null, options: options?.map((o) => ({ title: o.title, by: o.by, page: o.page, site: o.site })) ?? null, kind: scene?.kind ?? null });
     const spotOf = (a) => (a.spot ? a.spot.scene * 1e5 + a.spot.word : a.by === 'said' && !a.moved ? a.from : a.after + 0.5);
     return { kind: list.kind, format: list.format, title: list.title, extra: list.extra ?? 0, careful: list.careful, can, again: !can && v.status === 'draft' && fs.existsSync(path.join(v.folder, 'plan.json')), finished: Boolean(v.details?.finished), lines: can ? lines(v, list) : [], needs: needsYou(list), own: ownPrices(),
-      asks: list.asks.filter((a) => a.state !== 'cut').sort((a, b) => spotOf(a) - spotOf(b)).map((a) => ({ id: a.id, by: a.by, state: a.state, text: a.text, heard: a.heard, line: a.line, says: sayAsk(a.want), want: a.want, full: a.full, seconds: a.seconds, why: a.why, unclear: a.unclear ?? false, ok: a.ok ?? false, at: words?.[a.by === 'said' ? a.from : a.after]?.start ?? null, spot: a.spot ?? null, after: a.after ?? null, getting: busy.has(key(v, a)), got: a.got ? pick(a.got) : null, ...(a.by === 'said' && words && (a.unclear || can) ? { words: words.slice(a.first, Math.min(words.length, a.to + 14)).map((w) => w.text), end: a.to - a.first, first: a.first } : {}) })) };
+      asks: list.asks.filter((a) => a.state !== 'cut').sort((a, b) => spotOf(a) - spotOf(b)).map((a) => ({ id: a.id, by: a.by, state: a.state, text: a.text, heard: a.heard, line: a.line, says: sayAsk(a.want), want: a.want, full: a.full, side: a.side ?? null, size: a.size ?? null, put: list.kind === 'video' && a.got?.scene && a.full !== true ? whereIs(v.folder, a) : null, seconds: a.seconds, why: a.why, unclear: a.unclear ?? false, ok: a.ok ?? false, at: words?.[a.by === 'said' ? a.from : a.after]?.start ?? null, spot: a.spot ?? null, after: a.after ?? null, getting: busy.has(key(v, a)), got: a.got ? pick(a.got) : null, ...(a.by === 'said' && words && (a.unclear || can) ? { words: words.slice(a.first, Math.min(words.length, a.to + 14)).map((w) => w.text), end: a.to - a.first, first: a.first } : {}) })) };
   }
   const answer = (res, v) => res.json(show(v, listOf(v)));
 
@@ -45,7 +45,7 @@ export function askParts({ db, jobs, more = {} }) {
   api.get('/talk', (req, res) => { const missing = missingListeners(); res.json({ missing: missing.length, megabytes: missing.length ? listenerSize() : 0, prices: ownPrices() }); });
   api.post('/talk/take', async (req, res) => {
     if (req.get('Content-Type') !== 'application/octet-stream') throw new UserError('Send the file as it is.'); const length = Number(req.get('Content-Length') ?? 0); const name = `${crypto.randomBytes(8).toString('hex')}.rec`; const file = path.join(takesHome(), name); fs.mkdirSync(takesHome(), { recursive: true }); const big = () => new UserError('That file is over 4 GB. Cut it in parts first.', 'too_big');
-    try { if (length > MOST) throw big(); const { bavail, bsize } = fs.statfsSync(takesHome()); if (length * 2.5 > bavail * bsize) throw new UserError('There isn\'t enough room on this PC for that file. Free some space first.', 'no_space'); let bytes = 0; await pipeline(req.iterator({ destroyOnReturn: false }), async function* watch(chunks) { for await (const c of chunks) { bytes += c.length; if (bytes > MOST) throw big(); yield c; } }, fs.createWriteStream(file)); if (!bytes) throw new UserError('That file is empty.', 'bad_media'); const about = await aboutRecording(file); res.json({ take: name, video: about.video, seconds: about.seconds }); }
+    try { if (length > MOST) throw big(); const { bavail, bsize } = fs.statfsSync(takesHome()); if (length * 2.5 > bavail * bsize) throw new UserError('There isn\'t enough room on this PC for that file. Free some space first.', 'no_space'); let bytes = 0; await pipeline(req.iterator({ destroyOnReturn: false }), async function* watch(chunks) { for await (const c of chunks) { bytes += c.length; if (bytes > MOST) throw big(); yield c; } }, fs.createWriteStream(file)); if (!bytes) throw new UserError('That file is empty.', 'bad_media'); const about = await aboutRecording(file); await mustHear(file, about.kind); res.json({ take: name, video: about.video, seconds: about.seconds }); }
     catch (error) { fs.rmSync(file, { force: true }); if (req.destroyed && !req.complete) return; if (!req.complete) { if (length > 0 && length <= MOST) { req.resume(); await once(req, 'end').catch(() => {}); } else res.set('Connection', 'close'); } throw error; }
   });
   api.post('/talk', (req, res) => {

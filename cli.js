@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Database } from './database/db.js';
-import { makeVideo, carryOn, draftFromTopicList, clearStale, pickOpening } from './pipeline.js';
+import { makeVideo, carryOn, draftFromTopicList, clearStale, goOnWith, pickOpening } from './pipeline.js';
 import { PublishingSchedulingAgent } from './agents/publishing-scheduling-agent.js';
 import { EXTRAS, goodNews, VERIFY, VERIFY_HELP } from './utils/youtube-says.js';
 import { AnalyticsOptimizationAgent } from './agents/analytics-optimization-agent.js';
@@ -12,7 +12,8 @@ import { makeShorts } from './agents/shorts-agent.js';
 import { aboutPick, readFinished, readPlan } from './utils/shorts.js';
 import { checkVideo, printCheck } from './utils/boring-check.js';
 import { clock } from './utils/timeline.js';
-import { signIn } from './utils/youtube-auth.js';
+import { learnChannels, signIn } from './utils/youtube-auth.js';
+import { channels, nameOf, settle } from './utils/channels.js';
 import { doctor, setupQuestions } from './utils/setup.js';
 import { KINDS } from './utils/trend-names.js';
 import { installPack } from './utils/packs.js';
@@ -31,6 +32,7 @@ import { songSample } from './utils/soundtrack.js';
 import { soundChoices, soundFlags } from './utils/sound-choices.js';
 import { loadSettings, paths, saveSettings } from './utils/config.js';
 import { aboutLooks, AUTO, colorsFrom, LOOK_IDS } from './utils/looks.js';
+import { ANY_LENGTH } from './utils/lengths.js';
 import { look, prepare } from './utils/update.js';
 import { agree, needAgreement } from './utils/youtube-consent.js';
 import { spanishCommand } from './utils/spanish-command.js';
@@ -48,7 +50,8 @@ const HELP = `After Dark Video Bot
   node cli.js make --topic "SIM swaps"            research and write it first (needs a writer)
         --source https://...                      use these pages, not Wikipedia (repeat it)
         --angle "what you want to say"            your own take
-        --length short|medium|long   --format wide|short   --theme auto|ink|paper|...
+        --length 30s|60s|90s|3min for a Short, 3min|6min|8min for a wide one
+          --format wide|short   --theme auto|ink|paper|...
         --colors 10151d-f6b73c-x                  its back, main and second color, x for the look's own
         --voice mine|am_michael|af_heart|...      which voice reads it
         --face off|local|heygen                   talking face: none, free on your card, or paid
@@ -90,6 +93,7 @@ const HELP = `After Dark Video Bot
   node cli.js topic add "..." [--angle "..."]     add to the topic list
   node cli.js next                                draft the next topic on the list
   node cli.js approve ID --kids no --paid no --ai no [--privacy private|unlisted|public]
+                                                  with more than one channel: --channel "NAME"
                          [--at 2027-01-15T14:00] [--facts-reviewed]
   node cli.js upload ID                           send an approved video to YouTube
   node cli.js resend ID [thumbnail|captions]      send only that again, to a video that is already up.
@@ -97,14 +101,16 @@ const HELP = `After Dark Video Bot
   node cli.js reset ID                            clear a stopped upload after you checked Studio
   node cli.js stats                               real numbers from YouTube
   node cli.js signin                              sign in to YouTube
+  node cli.js signin --add                        one more channel, next to the ones you have
+  node cli.js channels                            the channels you're signed in to
   node cli.js update                              is there a new version?
   node cli.js update get                          download it. It goes in the next time you open EZSetup.bat`;
 
 const SAMPLE_LINE = 'Hey, this is how I sound. Your next video starts right here.';
 
 const options = {
-  script: { type: 'string' }, topic: { type: 'string' }, trend: { type: 'string' }, subject: { type: 'string' }, way: { type: 'string' }, not: { type: 'string', multiple: true }, angle: { type: 'string' }, source: { type: 'string', multiple: true }, length: { type: 'string' }, format: { type: 'string' }, theme: { type: 'string' }, colors: { type: 'string' },
-  privacy: { type: 'string' }, at: { type: 'string' }, kids: { type: 'string' }, paid: { type: 'string' }, ai: { type: 'string' }, 'facts-reviewed': { type: 'boolean' }, 'spanish-read': { type: 'boolean' }, voice: { type: 'string' }, face: { type: 'string' }, mine: { type: 'string' }, seen: { type: 'string' }, from: { type: 'string' }, media: { type: 'string', multiple: true }, 'over-video': { type: 'string' }, title: { type: 'string' }, name: { type: 'string' }, fit: { type: 'string' }, sound: { type: 'string' }, 'pick-opening': { type: 'boolean' }, say: { type: 'string' }, show: { type: 'string' }, new: { type: 'boolean' }, music: { type: 'string' }, volume: { type: 'string' }, effects: { type: 'string' }, captions: { type: 'string' }, credit: { type: 'string' }, footage: { type: 'string' }, 'fact-check': { type: 'string' }, 'or-next': { type: 'boolean' }, again: { type: 'boolean' }, json: { type: 'boolean' }, agree: { type: 'string' }, help: { type: 'boolean', short: 'h' },
+  script: { type: 'string' }, topic: { type: 'string' }, trend: { type: 'string' }, subject: { type: 'string' }, way: { type: 'string' }, not: { type: 'string', multiple: true }, angle: { type: 'string' }, source: { type: 'string', multiple: true }, length: { type: 'string' }, remake: { type: 'string' }, format: { type: 'string' }, theme: { type: 'string' }, colors: { type: 'string' },
+  privacy: { type: 'string' }, channel: { type: 'string' }, add: { type: 'boolean' }, at: { type: 'string' }, kids: { type: 'string' }, paid: { type: 'string' }, ai: { type: 'string' }, 'facts-reviewed': { type: 'boolean' }, 'spanish-read': { type: 'boolean' }, voice: { type: 'string' }, face: { type: 'string' }, mine: { type: 'string' }, seen: { type: 'string' }, from: { type: 'string' }, media: { type: 'string', multiple: true }, 'over-video': { type: 'string' }, title: { type: 'string' }, name: { type: 'string' }, fit: { type: 'string' }, sound: { type: 'string' }, 'pick-opening': { type: 'boolean' }, say: { type: 'string' }, show: { type: 'string' }, new: { type: 'boolean' }, music: { type: 'string' }, volume: { type: 'string' }, effects: { type: 'string' }, captions: { type: 'string' }, credit: { type: 'string' }, footage: { type: 'string' }, 'fact-check': { type: 'string' }, 'or-next': { type: 'boolean' }, again: { type: 'boolean' }, json: { type: 'boolean' }, agree: { type: 'string' }, help: { type: 'boolean', short: 'h' },
 };
 const oneOf = (name, value, list) => { if (value !== undefined && !list.includes(value)) throw new UserError(`--${name} must be one of: ${list.join(', ')}`); return value; };
 const yesNo = (name, value) => { if (value === undefined) return undefined; return oneOf(name, value, ['yes', 'no']) === 'yes'; };
@@ -176,7 +182,8 @@ async function main() {
   if (command === 'song') { await songSample(rest[0], rest[1]); return; }
   if (command === 'my-face') { await myFace(rest[0], yesNo('mine', v.mine)); return; }
   if (command === 'looks') { for (const l of aboutLooks()) console.log(`${l.id.padEnd(11)} ${l.name.padEnd(14)} ${l.blurb}`); return; }
-  if (command === 'signin') { if (yesNo('agree', v.agree)) agree(); needAgreement(); if (v.json) progress(true)('Waiting for you on Google\'s page', 0); await signIn(); return; }
+  if (command === 'channels') { const list = await learnChannels(); if (!list.length) console.log('None yet. Sign in with: node cli.js signin'); for (const c of list) console.log(`${nameOf(c)}${c.main && list.length > 1 ? '  (main)' : ''}${c.lostAt ? '  (sign in again)' : ''}\n  id      ${c.id ?? 'not known yet'}${c.handle ? `\n  handle  ${c.handle}` : ''}`); return; }
+  if (command === 'signin') { if (yesNo('agree', v.agree)) agree(); needAgreement(); if (v.json) progress(true)('Waiting for you on Google\'s page', 0); await learnChannels(); const db = new Database(); try { settle(db); const { channel, again } = await signIn({ add: v.add }); settle(db); const text = !channel?.name ? '' : v.add && again ? `${channel.name} was on your list already, so it's signed in again. For another channel, press Add another channel and pick that one on Google's page.` : `Signed in as ${channel.name}.`; if (v.json) console.log(`@@${JSON.stringify({ said: text })}`); else if (text) console.log(text); } finally { db.close(); } return; }
   if (command === 'update') { await update(rest[0], rest[1], v.json); return; }
   if (command === 'doctor') {
     const checks = await doctor(); for (const c of checks) { console.log(`${c.ok ? 'OK      ' : c.needed ? 'MISSING ' : 'optional'}  ${c.name}: ${c.text}`); if (!c.ok) for (const [i, x] of (c.steps ?? []).entries()) console.log(`            ${i + 1}. ${x.text}${x.copy ? `\n               ${x.copy}` : ''}`); }
@@ -190,14 +197,14 @@ async function main() {
   const db = new Database();
   try {
     clearStale(db); const publisher = new PublishingSchedulingAgent({ db }); const onProgress = progress(v.json); const id = rest[0];
-    const choices = { length: oneOf('length', v.length, ['short', 'medium', 'long']), format: oneOf('format', v.format, ['wide', 'short']), theme: oneOf('theme', v.theme, [AUTO, ...LOOK_IDS]), ...(v.colors ? { colors: colorsFrom(v.colors) } : {}), voice: v.voice, face: oneOf('face', v.face, FACES), footage: oneOf('footage', v.footage, ['on', 'off']), factCheck: oneOf('fact-check', v['fact-check'], FACT_MODES), sound: soundFlags(v) }; withVoice(loadSettings(), v.voice);
+    const choices = { length: oneOf('length', v.length, ANY_LENGTH), format: oneOf('format', v.format, ['wide', 'short']), theme: oneOf('theme', v.theme, [AUTO, ...LOOK_IDS]), ...(v.colors ? { colors: colorsFrom(v.colors) } : {}), voice: v.voice, face: oneOf('face', v.face, FACES), footage: oneOf('footage', v.footage, ['on', 'off']), factCheck: oneOf('fact-check', v['fact-check'], FACT_MODES), sound: soundFlags(v) }; withVoice(loadSettings(), v.voice);
     if (command === 'talk' || command === 'asked') {
       const { startTalk, goOn } = await import('./agents/talk-agent.js'); const { loadList, needsYou, sayAsk } = await import('./utils/ask/list.js'); if (command === 'talk' && !id) throw new UserError('Give me your recording: node cli.js talk "C:\\path\\to\\recording.m4a"'); if (command === 'asked' && !id) throw new UserError('Say which video: node cli.js asked VIDEO-ID');
       if (command === 'talk') { const video = await startTalk({ db, file: path.resolve(id), name: v.name ?? path.basename(id), title: v.title, ...choices, onProgress }); if (v.json) { console.log(`@@${JSON.stringify({ done: video.id })}`); return; } const list = loadList(video.folder); console.log(`\n${video.title}\n  id      ${video.id}`); for (const a of list.asks.filter((x) => x.state !== 'cut')) console.log(`  ${a.state === 'on' ? ' ' : a.state === 'maybe' ? '?' : '-'} "${a.text}"\n       ${sayAsk(a.want)}: ${a.got?.problem ?? a.got?.about ?? a.why ?? ''}`); const left = needsYou(list); console.log(left.length ? `\n${left.length} need you. Open the dashboard (npm start) to look them over.` : `\nTo make it: node cli.js asked ${video.id}`); return; }
       const video = await goOn({ db, id, onProgress }); if (v.json) console.log(`@@${JSON.stringify({ done: video.id })}`); else console.log(`\n${video.title}\n  video   ${path.join(video.folder, 'video.mp4')}\n\nWatch it, then approve it in the dashboard (npm start).`); return;
     }
-    if (command === 'make' || command === 'next' || command === 'spend' || command === 'opening') {
-      const video = command === 'opening' ? await pickOpening({ db, id, ...(v.say ? { own: { say: v.say, show: v.show } } : { n: Number(rest[1] ?? NaN) - 1 }), another: v.new === true, onProgress }) : command === 'spend' ? await carryOn({ db, id, dollars: Number(String(rest[1] ?? '').replace('$', '')), onProgress }) : command === 'next' ? await draftFromTopicList(db, { ...choices, onProgress }) : await makeVideo({ db, scriptFile: v.script, topic: v.topic, trend: v.trend === undefined ? undefined : { key: v.trend, subject: v.subject, orNext: v['or-next'] === true, way: oneOf('way', v.way, KINDS), not: v.not }, angle: v.angle, sourceUrls: v.source, openings: v['pick-opening'] === true, ...choices, onProgress, ...await planFromFlags({ media: v.media, over: v['over-video'], script: v.script, title: v.title, fit: oneOf('fit', v.fit, ['fill', 'whole']), sound: oneOf('sound', v.sound, ['off', 'low', 'on']) }, onProgress) });
+    if (command === 'make' || command === 'next' || command === 'spend' || command === 'opening' || command === 'goon') {
+      const video = command === 'goon' ? await goOnWith({ db, id, onProgress }) : command === 'opening' ? await pickOpening({ db, id, ...(v.say ? { own: { say: v.say, show: v.show } } : { n: Number(rest[1] ?? NaN) - 1 }), another: v.new === true, onProgress }) : command === 'spend' ? await carryOn({ db, id, dollars: Number(String(rest[1] ?? '').replace('$', '')), onProgress }) : command === 'next' ? await draftFromTopicList(db, { ...choices, onProgress }) : await makeVideo({ db, scriptFile: v.script, topic: v.topic, trend: v.trend === undefined ? undefined : { key: v.trend, subject: v.subject, orNext: v['or-next'] === true, way: oneOf('way', v.way, KINDS), not: v.not }, angle: v.angle, sourceUrls: v.source, openings: v['pick-opening'] === true, again: v.remake, ...choices, onProgress, ...await planFromFlags({ media: v.media, over: v['over-video'], script: v.script, title: v.title, fit: oneOf('fit', v.fit, ['fill', 'whole']), sound: oneOf('sound', v.sound, ['off', 'low', 'on']) }, onProgress) });
       if (!video) return;
       if (v.json) console.log(`@@${JSON.stringify({ done: video.id })}`);
       if (video.details.choose === 'opening') { console.log(`\n${video.title}\n  Pick the opening:`); for (const [i, o] of video.details.plan.openings.list.entries()) console.log(`  ${i + 1}  ${o.say}\n     On screen: ${o.show}`); console.log(`  To go on: node cli.js opening ${video.id} 1`); return; }
@@ -218,7 +225,7 @@ async function main() {
     } else if (command === 'spanish') { await spanishCommand({ rest, v, db, publisher, onProgress });
     } else if (command === 'topic') { if (rest[0] === 'add' && rest[1]) console.log(db.addTopic(rest[1], v.angle) ? 'Added.' : 'That topic is already on the list.'); else for (const t of db.topics()) console.log(`${t.status.padEnd(8)} ${t.topic}`);
     } else if (command === 'approve') {
-      await publisher.approve(id, { privacy: v.privacy, publishAt: v.at, madeForKids: yesNo('kids', v.kids), paidPromotion: yesNo('paid', v.paid), realisticAi: yesNo('ai', v.ai), factsReviewed: v['facts-reviewed'] }); console.log(`Approved. Send it with: node cli.js upload ${id}`);
+      await publisher.approve(id, { channel: v.channel, privacy: v.privacy, publishAt: v.at, madeForKids: yesNo('kids', v.kids), paidPromotion: yesNo('paid', v.paid), realisticAi: yesNo('ai', v.ai), factsReviewed: v['facts-reviewed'] }); console.log(`Approved. Send it with: node cli.js upload ${id}`);
     } else if (command === 'upload') { const r = await publisher.upload(id, { onProgress: (p) => onProgress('Uploading', p) }); console.log(`https://youtu.be/${r.youtubeId} (${r.privacy})`); tellMissing(r); if (v.json) console.log(`@@${JSON.stringify({ done: id })}`);
     } else if (command === 'resend') {
       const step = rest[1] ?? 'thumbnail'; const name = EXTRAS[step]?.name; if (name) { onProgress(`Sending the ${name}`, 0); if (!v.json && db.video(id)) console.log(`  ${path.join(db.video(id).folder, EXTRAS[step].file)}`); }
@@ -234,6 +241,7 @@ async function main() {
 
 main().catch((error) => {
   if (process.argv.includes('--json')) console.log(`@@${JSON.stringify({ error: error.message, code: error.code, why: error.why })}`);
-  new Logger('agent').error(error.message, error instanceof UserError ? undefined : error);
+  const here = { no_voice: 'Here: node cli.js voice', no_writer: 'Here: put GEMINI_API_KEY in .env, use Ollama, or write the script yourself: node cli.js make --script my-scripts/your-file.md', not_signed_in: 'Here: node cli.js signin' }[error.code]; // the page has buttons for these
+  new Logger('agent').error(here && !process.argv.includes('--json') ? `${error.message} ${here}` : error.message, error instanceof UserError ? undefined : error);
   process.exitCode = 1;
 });

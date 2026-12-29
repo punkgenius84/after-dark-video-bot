@@ -2,6 +2,7 @@
 
 ## In this download
 - **The original project:** darkzOGx/youtube-automation-agent, MIT. Its license is `LICENSE`.
+- **Fonts of the app's skins**, all under the SIL Open Font License 1.1, each with its license in `dashboard/skins/fonts`: B612, Barlow, Cabin, Figtree, IBM Plex Sans, JetBrains Mono, Jersey 15, Manrope, Oxanium, Press Start 2P, Saira, Saira Stencil One, Sora and Zilla Slab. The backdrops were drawn for this app.
 - **Fonts**, all under the SIL Open Font License 1.1, which allows use in videos that earn. Each has its license in `assets/fonts` as `LICENSE-` and its name: Anton, Archivo Black, Bangers, Barlow Condensed, Caveat Brush, Chakra Petch, Cinzel, Courier Prime, Exo 2, Fraunces, Inter, JetBrains Mono, Josefin Sans, Lora, Nunito, Orbitron, Oswald, Patrick Hand, Playfair Display, Quicksand, Racing Sans One, Rajdhani, Share Tech Mono, Space Grotesk and Tilt Neon. The bot reads them as smaller files made from the originals.
 - **Instrument recordings** for the music and sound effects: Versilian Community Sample Library, by Versilian Studios, CC0 1.0. Details are in `assets/sound/LICENSE.txt`. The songs are written by this program, new for each video.
 - **The parts that find a face or a person** in a video of you, in `assets/look`, with their licenses in `LICENSES.txt` there: YuNet by Shiqi Yu, from the OpenCV Model Zoo, MIT. YOLOX nano by Megvii, Apache 2.0. ONNX Runtime Web by Microsoft, MIT, with one import path changed. They run on your PC and tell where a face is, never whose it is.

@@ -22,6 +22,7 @@ import { change, cutsOf, heardList, layCards, loadList, needsYou, ready, saveLis
 import { takeOut, talkScript, titleFrom } from '../utils/ask/talk.js';
 import { fill, sceneOf } from '../utils/ask/fill.js';
 import { moved } from '../utils/ask/cut.js';
+import { chartFacts } from '../utils/ask/prices.js';
 import { requestsIn } from '../utils/ask/find.js';
 import { placeCards } from '../utils/ask/place.js';
 import { finish } from '../pipeline.js';
@@ -31,7 +32,7 @@ const log = new Logger('talk'); const BUSY = 'Another video is being made. Wait 
 // The look, its colors and its variant stay with the video from here on.
 function dress({ plan, script, title, db, settings }) { if (plan.theme === AUTO) { const pick = pickLook({ script, recent: recentLooks(db.videos()), settings }); Object.assign(plan, { theme: pick.id, lookWhy: pick.why }); note(`Look: ${pick.why}`); } plan.colors ??= colorsOf({ ...settings, theme: plan.theme }); plan.variant ??= variantOf(title, new Date()); }
 // What filling needs to know about the video.
-export function contextOf(video, list, more = {}) { return { folder: video.folder, format: list.format, title: list.title, careful: Boolean(list.careful), settings: loadSettings(), ...more }; }
+export function contextOf(video, list, more = {}) { return { folder: video.folder, format: list.format, title: list.title, careful: Boolean(list.careful), film: list.kind === 'video', settings: loadSettings(), ...more }; }
 // Gets everything on the list that isn't there yet. onEach: after every one, so the page can show it.
 export async function fillAll(video, list, { onEach = () => {}, ...more } = {}) { const todo = list.asks.filter((a) => ['on', 'maybe'].includes(a.state) && !a.got); let n = 0; for (const a of todo) { onEach(n / todo.length, a); a.got = await fill(a, contextOf(video, list, more)); note(a.got.problem ? `Needs you: ${a.text}` : `Got: ${a.text}`); saveList(video.folder, list); n += 1; } return list; }
 
@@ -74,7 +75,7 @@ export async function goOn({ db, id, onProgress = () => {}, speakWith, faceMaker
     try {
       if (plan.asks !== 'typed') {
         shown = await layTalk(video, list, { onProgress }); const script = { ...shown }; for (const k of ['talk', 'asks', 'over']) delete script[k];
-        fs.writeFileSync(path.join(video.folder, 'script.md'), formatScript(script)); if (shown.over) writeJsonFile(path.join(video.folder, 'media.json'), { over: { talk: true } }); db.update(id, { facts: applyMode(checkAsked(script, sourcesOf(video, list), list), factMode(settings.factCheck)) });
+        fs.writeFileSync(path.join(video.folder, 'script.md'), formatScript(script)); if (shown.over) writeJsonFile(path.join(video.folder, 'media.json'), { over: { talk: true } }); const read = sourcesOf(video, list); keepRead(video, script.sources, read); db.update(id, { facts: applyMode(checkAsked(script, read, list), factMode(settings.factCheck)) });
         tell({ lines: shown.talk.timeline.scenes.reduce((n, s) => n + s.sentences.length, 0), face: null, clips: next.footage === 'on', did: { script: 'Your own words', voice: clock(shown.talk.timeline.seconds) } });
       } else { const facts = checkAsked(plan.script, [...typedSources(video, plan), ...sourcesOf(video, list)], list); db.update(id, { facts: applyMode(facts, factMode(settings.factCheck), { basis: video.facts?.basis ?? null }) }); }
     } catch (error) { db.update(id, { status: 'failed', details: { plan, choose: 'asks' }, error: error.message }); throw error; }
@@ -91,7 +92,9 @@ export function checkAsked(script, sources, list) {
 // What the script's own sources said when it was made.
 function typedSources(video, { script }) { return script.sources.map((s, i) => { try { return { ...s, text: fs.readFileSync(path.join(video.folder, 'sources', `${i + 1}.txt`), 'utf8').split('\n').slice(3).join('\n') }; } catch { return { ...s, error: 'it couldn\'t be read when this was made' }; } }); }
 // The pages and numbers it was given, so a figure you said can be checked against them.
-function sourcesOf(video, list) { return ready(list).filter((a) => a.got.source).map((a) => { let text = ''; try { text = fs.readFileSync(path.join(video.folder, 'asks', a.id, 'page.txt'), 'utf8').split('\n').slice(3).join('\n'); } catch { text = a.got.says ?? ''; } return { name: a.got.source.name, url: a.got.source.url, text, ...(text ? {} : { error: 'nothing was read' }) }; }); }
+export function sourcesOf(video, list) { return ready(list).filter((a) => a.got.source).map((a) => { let text = ''; try { text = fs.readFileSync(path.join(video.folder, 'asks', a.id, 'page.txt'), 'utf8').split('\n').slice(3).join('\n'); } catch { const { scene } = a.got; text = scene?.kind === 'chart' && scene.data?.series ? chartFacts(scene.data) : a.got.says ?? ''; } return { name: a.got.source.name, url: a.got.source.url, text, ...(text ? {} : { error: 'nothing was read' }) }; }); }
+// They stay with the video, in the order the script names them, so a Short that is cut out of it later has them too.
+function keepRead(video, sources, read) { const to = path.join(video.folder, 'sources'); for (const [i, s] of sources.entries()) { const file = path.join(to, `${i + 1}.txt`); const text = read.filter((r) => r.url === s.url && r.text).map((r) => r.text).join('\n\n'); fs.rmSync(file, { force: true }); if (!text) continue; fs.mkdirSync(to, { recursive: true }); fs.writeFileSync(file, `${s.name}\n${s.url}\n\n${text}`); } }
 // For a script that the bot's voice reads: where each request goes is only known once it is spoken.
 export function typedCards(video, plan) {
   const list = loadList(video.folder); const on = list ? ready(list) : []; if (!on.length) return null; const sources = on.map((a) => a.got.source).filter(Boolean); const credits = [...new Set(on.flatMap((a) => a.got.credit ?? []))]; const cards = async (timeline) => layCards(on.map((ask) => ({ ask, at: spotIn(timeline, ask.spot) })), { ends: timeline.scenes.flatMap((s) => s.sentences.map((x) => x.end)), seconds: timeline.seconds }).map((c) => ({ ...c, scene: sceneOf(c.ask, video.folder, plan.format) }));

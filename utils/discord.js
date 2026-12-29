@@ -4,7 +4,8 @@
 // counts, whatever was planned. Never twice: the video is written down before the post goes
 // out, and if Discord's answer gets lost it isn't sent again until you say so.
 import { youtube as youtubeApi } from '@googleapis/youtube';
-import { getAuth, signedIn } from './youtube-auth.js';
+import { channels } from './channels.js';
+import { getAuth, hasEnded, signedIn } from './youtube-auth.js';
 import { loadSettings, saveSettings } from './config.js';
 import { hideSecrets, Logger, UserError } from './logger.js';
 
@@ -59,8 +60,13 @@ export class DiscordPoster {
   waiting() { return this.db.videos().filter((v) => v.status === 'uploaded' && v.youtube_id && !this.row(v.youtube_id)); }
 
   // Which of these does YouTube show to everyone right now?
+  // Anybody may see that, so it doesn't matter which of your channels asks. The main one does, or the next if that has ended.
   async publicOnes(ids) {
-    const youtube = this.youtube ?? youtubeApi({ version: 'v3', auth: getAuth() }); const found = [];
+    if (this.youtube) return this.askWith(this.youtube, ids); const all = channels(); const auths = [...all.filter((c) => c.main), ...all.filter((c) => !c.main)]; if (!auths.length) getAuth();
+    for (const [i, c] of auths.entries()) try { return await this.askWith(youtubeApi({ version: 'v3', auth: getAuth(c) }), ids); } catch (error) { if (!hasEnded(error) || i === auths.length - 1) throw error; } return [];
+  }
+  async askWith(youtube, ids) {
+    const found = [];
     for (let i = 0; i < ids.length; i += 50) { const { data } = await youtube.videos.list({ part: ['snippet', 'status'], id: ids.slice(i, i + 50), maxResults: 50 }); for (const v of data.items ?? []) if (v.status?.privacyStatus === 'public' && v.status?.uploadStatus === 'processed') found.push({ id: v.id, title: v.snippet?.title ?? '' }); }
     return found;
   }

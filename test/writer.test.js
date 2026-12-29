@@ -17,7 +17,7 @@ function fake(replies) {
 }
 const write = (f) => new ScriptWriterAgent({ settings: DEFAULT_SETTINGS, fetchImpl: f.fetchImpl, readOptions: { checkHost: async () => {} } }).write({ topic: 'deadbolts', sourceUrls: ['https://example.com/locks'] });
 
-test('with no writer it says so, and gives the free ways', async () => { await assert.rejects(write(fake([])), /free Gemini key.*Ollama.*--script/s); });
+test('with no writer it says so, and gives the free ways', async () => { await assert.rejects(write(fake([])), /needs an AI writer.*free Gemini key.*Your own scripts need no key/s); });
 test('a made-up statistic is sent back and rewritten', async () => {
   process.env.GEMINI_API_KEY = 'test-key'; const f = fake([answer('90% of burglars give up at a deadbolt.'), answer('In 2020 police tested 40 doors.')]);
   const r = await write(f); assert.equal(f.calls.length, 2); assert.match(f.calls[1].body.contents[0].parts[0].text, /"90%" is not in the sources/);
@@ -44,5 +44,5 @@ test('a lost connection is tried once more, and then it says so', async () => {
   const gone = lost(9, ok); await assert.rejects(geminiWriter()('hi', schema, gone), (e) => e.why === 'offline' && /couldn't be reached/.test(e.message)); assert.equal(gone.calls, 2, 'the other models are at the same address');
 });
 test('the paid writer is never picked by itself', async () => {
-  process.env.GEMINI_API_KEY = ''; process.env.OPENAI_API_KEY = 'sk-test'; const f = fake([]); await assert.rejects(write(f), /No AI writer/); assert.ok(!f.calls.some((c) => c.url.includes('openai'))); process.env.OPENAI_API_KEY = '';
+  process.env.GEMINI_API_KEY = ''; process.env.OPENAI_API_KEY = 'sk-test'; const f = fake([]); await assert.rejects(write(f), /needs an AI writer/); assert.ok(!f.calls.some((c) => c.url.includes('openai'))); process.env.OPENAI_API_KEY = '';
 });

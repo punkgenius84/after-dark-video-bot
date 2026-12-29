@@ -12,7 +12,7 @@ export const GEMINI_MODELS = [...BEST, ...FLASH, ...LITE];
 export const SMALL_JOBS = [...LITE, ...FLASH];
 export const LOOKING = [...FLASH, ...LITE]; // pictures and videos: many requests, so the best are left for scripts
 
-export const NO_WRITER = 'No AI writer is set up, so I can\'t write a script from a topic. Two free ways: open Setup on the page and add a free Gemini key, or install Ollama and pull a model. Or write the script yourself and run: node cli.js make --script my-scripts/your-file.md';
+export const NO_WRITER = 'To write a script, the bot needs an AI writer. Open Setup and add the free Gemini key. Your own scripts need no key.';
 
 // A connection that drops for a moment is common, so a lost one is tried once more after 3 seconds.
 const nap = () => new Promise((r) => { setTimeout(r, Number(process.env.WRITER_WAIT ?? 3000)); }); // the tests don't wait
@@ -103,6 +103,8 @@ async function openai(prompt, schema, { fetchImpl = fetch } = {}) {
 
 // For small jobs nobody asked for by name, like naming a list. Never the paid one, whatever is set.
 export async function freeWriter({ fetchImpl = fetch } = {}) { if (env.writer === 'openai') return env.geminiKey ? gemini : null; const writer = await pickWriter({ fetchImpl }); return writer === openai ? null : writer; }
+// Three steps for a script instead of one. Only with Gemini: a paid writer would cost three times as much, and one on this PC would take three times as long.
+export const thorough = (writer) => writer === gemini;
 export const isPaid = (writer) => writer === openai;
 // Gemini itself, for a job where somebody picked it by name, whatever WRITER says.
 export const geminiWriter = () => (env.geminiKey ? gemini : null);

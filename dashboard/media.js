@@ -6,7 +6,7 @@
   let plan = { key: null, sign: '', scenes: [], placed: [], unused: [], problem: '' }; let count = 0; let timer = null; let polling = null; let follow = null; let last = '';
   const kept = (() => { try { const k = JSON.parse(localStorage.getItem('own-files')); return k?.uses && k?.over ? k : null; } catch { return null; } })() ?? { uses: {}, over: { id: null, captions: true, voiceLonger: 'freeze', videoLonger: 'play' } };
   const save = () => { try { localStorage.setItem('own-files', JSON.stringify({ ...kept, uses: Object.fromEntries(Object.entries(kept.uses).filter(([k, v]) => k !== TOPIC && v.length)) })); } catch { /* only a convenience */ } };
-  const item = (id) => items.find((m) => m.id === id); const mode = () => picked('from') ?? 'script'; const place = () => (mode() === 'topic' ? TOPIC : picked('script') ?? '');
+  const item = (id) => items.find((m) => m.id === id); const mode = () => { const f = picked('from') ?? 'script'; return f === 'trends' ? 'topic' : f; }; const place = () => (mode() === 'topic' ? TOPIC : picked('script') ?? '');
   const uses = () => (kept.uses[place()] ??= []); const typing = () => mode() === 'over' && picked('own-words') !== 'file';
 
   /* what is on the page */
@@ -87,6 +87,7 @@
 
   /* what is sent */
   function wanted() {
+    if (['trends', 'talk'].includes(picked('from'))) return null; // those have no files of yours beside them
     if (mode() === 'over') { const o = kept.over; const m = item(o.id); if (!m) return null; return { over: { id: o.id, fit: o.fit, sides: o.sides, start: o.start, end: o.end, sound: o.sound, captions: o.captions, voiceLonger: o.voiceLonger, videoLonger: o.videoLonger, ...(typing() ? { words: $('over-words').value, title: $('over-title').value } : {}) } }; }
     const list = uses(); return list.length ? { items: list.map((u) => ({ ...u, scene: mode() === 'topic' ? null : u.scene })) } : null;
   }
@@ -95,12 +96,12 @@
     if (!state) return; if (pick?.use && !uses().includes(pick.use)) pick.use = uses().find((u) => u.id === pick.id) ?? null;
     const media = wanted(); const file = mode() === 'topic' || typing() ? null : script(); const sign = JSON.stringify([mode(), file?.file, file?.version, picked('format'), picked('voice'), media]); if (sign === plan.sign) return; plan.sign = sign; clearTimeout(timer); count += 1; const turn = count;
     if (!media || file?.problem) { plan = { key: null, sign, scenes: [], placed: [], unused: [], problem: '' }; return; }
-    plan.waiting = true; timer = setTimeout(async () => { let next; try { next = { problem: '', scenes: [], placed: [], unused: [], ...await api('/media/plan', { script: file?.file, format: picked('format'), media }) }; } catch (error) { next = { key: null, scenes: plan.scenes, placed: plan.placed, unused: [], problem: error.message }; } if (turn !== count) return; plan = { ...next, sign }; if (follow) { const n = uses().indexOf(follow); const at = mode() === 'topic' ? n : plan.placed.find((p) => p.n === n)?.scene; if (at >= 0) scene = at; follow = null; } draw(); }, 250);
+    plan.waiting = true; timer = setTimeout(async () => { let next; try { next = { problem: '', scenes: [], placed: [], unused: [], ...await api('/media/plan', { script: file?.file, format: picked('format'), media }) }; } catch (error) { next = { key: null, scenes: plan.scenes, placed: plan.placed, unused: [], problem: error.message, again: error instanceof TypeError }; } if (turn !== count) return; plan = { ...next, sign: next.again ? '' : sign }; /* nothing answered, so it asks once more */ if (follow) { const n = uses().indexOf(follow); const at = mode() === 'topic' ? n : plan.placed.find((p) => p.n === n)?.scene; if (at >= 0) scene = at; follow = null; } draw(); }, 250);
   }
 
   function arrange() {
     if (last !== mode()) { if (last) fine(); last = mode(); }
-    const over = mode() === 'over'; $('by-over').hidden = !over; $('over-typed').hidden = !typing(); $('over-title').parentElement.hidden = !typing(); if (over) $('by-script').hidden = typing(); $('faces').parentElement.hidden = over; put('own-legend', over ? 'The video your voice goes over' : 'Your pictures and videos');
+    const over = mode() === 'over'; $('by-over').hidden = !over; $('over-typed').hidden = !typing(); $('over-title').parentElement.hidden = !typing(); if (over) $('by-script').hidden = typing(); put('own-legend', over ? 'The video your voice goes over' : 'Your pictures and videos'); $('own-drop').querySelector('span').textContent = over ? 'Drop your video here, or press to choose' : 'Drop pictures or videos here, or press to choose';
     const list = over ? [] : uses(); const free = list.some((u) => u.scene !== null); const names = plan.unused.filter(Boolean);
     const text = !items.length ? '' : over ? (item(kept.over.id) ? '' : 'Press the video you want to talk over.') : mode() === 'topic' ? 'Tick the ones you want, in order. They are spread over the scenes once the script is written.' : names.length ? `There are no more scenes for ${names.join(', ')}.` : list.length ? 'They are spread over the scenes in order. To choose the scene yourself, drag one onto it, or press it and pick a scene.' : 'Tick the ones for this video. The numbers are their order.';
     renew($('own-hint'), [text, free && mode() === 'script'], () => [text, free && mode() === 'script' ? ' ' : '', free && mode() === 'script' ? press('Spread them in order', () => { for (const u of uses()) u.scene = null; draw(); }) : ''].filter(Boolean));
@@ -131,13 +132,15 @@
   const holds = (e) => e.dataTransfer?.types.includes('Files'); const zone = document.querySelector('.own');
   zone.addEventListener('dragover', (e) => { if (holds(e)) $('own-drop').classList.add('over'); }); zone.addEventListener('dragleave', (e) => { if (!zone.contains(e.relatedTarget)) $('own-drop').classList.remove('over'); }); zone.addEventListener('drop', (e) => { if (!holds(e)) return; e.preventDefault(); $('own-drop').classList.remove('over'); take(e.dataTransfer.files); });
   // A file dropped beside the box would open in place of this page.
-  for (const n of ['dragover', 'drop']) window.addEventListener(n, (e) => { if (!holds(e)) return; e.preventDefault(); if (page === 'make' && mode() !== 'over') $('group-shows').open = true; }); // shows where to drop it
+  for (const n of ['dragover', 'drop']) window.addEventListener(n, (e) => { if (!holds(e)) return; e.preventDefault(); if (page === 'make' && ['topic', 'script'].includes(mode())) $('own-fold').open = true; }); // shows where to drop it
   $('own').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input:not([type=file])')) { e.preventDefault(); e.target.blur(); } }); // Enter here must not start the video
   $('over-title').oninput = $('over-words').oninput = () => { check(); preview(); };
 
   /* what app.js asks */
   let sent = null;
   window.ownFiles = {
+    // A video that is changed: what your voice went over, and how.
+    fill: (over, { title, script: file }) => { const { words, title: called, ...rest } = over; if (!item(rest.id)) { rest.id = null; for (const k of ['start', 'end']) delete rest[k]; } for (const k of Object.keys(kept.over)) delete kept.over[k]; Object.assign(kept.over, { id: null, captions: true, voiceLonger: 'freeze', videoLonger: 'play' }, rest); const typed = words !== undefined; const pickWords = document.querySelector(`input[name=own-words][value=${typed || !file ? 'type' : 'file'}]`); if (pickWords) pickWords.checked = true; $('over-words').value = words ?? ''; $('over-title').value = called ?? title ?? ''; if (file) { const i = [...document.querySelectorAll('input[name=script]')].find((x) => x.value === file); if (i) i.checked = true; } plan.sign = ''; draw(); },
     over: () => mode() === 'over',
     media: () => wanted(), count: () => (mode() === 'over' ? 0 : new Set(uses().map((u) => u.id)).size),
     // The line under Script at the top, for words typed here.

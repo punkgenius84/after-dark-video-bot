@@ -4,11 +4,13 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { env, loadSettings, paths, saveSettings, writeJsonFile } from './config.js';
+import { putIcon } from './desktop-icon.js';
 import { hasPack, PACKS } from './packs.js';
 import { checkRecording, copierPack, forgetMyVoice, haveSample, myVoiceProblem, READ_THIS } from './my-voice.js';
 import { checkPitch } from './pitch.js';
 import { pickWriter } from './writers.js';
-import { checkClient, CLIENT_FILE, readClient, signedIn, signOut } from './youtube-auth.js';
+import { checkClient, CLIENT_FILE, readClient, signedIn } from './youtube-auth.js';
+import { channels, isSignInFile } from './channels.js';
 import { plain } from './youtube-says.js';
 import { needAgreement } from './youtube-consent.js';
 import { UserError } from './logger.js';
@@ -28,7 +30,7 @@ async function testGemini(key, fetchImpl) {
   throw new UserError(`Google didn't accept that key, so it wasn't saved. ${plain(why).replaceAll(key, '[hidden]').slice(0, 200)}`.trim());
 }
 
-export function setupRoutes({ jobs, fetchImpl = fetch, writeEnv = setEnvLine, onSignOut = () => {}, signOutWith }) {
+export function setupRoutes({ jobs, fetchImpl = fetch, writeEnv = setEnvLine, icon = putIcon }) {
   const r = express.Router(); let checking = false; const idle = () => { if (jobs.current) throw new UserError(`Still busy: ${jobs.current.kind}. Wait for it to finish.`, 'busy'); };
   r.get('/', async (req, res) => {
     const s = loadSettings(); let writer = null; try { writer = (await pickWriter({ fetchImpl }))?.name ?? null; } catch { /* the list below says why */ } let client = true; try { readClient(); } catch { client = false; }
@@ -38,6 +40,7 @@ export function setupRoutes({ jobs, fetchImpl = fetch, writeEnv = setEnvLine, on
     const { channelName, endLine, madeForKids, paidPromotion } = req.body ?? {}; const text = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 80); if (!text(channelName)) throw new UserError('Type your channel\'s name.');
     const answer = (v) => (typeof v === 'boolean' ? v : null); saveSettings({ channelName: text(channelName), endLine: text(endLine), declareMadeForKids: answer(madeForKids), declarePaidPromotion: answer(paidPromotion) }); res.json({ ok: true });
   });
+  r.post('/desktop-icon', async (req, res) => { await icon(); res.json({ ok: true }); });
   r.post('/free-voice', (req, res) => { res.status(202).json(jobs.start('Getting the free voice', ['voice'])); });
 
   // A take is kept on this PC until it is used, replaced or thrown away.
@@ -65,10 +68,10 @@ export function setupRoutes({ jobs, fetchImpl = fetch, writeEnv = setEnvLine, on
   r.post('/youtube-file', (req, res) => {
     let data; try { data = JSON.parse(String(req.body?.text ?? '')); } catch { throw new UserError('That isn\'t the file from Google. It is called client_secret and ends in .json'); } const client = checkClient(data);
     // An older file, or a sign-in made with it, would get in the way. They are renamed, not deleted.
-    let same = false; try { same = readClient().id === client.id; } catch { /* the first one */ } fs.mkdirSync(paths.config, { recursive: true }); for (const f of fs.readdirSync(paths.config)) if (/^client_secret.*\.json$/i.test(f) || f === 'credentials.json' || (f === 'tokens.json' && !same)) fs.renameSync(path.join(paths.config, f), path.join(paths.config, `${f}.old`));
+    let same = false; try { same = readClient().id === client.id; } catch { /* the first one */ } fs.mkdirSync(paths.config, { recursive: true }); for (const f of fs.readdirSync(paths.config)) if (/^client_secret.*\.json$/i.test(f) || f === 'credentials.json' || (isSignInFile(f) && !same)) fs.renameSync(path.join(paths.config, f), path.join(paths.config, `${f}.old`));
     writeJsonFile(path.join(paths.config, CLIENT_FILE), data, 0o600); res.json({ ok: true });
   });
-  r.post('/sign-out', async (req, res) => { idle(); const { told } = await signOut({ auth: signOutWith }); onSignOut(); res.json({ ok: true, note: told ? null : 'You are signed out on this PC, but Google couldn\'t be told. Remove the app at myaccount.google.com/permissions too.' }); });
-  r.post('/sign-in', (req, res) => { needAgreement(); readClient(); res.status(202).json(jobs.start('Signing in to YouTube', ['signin'])); });
+  // { add: true } is for one more channel, next to the ones that are there.
+  r.post('/sign-in', (req, res) => { needAgreement(); readClient(); const add = req.body?.add === true && channels().length > 0; res.status(202).json(jobs.start('Signing in to YouTube', add ? ['signin', '--add'] : ['signin'], { add })); });
   return r;
 }

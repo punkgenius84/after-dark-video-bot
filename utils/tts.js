@@ -36,11 +36,11 @@ export function chooseEngine(settings) {
   if (want === 'mine') { const problem = myVoiceProblem(); if (problem) throw new UserError(problem, 'no_voice'); return want; }
   if (want === 'elevenlabs') { if (!env.elevenKey || !env.elevenVoice) throw new UserError('The ElevenLabs voice needs ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID in .env (paid).', 'no_voice'); return want; }
   if (want === 'windows') { if (process.platform !== 'win32') throw new UserError('The Windows voice only works on Windows.', 'no_voice'); return want; }
-  if (want === 'kokoro') { if (!kokoroReady()) throw new UserError('The free voice isn\'t downloaded yet. Open Setup on the page and get it there. Or run: node cli.js voice', 'no_voice'); return want; }
+  if (want === 'kokoro') { if (!kokoroReady()) throw new UserError('The free voices aren\'t on this PC yet. Open Setup and get them there.', 'no_voice'); return want; }
   if (want !== 'auto') throw new UserError(`voiceEngine "${want}" isn't one of: auto, mine, kokoro, windows, elevenlabs`, 'no_voice');
   if (kokoroReady()) return 'kokoro';
   if (process.platform === 'win32') { log.warn('The offline voice isn\'t downloaded, so I\'m using the robotic Windows voice. Run "node cli.js voice" for the better one.'); return 'windows'; }
-  throw new UserError('There is no voice to narrate with. Open Setup on the page and get the free one. Or run: node cli.js voice', 'no_voice');
+  throw new UserError('There is no voice to narrate with yet. Open Setup and get the free ones.', 'no_voice');
 }
 
 let kokoro = null;
@@ -79,9 +79,9 @@ export function forSpeech(text, { engine = 'mine', language = 'en' } = {}) {
 
 const speakers = {
   mine(text, wav) {
-    const { samples, wrong, heard } = speakAsMe(text);
+    const { samples, wrong, heard, named } = speakAsMe(text);
     // Close, but not word for word. Keep a note, so you know which lines to listen to.
-    if (wrong > 0.05) fs.writeFileSync(wav.replace(/\.\d+\.wav$/, '.heard.txt'), heard);
+    if (wrong > 0.05 || named) fs.writeFileSync(wav.replace(/\.\d+\.wav$/, '.heard.txt'), heard);
     return samples;
   },
   kokoro(text, wav, settings) {

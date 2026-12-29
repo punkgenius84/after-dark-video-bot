@@ -1,10 +1,11 @@
 // Cuts a script into shots and works out what each one should show. A shot always starts and
 // ends with a sentence, so the picture changes when the voice moves on.
 import { sentences } from './script-file.js';
+import { paceOf } from './pace.js';
 import { pickWriter } from './writers.js';
 
-const EACH = 0.3; const GAP = 0.28; const SCENE = 0.75; // the same guesses as utils/timeline.js
-const QUICK = { least: 2.6, best: 5.5 }; const CALM = { least: 4, best: 8.5 }; // seconds of one shot. A list on top of it needs a calmer one
+const GAP = 0.28; const SCENE = 0.75; // the same guesses as utils/timeline.js
+const QUICK = { least: 2.6, best: 5.5 }; const CALM = { least: 4, best: 7.5 }; // seconds of one shot. A list on top of it needs a calmer one
 const HEADLINE = ['title', 'number', 'quote', 'end', 'statement', 'compare']; // big words that have been read after a few seconds
 export const MODES = ['full', 'behind', 'window', 'off'];
 
@@ -16,9 +17,9 @@ export function modeFor(scene, index, { tall, seconds }) {
   if (['points', 'steps'].includes(scene.kind) && !tall && seconds > 4) return index % 2 ? 'window' : 'behind'; return 'behind';
 }
 
-export function cutShots(script, { tall = false, modes = {} } = {}) {
+export function cutShots(script, { tall = false, modes = {}, each = paceOf() } = {}) {
   return script.scenes.flatMap((scene, index) => {
-    const lines = sentences(scene.narration).map((text) => ({ text, seconds: text.split(/\s+/).length * EACH + GAP })); const total = lines.reduce((n, l) => n + l.seconds, SCENE - GAP); const usual = modeFor(scene, index, { tall, seconds: total }); if (!usual) return []; const mode = MODES.includes(modes[index]) ? modes[index] : usual; // where it is cut doesn't depend on how it shows, so changing that keeps the clips
+    const lines = sentences(scene.narration).map((text) => ({ text, seconds: text.split(/\s+/).length * each + GAP })); const total = lines.reduce((n, l) => n + l.seconds, SCENE - GAP); const usual = modeFor(scene, index, { tall, seconds: total }); if (!usual) return []; const mode = MODES.includes(modes[index]) ? modes[index] : usual; // where it is cut doesn't depend on how it shows, so changing that keeps the clips
     const { least, best } = HEADLINE.includes(scene.kind) ? QUICK : CALM; const shots = []; let now = null;
     lines.forEach((l, i) => { if (now && now.seconds >= least && now.seconds + l.seconds / 2 > best) { shots.push(now); now = null; } now ??= { scene: index, mode, from: i, to: i, text: '', seconds: 0 }; now.to = i + 1; now.text += `${now.text ? ' ' : ''}${l.text}`; now.seconds += l.seconds; });
     now.seconds += SCENE - GAP; if (shots.length && now.seconds < least) { const last = shots.at(-1); last.to = now.to; last.text += ` ${now.text}`; last.seconds += now.seconds; } else shots.push(now);

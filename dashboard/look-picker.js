@@ -18,8 +18,7 @@
   for (const e of ['mouseenter', 'focus']) $('look-tile').addEventListener(e, () => { if (!calm?.matches) again(); });
   function show() {
     const bot = picked('theme') === 'auto'; const l = find(real(picked('theme'))); if (!l) return; const s = picked('format') === 'short' ? 'short' : 'wide'; const src = clip(l, s); $('look-tile').classList.toggle('tall', s === 'short');
-    [...$('looks').children].forEach((x, i) => { x.hidden = i % 4 !== 1 && i > 0 && !x.querySelector('input').checked; }); // a few to start from, the gallery has them all
-    put('look-name', bot ? auto.name : l.name); put('look-blurb', bot ? (forNow() ? `For this script: ${forNow().why}.` : auto.blurb) : l.blurb); put('look-all', `See all ${looks().length} looks`); $('look-tile').setAttribute('aria-label', `${bot ? `${auto.name}. Right now: ` : ''}${l.name}. Open the looks`); if (small.dataset.src === src) return;
+    put('look-name', bot ? auto.name : l.name); put('look-blurb', bot ? (forNow() ? `For this script: ${forNow().why}.` : auto.blurb) : l.blurb);  $('look-tile').setAttribute('aria-label', `${bot ? `${auto.name}. Right now: ` : ''}${l.name}. Open the looks`); if (small.dataset.src === src) return;
     const first = small.dataset.src === undefined; small.dataset.src = src; small.poster = still(l, s); small.src = src; if (!first && !calm?.matches) again();
   }
   const swatch = (l) => (l.id === 'auto' ? el('span', { className: 'swatch auto', textContent: 'Auto' }) : el('span', { className: 'swatch' }, ...PARTS.map((p) => { const i = el('i'); i.style.background = (l.mine ?? {})[p] ?? l.colors[p]; return i; })));

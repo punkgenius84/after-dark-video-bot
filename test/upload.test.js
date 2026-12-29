@@ -39,6 +39,10 @@ test('the real video file arrives, byte for byte, and private is written out', a
   const v = s.db.video(s.id); assert.equal(v.status, 'uploaded'); assert.deepEqual(s.extras, [['thumbnail', 'abc123']]); assert.equal(v.error, null); assert.deepEqual(v.missing.map((m) => [m.step, m.text]), [['captions', 'YouTube said: caption quota']], 'a failed extra is reported');
   await assert.rejects(s.agent.upload(s.id), /already on YouTube/); assert.equal(g.state.sessions, 1);
 });
+test('an approval can be taken back until something is sent', async () => {
+  const g = await google(); const s = setup(g.url); assert.throws(() => s.agent.takeBack(s.id), /Only an approved video/); await s.agent.approve(s.id, YES); s.agent.takeBack(s.id); const v = s.db.video(s.id); assert.equal(v.status, 'draft'); assert.equal(v.approval, null); await assert.rejects(s.agent.upload(s.id));
+  await s.agent.approve(s.id, YES); await s.agent.upload(s.id); g.close(); assert.throws(() => s.agent.takeBack(s.id), /Only an approved video/, 'what is on YouTube stays');
+});
 test('a dropped connection carries on and never starts a second upload', async () => {
   const g = await google({ dropAfter: 2 }); const s = setup(g.url); await s.agent.approve(s.id, YES); await s.agent.upload(s.id); g.close(); assert.ok(g.state.got.equals(movie)); assert.equal(g.state.sessions, 1);
 });
