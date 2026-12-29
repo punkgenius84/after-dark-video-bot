@@ -63,9 +63,9 @@ The page **How to** in the bot has each of these step by step. The free keys and
 - **Sends Shorts to other places,** if you want: X by hand, or X, TikTok, Instagram and more through your own free Buffer account. You press Send for each one.
 - **Updates with one button,** and goes back if a new version doesn't work.
 
-- **Looks the way you like it.** 50 skins for the app itself, in ten kinds.
+- **Looks the way you like it.** 80 skins for the app itself, in 16 kinds. 30 of them look like old music players and real gear: brushed metal, wood, glowing tubes, chrome.
 
-![The same page in four of the 50 skins](https://punkgenius84.github.io/after-dark-video-bot/img/app-skins.jpg)
+![The same page in four of the 80 skins](https://punkgenius84.github.io/after-dark-video-bot/img/app-skins.jpg)
 
 [The full guide](GUIDE.md) explains all of it.
 

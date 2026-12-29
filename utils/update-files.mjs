@@ -120,7 +120,8 @@ export function goBack(root, { log = console.log, result } = {}) {
 const sha256Of = (file) => { try { return sha256(file); } catch { return ''; } };
 
 // Undo is possible while the old version is still here and nothing newer is on its way.
-export function canGoBack(root) { const s = readState(root); return s?.step === 'done' && there(at(root, `old-${s.from}`, 'app')) ? s.from : null; }
+// Not after an update by hand either: the files here are newer than the ones the saved copy belongs to, so putting it back would mix two versions.
+export function canGoBack(root) { const s = readState(root); const now = read(path.join(root, 'package.json'))?.version; return s?.step === 'done' && (!now || now === s.to) && there(at(root, `old-${s.from}`, 'app')) ? s.from : null; }
 export function askToGoBack(root) { if (!canGoBack(root)) return false; writeState(root, { ...readState(root), asked: 'undo' }); return true; }
 // The new version calls this once it has started.
 export function worked(root) { if (!there(at(root, 'trial'))) return false; drop(at(root, 'trial')); return true; }

@@ -56,7 +56,7 @@ export async function look({ current, config = releaseConfig(), fetchImpl = fetc
   if (!config.repo || !config.keys.length) throw new UserError('This copy has no download page set yet, so it can\'t look for updates.', 'no_repo');
   const base = `${config.page}/latest/download`; const options = { limit: LIMITS.json, fetchImpl, timeout: 20000 };
   const json = await get(`${base}/update.json`, options); const u = checkSigned(json, (await get(`${base}/update.json.sig`, options)).toString('latin1'), config.keys); const isNewer = newer(u.version, current);
-  return { version: u.version, date: text(u.date, 20), newer: isNewer, megabytes: Math.max(1, Math.round(u.bytes / 1e6)), page: `${config.page}/tag/v${u.version}`, news: isNewer ? u.history.filter((h) => newer(h.version, current) && !newer(h.version, u.version)).slice(0, 20).map((h) => ({ version: h.version, points: (h.points ?? []).slice(0, 40).map((p) => text(p, 400)) })) : [], nodeOk: !newer(String(u.minNode ?? '0.0.0'), process.versions.node), minNode: text(u.minNode, 12), raw: u };
+  return { version: u.version, date: text(u.date, 20), newer: isNewer, megabytes: Math.max(1, Math.round(u.bytes / 1e6)), page: `${config.page}/latest`, news: isNewer ? u.history.filter((h) => newer(h.version, current) && !newer(h.version, u.version)).slice(0, 20).map((h) => ({ version: h.version, points: (h.points ?? []).slice(0, 40).map((p) => text(p, 400)) })) : [], nodeOk: !newer(String(u.minNode ?? '0.0.0'), process.versions.node), minNode: text(u.minNode, 12), raw: u };
 }
 
 // Keys stay out of the programs that are started here.

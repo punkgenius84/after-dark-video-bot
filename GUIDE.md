@@ -103,7 +103,7 @@ It can't change a Short that was cut from a longer video, so change the long one
 
 ### The skin of the app
 
-**Setup** has 50 skins for these pages: Tech, Hacker, Science, Space, After Dark, Crypto, Retro, Garage, Outdoors and Clean, five of each. They don't change your videos.
+**Setup** has 80 skins for these pages, five of each kind. Player, Hi-Fi, Car & portable, Y2K, Worlds and Machines look like old music players and real gear. Tech, Hacker, Science, Space, After Dark, Crypto, Retro, Garage, Outdoors and Clean are flatter. They don't change your videos.
 
 ## Use your own voice
 

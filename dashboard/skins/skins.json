@@ -2,6 +2,168 @@
  "first": "tech-1",
  "categories": [
   {
+   "id": "deck",
+   "name": "Player",
+   "about": "Slim music players: one bright display, brushed metal and round keys.",
+   "skins": [
+    {
+     "id": "deck-1",
+     "name": "Night Deck"
+    },
+    {
+     "id": "deck-2",
+     "name": "Silver Deck"
+    },
+    {
+     "id": "deck-3",
+     "name": "After Dark"
+    },
+    {
+     "id": "deck-4",
+     "name": "Plasma Core"
+    },
+    {
+     "id": "deck-5",
+     "name": "Blackout"
+    }
+   ]
+  },
+  {
+   "id": "hifi",
+   "name": "Hi-Fi",
+   "about": "Real stereo gear: wood, needles that swing, and glowing tubes.",
+   "skins": [
+    {
+     "id": "hifi-1",
+     "name": "Walnut Receiver"
+    },
+    {
+     "id": "hifi-2",
+     "name": "Tube Amp"
+    },
+    {
+     "id": "hifi-3",
+     "name": "Champagne Tuner"
+    },
+    {
+     "id": "hifi-4",
+     "name": "Black Rack"
+    },
+    {
+     "id": "hifi-5",
+     "name": "Reel to Reel"
+    }
+   ]
+  },
+  {
+   "id": "drive",
+   "name": "Car & portable",
+   "about": "Dashboards and boomboxes.",
+   "skins": [
+    {
+     "id": "drive-1",
+     "name": "Night Drive"
+    },
+    {
+     "id": "drive-2",
+     "name": "Boombox"
+    },
+    {
+     "id": "drive-3",
+     "name": "Sport Cassette"
+    },
+    {
+     "id": "drive-4",
+     "name": "Pocket Disc"
+    },
+    {
+     "id": "drive-5",
+     "name": "Carbon Dash"
+    }
+   ]
+  },
+  {
+   "id": "gel",
+   "name": "Y2K",
+   "about": "Shiny plastic and liquid metal from the year 2000.",
+   "skins": [
+    {
+     "id": "gel-1",
+     "name": "Liquid Chrome"
+    },
+    {
+     "id": "gel-2",
+     "name": "Candy Gel"
+    },
+    {
+     "id": "gel-3",
+     "name": "Grape Plastic"
+    },
+    {
+     "id": "gel-4",
+     "name": "Cyber Lime"
+    },
+    {
+     "id": "gel-5",
+     "name": "Frost"
+    }
+   ]
+  },
+  {
+   "id": "myth",
+   "name": "Worlds",
+   "about": "Players from places that never were.",
+   "skins": [
+    {
+     "id": "myth-1",
+     "name": "Brass Engine"
+    },
+    {
+     "id": "myth-2",
+     "name": "The Hive"
+    },
+    {
+     "id": "myth-3",
+     "name": "Dragon Scale"
+    },
+    {
+     "id": "myth-4",
+     "name": "Lost Temple"
+    },
+    {
+     "id": "myth-5",
+     "name": "Deep Porthole"
+    }
+   ]
+  },
+  {
+   "id": "gear",
+   "name": "Machines",
+   "about": "Tough equipment with switches and gauges.",
+   "skins": [
+    {
+     "id": "gear-1",
+     "name": "Field Radio"
+    },
+    {
+     "id": "gear-2",
+     "name": "Arcade Cabinet"
+    },
+    {
+     "id": "gear-3",
+     "name": "Cockpit"
+    },
+    {
+     "id": "gear-4",
+     "name": "Studio Console"
+    },
+    {
+     "id": "gear-5",
+     "name": "Rusty Bunker"
+    }
+   ]
+  },
+  {
    "id": "tech",
    "name": "Tech",
    "about": "Control room panels",

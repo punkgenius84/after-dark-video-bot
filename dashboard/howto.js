@@ -112,7 +112,7 @@
       'Press **Start with these choices every time** under **More options** to keep it.'] },
     { id: 'skin', title: 'Give the app another skin', steps: [
       'Open [Setup](#setup/skin) and go to **Skin of this app**.',
-      'Pick a kind, like Tech or Garage, then one of its five skins. The page changes right away.'],
+      'Pick a kind, like Player or Hi-Fi, then one of its five skins. The page changes right away.', 'The skins from Player to Machines have a small display at the top. It fills up while a video is being made, and moves with the sound when you play one.'],
     more: 'It changes only these pages. How your videos look is picked on Make.' },
     { id: 'keys', title: 'Get the free keys and connect YouTube', steps: [
       'Gemini writes scripts for you. In [Setup](#setup/writer), press **Open Google\'s key page**, make a key, paste it and press **Test and save**.',

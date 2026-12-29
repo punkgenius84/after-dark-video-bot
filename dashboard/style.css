@@ -34,7 +34,7 @@ nav a:hover { color: var(--silver); } nav a[aria-current] { color: var(--on); bo
 nav b { font: 700 12px/18px var(--text); min-width: 18px; padding: 0 5px; text-align: center; border-radius: 9px; background: var(--edge); color: var(--silver); } nav b:empty { display: none; }
 .tally { display: flex; align-items: center; gap: 9px; margin-left: auto; color: var(--steel); text-decoration: none; font-size: 14px; }
 .tally span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tally i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--good); }
+.tally .levels { display: none; } .tally i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--good); }
 .tally.busy { color: var(--silver); } .tally.busy i { background: var(--signal); animation: breathe 2s steps(12) infinite; } .tally.ask i { background: var(--gold); } .tally.off { color: var(--bad); } .tally.off i { background: var(--bad); }
 @keyframes breathe { 50% { opacity: .35; } }
 .alert { padding: 11px 24px; background: color-mix(in srgb, var(--bad) 20%, var(--rack)); color: var(--silver); }

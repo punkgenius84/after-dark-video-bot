@@ -1,5 +1,12 @@
 # What changed
 
+## 2.8.1
+- **30 new skins for the app,** in the style of the old music players: brushed metal, wood, glowing tubes, chrome, gauges and gears. Some are realistic, some are fun. Setup, "Skin of this app", kinds Player to Machines. That makes 80.
+- **A small display at the top of the new skins.** It fills up while a video is being made, and moves with the sound when you play one.
+- **"Go back to version" is only there when it's right.** After an update by hand it could offer an older version, and going back would have mixed two versions. Now it's gone then.
+- **"Update by hand" says whose folder it means:** your bot's own folder on this PC.
+- **The link to the download page** always opens the newest version.
+
 ## 2.8
 - **Reaction videos.** A new tab on Make. Pick a video, and it plays while your camera records you. Stop it whenever you want to talk, and the finished video stops there too. The bot puts the two together.
 - **You pick your spot, so you don't cover what matters.** Drag yourself anywhere, stand next to the video or under it, fill the picture, or go away. You can move at any moment of the video, as often as you like.

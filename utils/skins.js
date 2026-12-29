@@ -14,7 +14,7 @@ export function dressed(html, id = loadSettings().skin) { const skin = realSkin(
 
 export function skinFiles() {
   const r = express.Router(); const send = (where, name, ok, res) => { const file = path.join(dir(), where, name); if (!ok.test(name) || !fs.existsSync(file)) throw new UserError('No such file.', 'not_found'); res.set('Cache-Control', 'no-cache'); res.sendFile(file); };
-  r.get('/art/:name', (req, res) => send('art', req.params.name, /^[a-z0-9-]+\.svg$/, res)); r.get('/fonts/:name', (req, res) => send('fonts', req.params.name, /^[A-Za-z0-9-]+\.(?:woff2|otf)$/, res)); r.get('/all.css', (req, res) => send('', 'all.css', /^all\.css$/, res)); return r;
+  r.get('/art/:name', (req, res) => send('art', req.params.name, /^[a-z0-9-]+\.(?:svg|webp)$/, res)); r.get('/fonts/:name', (req, res) => send('fonts', req.params.name, /^[A-Za-z0-9-]+\.(?:woff2|otf)$/, res)); r.get('/all.css', (req, res) => send('', 'all.css', /^all\.css$/, res)); return r;
 }
 export function skinApi() {
   const r = express.Router(); r.get('/', (req, res) => { res.json({ skin: realSkin(loadSettings().skin), first, categories }); });

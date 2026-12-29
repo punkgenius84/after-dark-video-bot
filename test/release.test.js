@@ -46,7 +46,7 @@ test('no list can name one of your files or a place outside the folder', () => {
 });
 
 test('look: a signed version, with the news of every version you skipped', async () => {
-  const seen = []; const u = await look({ current: '1.0.0', config, fetchImpl: github(release(), seen) }); assert.equal(u.newer, true); assert.deepEqual(u.news.map((x) => x.version), ['1.1.0', '1.0.5']); assert.equal(u.page, 'https://github.com/someone/bot/releases/tag/v1.1.0'); assert.ok(seen[0].endsWith('/releases/latest/download/update.json'));
+  const seen = []; const u = await look({ current: '1.0.0', config, fetchImpl: github(release(), seen) }); assert.equal(u.newer, true); assert.deepEqual(u.news.map((x) => x.version), ['1.1.0', '1.0.5']); assert.equal(u.page, 'https://github.com/someone/bot/releases/latest'); assert.ok(seen[0].endsWith('/releases/latest/download/update.json'));
   assert.equal((await look({ current: '1.1.0', config, fetchImpl: github(release()) })).newer, false); await assert.rejects(look({ current: '1.0.0', config: { ...config, repo: '' } }), /no download page/);
 });
 
@@ -66,6 +66,11 @@ test('an update replaces the program and nothing of yours', async () => {
 test('undo puts the old version back exactly, and your newer files stay', async () => {
   const root = install(); const before = picture(root); await get(root, release()); start(root, quiet); assert.ok(worked(root)); write(root, { 'my-scripts/later.md': 'written after', 'data/agent.db': 'more videos' });
   assert.ok(askToGoBack(root)); assert.equal(start(root, quiet), true); assert.deepEqual(picture(root), { ...before, 'my-scripts/later.md': 'written after', 'data/agent.db': 'more videos' }); assert.equal(readResult(root).what, 'undone'); assert.equal(canGoBack(root), null); assert.equal(start(root, quiet), false);
+});
+
+test('after an update by hand, the older copy is not offered any more', async () => {
+  const root = install(); await get(root, release()); start(root, quiet); assert.ok(worked(root)); const p = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); assert.equal(canGoBack(root), '1.0.0');
+  write(root, { 'package.json': JSON.stringify({ ...p, version: '1.2.0' }), 'utils/a.js': 'a3' }); const now = picture(root); assert.equal(canGoBack(root), null); assert.equal(askToGoBack(root), false); assert.equal(start(root, quiet), false); assert.deepEqual(picture(root), now);
 });
 
 test('files you changed: examples stay, program files are kept as a copy', async () => {
