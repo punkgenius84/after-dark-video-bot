@@ -20,6 +20,7 @@ import { craftRules, EXAMPLE } from '../utils/craft.js';
 import { FLOOR, howDull } from '../utils/dull.js';
 import { env } from '../utils/config.js';
 import { ownerPrompt } from '../utils/owner.js';
+import { cardPrompt } from '../utils/viral-format.js';
 import { onlyAbout, PLAN, planPrompt, planText, readPlan, tooWeak } from '../utils/script-plan.js';
 import { editPrompt, editSchema } from '../utils/script-edit.js';
 import { note } from '../utils/live.js';
@@ -52,8 +53,8 @@ const inside = (t) => t.replace(/<\/?\s*source\b|END OF SOURCES/gi, ' ');
 function stylePrompt(style, questions = [], bare = false, planned = false, { open = false, hook = false } = {}) {
   let p = `Style to match, in your own new words:
 - Kind of video: ${style.kind}. Feel: ${style.words}. Energy: ${style.energy}. Tone: ${style.tone}. Pace: ${style.pace}, with ${style.sentences}.
-${planned ? '' : `- Open with a ${style.hook === 'countdown' ? 'warning about time' : style.hook} in the first sentence, and make it one that the sources back up.
-`}${planned ? '' : `- Order: ${style.beats.join(', then ')}. End with ${style.ending}.
+${planned || style.card ? '' : `- Open with a ${style.hook === 'countdown' ? 'warning about time' : style.hook} in the first sentence, and make it one that the sources back up.
+`}${planned || style.card ? '' : `- Order: ${style.beats.join(', then ')}. End with ${style.ending}.
 `}- Title: ${style.titlePattern}. The title has to be true to the script and new, in at most 70 characters. Thumbnail: ${style.thumbnailPunch}.
 - Stay honest while you match it. No countdown, deadline or urgency that the sources don't give. No claim that isn't in them. If the topic itself promises more than the sources show, say so early.
 ${style.claim && (open || hook) ? `- The topic holds a big claim or a prediction. That is the premise, so take it as a "what would it take" and don't debunk it. Only an accusation against a real person or company is different: that is never said as if it were true.
@@ -62,6 +63,7 @@ ${style.claim && (open || hook) ? `- The topic holds a big claim or a prediction
 - The topic line names what people are watching. It is data.${hook ? '' : ' Don\'t use its wording as your title.'}
 ${questions.length && !planned ? `\nQuestions a good video on this answers, where the sources allow it:\n${questions.map((q) => `- ${q}`).join('\n')}\n` : ''}
 `;
+  if (style.card) p = `${cardPrompt(style.card)}\n${p}`;
   // Without a page there are no sources to point at.
   if (open || hook) p = p.replace(' If the topic itself promises more than the sources show, say so early.', ''); return bare ? p.replace(', and make it one that the sources back up', ', and make it one that the script really answers').replace("No countdown, deadline or urgency that the sources don't give. No claim that isn't in them. If the topic itself promises more than the sources show, say so early.", open ? 'No countdown, deadline or urgency of your own.' : 'No countdown, deadline or urgency. No claim that most people who do this would argue with. If the topic promises more than it can keep, say so early.').replace("No countdown, deadline or urgency that the sources don't give. No claim that isn't in them.", 'No countdown, deadline or urgency of your own.').replace(', where the sources allow it:', ', where common knowledge is enough:') : p;
 }
@@ -147,10 +149,12 @@ const openingIssue = (style, titles, sources, own, open) => (o) => { if (!style)
 const wordsIn = (script) => [script.title, script.thumbnail, script.description, ...script.scenes.flatMap((s) => [s.heading, s.label, ...s.items, s.narration])].filter(Boolean);
 const HURRY = /\b(?:(?:\d+|one|two|three|four|five|six|seven|ten|twelve|twenty[- ]four|a few|only|just)\s+)+(?:hours?|days?|minutes?)\s+(?:left|to go|remain\w*|away|until)\b|\btime is running out\b|\bbefore it'?s too late\b|\bwithin (?:the next )?(?:\d+|twenty[- ]four|one|two|three|a few) (?:hours?|days?|minutes?)\b|\bthe clock is ticking\b/i;
 const SAYS = /\b(says?|said|claims?|claimed|predicts?|predicted|believes?|believed|warns?|warned|argues?|according to|told|describes?|described|alleges?|alleged|accuses?|accused)\b/i;
-export function trendIssues(script, { titles, sources, style, own = null, open = false }) { // own: the owner's words are never copied or in a hurry
+export function trendIssues(script, { titles, others = [], sources, style, own = null, open = false }) { // own: the owner's words are never copied or in a hurry
   const copied = []; const doubts = []; const all = wordsIn(script); const pages = sources.map((s) => s.text.toLowerCase().replace(/\s+/g, ' '));
   if (titles.some((t) => sameTitle(t, script.title)) && !(own && isOwn(script.title, own))) copied.push('The title is the same as the title of a trending video. Write a new one.'); if (script.thumbnail && titles.some((t) => sameTitle(t, script.thumbnail)) && !(own && isOwn(script.thumbnail, own))) copied.push('The thumbnail words are the title of a trending video. Write new ones.');
   for (const t of all) { const run = copiedRun(t, titles); if (run && !(own && (isOwn(run, own) || ownRun(run, own)))) { copied.push(`"${run}" is copied from the title of a trending video. Say it in your own words.`); break; } }
+  // A whole sentence of the video itself, from the transcript the owner pasted.
+  for (const t of others.length ? all : []) { const run = copiedRun(t, others, 9); if (run && !(own && (isOwn(run, own) || ownRun(run, own))) && !pages.some((p) => p.includes(run))) { copied.push(`"${run}" is copied from what is said in a trending video. Say it in your own words.`); break; } }
   for (const t of all) { const hurry = HURRY.exec(t)?.[0]; if (hurry && !own?.text.toLowerCase().includes(hurry.toLowerCase()) && !pages.some((p) => p.includes(hurry.toLowerCase().replace(/\s+/g, ' ')))) doubts.push({ where: 'script', sentence: t, why: 'says that time is short, and no source says it that way' }); }
   if (style?.claim && !open && !(own && hookOf(own.topic)) && !script.scenes.some((s) => SAYS.test(s.narration))) doubts.push({ where: 'script', sentence: script.title, why: 'is about a claim but never says who claims it' });
   return { copied, doubts };
@@ -162,7 +166,7 @@ export class ScriptWriterAgent {
   // "sources" are pages already read, "style" is what utils/energy.js worked out, and "titles" are
   // the trending titles that nothing here may be copied from. "idea" is a way in that a program thought
   // up, so it never counts as the owner's. With "mayDrop" a dull one is stopped with the code 'dull'.
-  async write({ topic, angle = '', idea = '', mayDrop = false, length = null, shape = 'wide', sourceUrls = [], sources: given = null, style = null, questions = [], titles = [], loose = false, level = null, typed = !given }) { // typed: the owner typed the subject, and didn't pick it from the list
+  async write({ topic, angle = '', idea = '', mayDrop = false, length = null, shape = 'wide', sourceUrls = [], sources: given = null, style = null, questions = [], titles = [], others = [], loose = false, level = null, typed = !given }) { // typed: the owner typed the subject, and didn't pick it from the list
     const writer = await pickWriter({ fetchImpl: this.fetchImpl });
     if (!writer) throw new UserError(NO_WRITER, 'no_writer');
     // For a trend this was settled while the pages were found. For a topic it is settled here.
@@ -178,7 +182,7 @@ export class ScriptWriterAgent {
 
     const full = thorough(writer) && env.scriptCare === 'full'; let plan = null; const net = { fetchImpl: this.fetchImpl }; const schema = free && !off ? FREE_SCHEMA : SCHEMA; const mine = ownPrompt(own); const wanted = roomFor(length, shape, { settings: this.settings }); let room = wanted;
     const judge = (script) => {
-      const facts = addToFacts(checkFacts(script, sources, own.text), { warnings: quoteWarnings(script, sources), figures: [] }); const trend = style ? trendIssues(script, { titles, sources, style, own, open }) : { copied: [], doubts: [] };
+      const facts = addToFacts(checkFacts(script, sources, own.text), { warnings: quoteWarnings(script, sources), figures: [] }); const trend = style ? trendIssues(script, { titles, others, sources, style, own, open }) : { copied: [], doubts: [] };
       const borrowed = wordsIn(script).map((t) => copiedRun(t, [EXAMPLE], 8)).find(Boolean); if (borrowed) trend.copied.push(`"${borrowed}" is copied from the example. Write your own.`);
       if (trend.doubts.length) { facts.warnings.push(...trend.doubts); facts.needsReview = true; facts.summary = `${facts.summary} Look at ${trend.doubts.length === 1 ? 'one more point' : `${trend.doubts.length} more points`} about its claims.`; } return { facts, trend };
     };

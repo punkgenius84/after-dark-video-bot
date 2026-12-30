@@ -28,25 +28,26 @@ const HOUR = 3600000; const DAY = 24 * HOUR;
 export const MAX_TOPICS = 8; export const SEARCHES = 100; const UNITS = 10000;
 export const FRESH = 3 * HOUR; const WINDOW = 7 * DAY; const KEEP = 7 * DAY; const FLOOR = 2000; const ROWS = 20; const NAMED = 12; const LONG = 4; const PATIENCE = 110000; const MODEL_WAIT = 28000; // for one question, and for one model before the next is tried
 // Not topics, so they start with a colon: Google's list of top searches, and what your own channel says it is about.
-const GOOGLE = ':google'; const CHANNEL = ':channel'; const DRAFTED = ':drafted';
+export const GOOGLE = ':google'; const CHANNEL = ':channel'; const DRAFTED = ':drafted';
 
 const ready = new WeakSet();
 function open(db) {
   if (!ready.has(db)) { db.db.exec('CREATE TABLE IF NOT EXISTS trend_looks (topic TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS trend_names (video TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS trend_calls (day TEXT PRIMARY KEY, searches INTEGER NOT NULL DEFAULT 0, units INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS trend_now (one INTEGER PRIMARY KEY CHECK (one = 1), stage TEXT NOT NULL, pending INTEGER NOT NULL DEFAULT 0, pid INTEGER NOT NULL, at INTEGER NOT NULL);'); ready.add(db); }
   return db.db;
 }
-export function forgetOld(db, now = Date.now()) { const d = open(db); for (const t of ['trend_looks', 'trend_names']) d.prepare(`DELETE FROM ${t} WHERE at < ?`).run(now - KEEP); d.prepare('DELETE FROM trend_calls WHERE day < ?').run(quotaDay(now - 7 * DAY));
+export const TRANSCRIPT = ':transcript:'; // one that the owner pasted, for one video
+export function forgetOld(db, now = Date.now()) { const d = open(db); d.prepare(`DELETE FROM trend_looks WHERE topic LIKE '${TRANSCRIPT}%' AND at < ?`).run(now - DAY); for (const t of ['trend_looks', 'trend_names']) d.prepare(`DELETE FROM ${t} WHERE at < ?`).run(now - KEEP); d.prepare('DELETE FROM trend_calls WHERE day < ?').run(quotaDay(now - 7 * DAY));
   // A draft remembers which video its row came from, so the list can say it was made. That goes too.
   d.prepare("UPDATE videos SET details = json_remove(details, '$.trend.key', '$.plan.trend.key') WHERE created_at < ? AND coalesce(json_extract(details, '$.trend.key'), json_extract(details, '$.plan.trend.key')) IS NOT NULL").run(new Date(now - KEEP).toISOString()); }
-const keepLook = (db, topic, at, data) => { open(db).prepare('INSERT OR REPLACE INTO trend_looks VALUES (?, ?, ?)').run(topic, at, JSON.stringify(data)); };
-const looks = (db) => new Map(open(db).prepare('SELECT * FROM trend_looks').all().map((r) => [r.topic, { at: r.at, data: JSON.parse(r.data) }]));
+export const keepLook = (db, topic, at, data) => { open(db).prepare('INSERT OR REPLACE INTO trend_looks VALUES (?, ?, ?)').run(topic, at, JSON.stringify(data)); };
+export const looks = (db) => new Map(open(db).prepare('SELECT * FROM trend_looks').all().map((r) => [r.topic, { at: r.at, data: JSON.parse(r.data) }]));
 
 // What is going on right now, kept in the file because a look can run in the page's program or in
 // a job of its own. A program that stopped halfway leaves a line behind, and that one doesn't count.
 export function working(db) { const row = open(db).prepare('SELECT * FROM trend_now').get(); return row && alive(row.pid) && Date.now() - row.at < 6 * 60000 ? { stage: row.stage, pending: row.pending } : null; }
-function start(db) { const d = open(db); if (!working(db)) d.exec('DELETE FROM trend_now'); return d.prepare('INSERT OR IGNORE INTO trend_now VALUES (1, ?, 0, ?, ?)').run('asking', process.pid, Date.now()).changes === 1; }
-const nowAt = (db, stage, pending = 0) => open(db).prepare('UPDATE trend_now SET stage = ?, pending = ?, at = ?').run(stage, pending, Date.now());
-const finished = (db) => open(db).exec('DELETE FROM trend_now');
+export function start(db) { const d = open(db); if (!working(db)) d.exec('DELETE FROM trend_now'); return d.prepare('INSERT OR IGNORE INTO trend_now VALUES (1, ?, 0, ?, ?)').run('asking', process.pid, Date.now()).changes === 1; }
+export const nowAt = (db, stage, pending = 0) => open(db).prepare('UPDATE trend_now SET stage = ?, pending = ?, at = ?').run(stage, pending, Date.now());
+export const finished = (db) => open(db).exec('DELETE FROM trend_now');
 export const draftedAt = (db) => looks(db).get(DRAFTED)?.at ?? null; export const markDrafted = (db, now = Date.now()) => keepLook(db, DRAFTED, now, 1);
 
 /* the daily count. YouTube starts over at midnight in California. */
@@ -54,15 +55,15 @@ const california = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Ang
 export const quotaDay = (now) => california.format(now);
 export function resetsAt(now) { let t = Math.floor(now / HOUR) * HOUR; const today = quotaDay(now); do t += HOUR; while (quotaDay(t) === today); return t; }
 export function searchesLeft(db, now = Date.now()) { return Math.max(0, SEARCHES - (open(db).prepare('SELECT searches FROM trend_calls WHERE day = ?').get(quotaDay(now))?.searches ?? 0)); }
-const usedUp = (now) => new UserError(`Today's YouTube searches are used up. They start over at ${new Date(resetsAt(now)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. What was found before stays here until then.`, 'trends_quota');
+export const usedUp = (now) => new UserError(`Today's YouTube searches are used up. They start over at ${new Date(resetsAt(now)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. What was found before stays here until then.`, 'trends_quota');
 // Counted before the call, so a crash or an error can't make the count too low.
-function count(db, kind, now) {
+export function count(db, kind, now) {
   const day = quotaDay(now); open(db).prepare('INSERT OR IGNORE INTO trend_calls (day) VALUES (?)').run(day);
   if (open(db).prepare(`UPDATE trend_calls SET ${kind} = ${kind} + 1 WHERE day = ? AND ${kind} < ?`).run(day, kind === 'searches' ? SEARCHES : UNITS).changes !== 1) throw usedUp(now);
 }
 
 /* what went wrong, in words with a next step */
-function explain(error, db, now) {
+export function explain(error, db, now) {
   if (error instanceof UserError) return error; const body = error.response?.data; const google = typeof body?.error === 'object' ? body.error : null; const why = google?.errors?.[0]?.reason ?? ''; const status = error.response?.status ?? error.status;
   if (body?.error === 'invalid_grant' || /invalid_grant/.test(error.message) || status === 401) return new UserError('Your YouTube sign-in has run out. Open Setup and press Sign in to YouTube again.', 'not_signed_in');
   if (['quotaExceeded', 'dailyLimitExceeded'].includes(why)) { open(db).prepare('UPDATE trend_calls SET searches = ? WHERE day = ?').run(SEARCHES, quotaDay(now)); return usedUp(now); } // another program may share the project
@@ -78,25 +79,30 @@ function explain(error, db, now) {
 const number = (v) => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const seconds = (iso) => { const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso ?? ''); return m && m.slice(1).some(Boolean) ? (m[1] ?? 0) * 86400 + (m[2] ?? 0) * 3600 + (m[3] ?? 0) * 60 + Number(m[4] ?? 0) : null; };
 const batches = (list) => Array.from({ length: Math.ceil(list.length / 50) }, (_, i) => list.slice(i * 50, i * 50 + 50));
-const ONCE = { retry: false, timeout: 20000 }; // a silent second try would use quota nobody counted
-const plain = (s, max) => String(s ?? '').replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+export const ONCE = { retry: false, timeout: 20000 }; // a silent second try would use quota nobody counted
+export const plain = (s, max) => String(s ?? '').replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 const picture = (url) => { try { const u = new URL(url); return u.protocol === 'https:' && u.host === 'i.ytimg.com' ? u.href : null; } catch { return null; } };
 
-async function readVideos(youtube, db, now, ids) {
+// "any" keeps videos of any age, for YouTube's own charts. Videos made for kids are always left out:
+// they may not be looked at the same way, and this bot doesn't make any.
+export async function readVideos(youtube, db, now, ids, { any = false } = {}) {
   const items = []; const subscribers = new Map();
   // "fields" leaves out descriptions and tags, so they never reach this PC. Of the picture only the address comes along.
-  for (const id of batches(ids)) { count(db, 'units', now); const { data } = await youtube.videos.list({ part: ['snippet', 'statistics', 'contentDetails', 'liveStreamingDetails'], id, fields: 'items(id,snippet(title,channelId,channelTitle,publishedAt,liveBroadcastContent,defaultLanguage,defaultAudioLanguage,thumbnails/medium/url),statistics/viewCount,contentDetails/duration,liveStreamingDetails(scheduledStartTime,actualStartTime))' }, ONCE); items.push(...(data.items ?? [])); }
-  const good = items.filter((v) => { const at = Date.parse(v.snippet?.publishedAt); const live = v.liveStreamingDetails || !['none', undefined].includes(v.snippet?.liveBroadcastContent); return /^[\w-]{11}$/.test(v.id) && !live && at <= now && at > now - WINDOW - DAY && number(v.statistics?.viewCount) >= FLOOR; });
+  for (const id of batches(ids)) { count(db, 'units', now); const { data } = await youtube.videos.list({ part: ['snippet', 'statistics', 'contentDetails', 'liveStreamingDetails', 'status'], id, fields: 'items(id,status/madeForKids,snippet(title,categoryId,channelId,channelTitle,publishedAt,liveBroadcastContent,defaultLanguage,defaultAudioLanguage,thumbnails/medium/url),statistics/viewCount,contentDetails/duration,liveStreamingDetails(scheduledStartTime,actualStartTime))' }, ONCE); items.push(...(data.items ?? [])); }
+  const good = items.filter((v) => { const at = Date.parse(v.snippet?.publishedAt); const live = v.liveStreamingDetails || !['none', undefined].includes(v.snippet?.liveBroadcastContent); return /^[\w-]{11}$/.test(v.id) && !live && v.status?.madeForKids !== true && at <= now && (any || at > now - WINDOW - DAY) && number(v.statistics?.viewCount) >= FLOOR; });
   for (const id of batches([...new Set(good.map((v) => v.snippet.channelId).filter(Boolean))])) { count(db, 'units', now); const { data } = await youtube.channels.list({ part: ['statistics'], id, fields: 'items(id,statistics(subscriberCount,hiddenSubscriberCount))' }, ONCE); for (const c of data.items ?? []) subscribers.set(c.id, c.statistics?.hiddenSubscriberCount ? null : number(c.statistics?.subscriberCount)); }
-  return new Map(good.map((v) => [v.id, { id: v.id, title: plain(v.snippet.title, 200), channel: plain(v.snippet.channelTitle, 100), posted: Date.parse(v.snippet.publishedAt), views: number(v.statistics.viewCount), subscribers: subscribers.get(v.snippet.channelId) ?? null, seconds: seconds(v.contentDetails?.duration), thumb: picture(v.snippet.thumbnails?.medium?.url), audio: v.snippet.defaultAudioLanguage ?? null, text: v.snippet.defaultLanguage ?? null }]));
+  return new Map(good.map((v) => [v.id, { id: v.id, title: plain(v.snippet.title, 200), channel: plain(v.snippet.channelTitle, 100), posted: Date.parse(v.snippet.publishedAt), views: number(v.statistics.viewCount), subscribers: subscribers.get(v.snippet.channelId) ?? null, seconds: seconds(v.contentDetails?.duration), thumb: picture(v.snippet.thumbnails?.medium?.url), audio: v.snippet.defaultAudioLanguage ?? null, text: v.snippet.defaultLanguage ?? null, ...(v.snippet.categoryId ? { category: String(v.snippet.categoryId) } : {}) }]));
 }
 
 // Google's own feed of top searches. Its help page offers it as an export and asks for the
-// source to be named. Only the search and its size are kept, not the news stories beside it.
-async function readGoogle(region, fetchImpl) {
+// source to be named. With each search come its size, when it started, and up to three news pages that say
+// what it's about: their title, their paper and their address. Those go after 7 days, like everything here.
+const newsAt = (url) => { try { const u = new URL(url); return u.protocol === 'https:' ? u.href : null; } catch { return null; } };
+const newsIn = (item) => [...item.matchAll(/<ht:news_item>([\s\S]*?)<\/ht:news_item>/g)].slice(0, 3).map(([, n]) => { const of = (tag, max) => plain(htmlToText(new RegExp(`<ht:news_item_${tag}>([\\s\\S]*?)</ht:news_item_${tag}>`).exec(n)?.[1] ?? ''), max); return { title: of('title', 200), paper: of('source', 80), url: newsAt(of('url', 1000)) }; }).filter((n) => n.title);
+export async function readGoogle(region, fetchImpl) {
   const r = await fetchImpl(`https://trends.google.com/trending/rss?geo=${encodeURIComponent(region)}`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(`Google Trends answered ${r.status}`); const xml = (await r.text()).slice(0, 2_000_000);
-  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 50).map(([, item]) => ({ term: plain(htmlToText(/<title>([\s\S]*?)<\/title>/.exec(item)?.[1] ?? ''), 100), size: /<ht:approx_traffic>\s*([\d,]+\+?)\s*</.exec(item)?.[1] ?? null })).filter((t) => t.term);
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 50).map(([, item]) => ({ term: plain(htmlToText(/<title>([\s\S]*?)<\/title>/.exec(item)?.[1] ?? ''), 100), size: /<ht:approx_traffic>\s*([\d,.]+[KM]?\+?)\s*</.exec(item)?.[1] ?? null, since: Date.parse(/<pubDate>([^<]*)</.exec(item)?.[1] ?? '') || null, news: newsIn(item) })).filter((t) => t.term);
 }
 
 // Newest day first, then by views: both are YouTube's own numbers. With YouTube's approval, by pace and by how far a video outgrew its channel.
@@ -138,7 +144,7 @@ function notNamed(db, error) {
   log.info('Some subjects on Trends go by a video\'s title for now. The next look tries to name them again.', why === 'odd' ? error : { answer: error.message }); return said; // the exact answer goes in the log file only
 }
 // Gives back { done } as soon as the question is on its way, or null when there is nothing to ask. "done" never fails: it says what the page should say, or null.
-async function nameThem(db, rows, { now, fetchImpl, pick, language, about = '', patience = PATIENCE }) {
+export async function nameThem(db, rows, { now, fetchImpl, pick, language, about = '', patience = PATIENCE }) {
   unnamed.delete(db); const left = rows.filter((r) => r.by === 'title'); if (!left.length) return null; let writer;
   try { writer = await pick({ fetchImpl }); } catch (error) { return { done: Promise.resolve(notNamed(db, error)) }; } if (!writer) return null;
   let waiting = left.length; nowAt(db, 'naming', waiting); const times = forgotten.get(db); const each = Math.max(1, Math.floor(Math.min(MODEL_WAIT, patience / 3)));
@@ -167,7 +173,7 @@ export const forgetNames = (db) => { forgotten.set(db, (forgotten.get(db) ?? 0) 
 function wider(topic) { const said = topic.normalize('NFKC').split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').replace(/[\u2019']s$/iu, '')); const names = []; let run = []; said.forEach((w, i) => { if (i && /^\p{Lu}/u.test(w) && wordsOf(w).size) run.push(w); else { if (run.length) names.push(run.join(' ')); run = []; } }); if (run.length) names.push(run.join(' ')); const caps = said.filter((w) => /^\p{Lu}/u.test(w)).length; const words = said.filter((w) => wordsOf(w).size); return [...new Set([...(caps < said.length * 0.7 ? names : []), words.slice(0, 2).join(' ')])].filter((t) => t && wordsOf(t).size < LONG).slice(0, 3); }
 
 /* the list */
-function already(db) {
+export function already(db) {
   const made = db.videos().filter((v) => v.status !== 'failed').map((v) => ({ words: wordsOf(v.title), title: v.title, at: v.created_at, key: v.details?.trend?.key ?? v.details?.plan?.trend?.key })); const waiting = db.topics().filter((t) => t.status === 'waiting').map((t) => ({ words: wordsOf(t.topic), title: t.topic, at: null }));
   // The words of the topic itself are on every row, so they say nothing about which one was made.
   const close = (a, b, own) => { const [x, y] = [a, b].map((s) => new Set([...s].filter((w) => !own.has(w)))); return x.size && y.size ? (Math.min(x.size, y.size) > 1 || x.size === y.size) && alike(x, y, 0.6) : !x.size && !y.size && alike(a, b, 0.6); };
@@ -177,15 +183,19 @@ export const cleanTopics = (list) => { const seen = new Map(); for (const t of A
 
 function listed({ db, now, settings }) {
   forgetOld(db, now); const topics = cleanTopics(settings.trendTopics); const ratios = settings.trendRatios === true; const had = looks(db); const seen = new Set(); const videos = []; let foreign = 0;
-  const names = new Map(open(db).prepare('SELECT video, data FROM trend_names').all().map((r) => [r.video, JSON.parse(r.data)]).filter(([, n]) => n.v === 2)); // names from 2.4 had no takes or style, so they are asked for again. Ones from before 2.7 have no "fits", and that counts as not known
+  const names = namesIn(db);
   for (const topic of topics) for (const v of had.get(topic)?.data ?? []) if (!seen.has(v.id)) { seen.add(v.id); if (isForeign(v, settings.language)) foreign += 1; else videos.push({ ...v, topic, at: had.get(topic).at }); }
   const called = new Map(topics.map((t) => [t, topicName(t, videos.filter((v) => v.topic === t).map((v) => v.title))])); const before = already(db); const mine = settings.trendLook === 'mine' && settings.theme !== AUTO; const recent = recentLooks(db.videos());
-  const rows = group(videos, { ratios }).slice(0, ROWS).map((g) => {
-    const examples = g.videos.slice(0, 3); const name = g.videos.map((v) => names.get(v.id)).find(Boolean); const rules = plainName({ topic: g.topic, called: called.get(g.topic), examples }); const { style, length, takes, claim, search, questions } = name ?? rules;
-    const row = { key: examples[0].id, topic: g.topic, subject: name?.subject ?? rules.subject, by: name?.subject ? 'ai' : 'title', takes, style, fits: name?.fits ?? null, pull: name?.pull ?? null, off: isOff(name), look: mine ? settings.theme : pickLook({ title: name?.subject ?? rules.subject, topic: g.topic, style, recent, settings }).id, length, why: whyHot(examples[0], { ratios }), count: g.videos.length, examples: examples.map(({ topic: _, at, audio, text, ...v }) => ({ thumb: null, ...v })) };
-    return { ...row, made: before(row), more: { called: called.get(g.topic), claim, search, questions, ids: g.videos.map((v) => v.id), titles: g.videos.map((v) => v.title) } };
-  });
+  const rows = group(videos, { ratios }).slice(0, ROWS).map((g) => rowOf(g, { names, called: called.get(g.topic), mine, recent, settings, before, ratios }));
   return { rows, had, topics, ratios, foreign };
+}
+// The names the AI writer gave, by video.
+export const namesIn = (db) => new Map(open(db).prepare('SELECT video, data FROM trend_names').all().map((r) => [r.video, JSON.parse(r.data)]).filter(([, n]) => n.v === 2)); // names from 2.4 had no takes or style, so they are asked for again. Ones from before 2.7 have no "fits", and that counts as not known
+// One row of any list: the group's strongest video, a name, a feel, and what the maker needs later ("more").
+export function rowOf(g, { names, called, mine = false, recent = [], settings, before, ratios = false }) {
+    const examples = g.videos.slice(0, 3); const name = g.videos.map((v) => names.get(v.id)).find(Boolean); const rules = plainName({ topic: g.topic, called, examples }); const { style, length, takes, claim, search, questions } = name ?? rules;
+    const row = { key: examples[0].id, topic: g.topic, subject: name?.subject ?? rules.subject, by: name?.subject ? 'ai' : 'title', takes, style, fits: name?.fits ?? null, pull: name?.pull ?? null, off: isOff(name), look: mine ? settings.theme : pickLook({ title: name?.subject ?? rules.subject, topic: g.topic, style, recent, settings }).id, length, why: whyHot(examples[0], { ratios }), count: g.videos.length, examples: examples.map(({ topic: _, at, audio, text, category, ...v }) => ({ thumb: null, ...v })) };
+    return { ...row, made: before(row), more: { called, claim, search, questions, ids: g.videos.map((v) => v.id), titles: g.videos.map((v) => v.title) } };
 }
 export function listTrends({ db, now = Date.now(), settings = loadSettings(), full = false }) {
   const { rows, had, topics, ratios, foreign } = listed({ db, now, settings }); const doing = working(db);
@@ -194,7 +204,7 @@ export function listTrends({ db, now = Date.now(), settings = loadSettings(), fu
   return { topics, max: MAX_TOPICS, auto: settings.trendTopicsBy === 'channel' && topics.length > 0, daily: settings.trendDaily === true, autoDraft: settings.trendAutoDraft === true, watch: settings.trendWatch === true, ratios,
     rows: full ? rows : rows.map(({ more, ...r }) => r), pick, hidden: { language: foreign }, about: ownerOf(settings).about, looked: times.length ? Math.min(...times) : null, fresh: topics.length > 0 && topics.every((t) => had.has(t) && now - had.get(t).at < FRESH), empty: topics.filter((t) => had.get(t)?.data.length === 0), narrow: topics.filter((t) => wordsOf(t).size >= LONG).map((topic) => ({ topic, instead: wider(topic).filter((w) => !topics.includes(w)) })), waiting: topics.filter((t) => !had.has(t)),
     suggest: suggestTopics({ channel: had.get(CHANNEL)?.data, videos: db.videos(), have: topics }), starters: STARTERS,
-    google: google ? { of: google.data.length, terms: google.data.filter((t) => { const w = wordsOf(t.term); return about.some((a) => [...a].some((x) => w.has(x))); }).slice(0, 6) } : null, left: searchesLeft(db, now), of: SEARCHES, resets: resetsAt(now), busy: Boolean(doing), stage: doing?.stage ?? null, pending: doing?.pending ?? 0, later: !doing && rows.some((r) => r.by === 'title') ? unnamed.get(db) ?? null : null };
+    google: google ? { of: google.data.length, terms: google.data.filter((t) => { const w = wordsOf(t.term); return about.some((a) => [...a].some((x) => w.has(x))); }).slice(0, 6).map(({ term, size }) => ({ term, size })) } : null, left: searchesLeft(db, now), of: SEARCHES, resets: resetsAt(now), busy: Boolean(doing), stage: doing?.stage ?? null, pending: doing?.pending ?? 0, later: !doing && rows.some((r) => r.by === 'title') ? unnamed.get(db) ?? null : null };
 }
 
 // Your own channel's keywords, read once a week. They fill the topic list by themselves only while

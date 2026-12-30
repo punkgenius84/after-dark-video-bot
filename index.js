@@ -65,7 +65,7 @@ const log = new Logger('dashboard');
 const VERSION = JSON.parse(fs.readFileSync(path.join(paths.root, 'package.json'), 'utf8')).version;
 const MAKES = ['Making a video', 'Making the talking face', 'Making Shorts'];
 const FONTS = ['Inter-Medium.otf', 'Inter-Bold.otf', 'ChakraPetch-SemiBold.woff2', 'ChakraPetch-Bold.woff2'];
-const FILES = { 'making.jpg': 'image/jpeg', 'video.mp4': 'video/mp4', 'thumbnail.jpg': 'image/jpeg', 'thumbnail-1.jpg': 'image/jpeg', 'thumbnail-2.jpg': 'image/jpeg', 'thumbnail-3.jpg': 'image/jpeg', 'thumbnail-own.jpg': 'image/jpeg', 'wave.json': 'application/json', 'contact-sheet.jpg': 'image/jpeg', 'captions.srt': 'text/plain; charset=utf-8', 'captions.es.srt': 'text/plain; charset=utf-8', 'script.md': 'text/plain; charset=utf-8', 'sound-credits.txt': 'text/plain; charset=utf-8', 'paste-into-youtube.txt': 'text/plain; charset=utf-8' };
+const FILES = { 'making.jpg': 'image/jpeg', 'video.mp4': 'video/mp4', 'thumbnail.jpg': 'image/jpeg', 'thumbnail-1.jpg': 'image/jpeg', 'thumbnail-2.jpg': 'image/jpeg', 'thumbnail-3.jpg': 'image/jpeg', 'thumbnail-ai.jpg': 'image/jpeg', 'thumbnail-own.jpg': 'image/jpeg', 'wave.json': 'application/json', 'contact-sheet.jpg': 'image/jpeg', 'captions.srt': 'text/plain; charset=utf-8', 'captions.es.srt': 'text/plain; charset=utf-8', 'script.md': 'text/plain; charset=utf-8', 'sound-credits.txt': 'text/plain; charset=utf-8', 'paste-into-youtube.txt': 'text/plain; charset=utf-8' };
 
 // A video that was stopped over its subject or its facts, and not because something is broken.
 const overContent = (job) => ['no_research', 'needs_page'].includes(job.code) || (job.code === 'no_trend' && job.why === 'content');
@@ -151,7 +151,7 @@ export function createApp({ db, jobs, token, port, sample = voiceSample, setup =
     const given = Buffer.from(req.get('X-Agent-Key') ?? '');
     if (given.length !== secret.length || !crypto.timingSafeEqual(given, secret)) { res.status(403).json({ error: 'Reload the dashboard page.' }); return; } next();
   });
-  const json = express.json({ limit: '100kb' }); const long = express.json({ limit: '6mb' }); api.use('/talk/prices', long); api.use((req, res, next) => (req.path === '/setup/take' ? next() : json(req, res, next))); // a recording comes as it is
+  const json = express.json({ limit: '100kb' }); const long = express.json({ limit: '6mb' }); api.use('/talk/prices', long); api.use('/trends/transcript', long); api.use((req, res, next) => (req.path === '/setup/take' ? next() : json(req, res, next))); // a recording comes as it is
   api.use('/setup', setupRoutes({ jobs, ...setup })); api.use('/looks', lookApi()); api.use('/skins', skinApi());
   api.use('/sound', soundRoutes({ jobs, ...sound }));
   api.use('/trends', trendsRoutes({ db, jobs, ...trends })); api.use('/week', weekRoutes({ db, jobs, ...week })); api.use(thumbnailRoutes({ db })); const film = { db, jobs, plans: new Map(), pictures: new Map(), ...footage }; api.use('/footage', footageApi(film)); app.use('/footage', footageFiles(film)); api.use(shortsRoutes({ db, jobs, ...shorts })); api.use(openingRoutes({ db, jobs, sample, ...openings })); api.use('/channel', channelRoutes({ db, ...channel }));

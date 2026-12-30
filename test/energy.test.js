@@ -37,7 +37,7 @@ function world({ videos = [video(1, TITLE, 50272), video(2, 'Bread ovens tested 
   };
   return { asked, yt, fetchImpl, script: () => asked.filter((a) => a.prompt.startsWith('Write a script')), film: () => asked.filter((a) => a.body.contents[0].parts.some((p) => p.fileData)) };
 }
-const make = (db, w, more = {}) => makeVideo({ db, trend: {}, format: 'short', speakWith: tone, fetchImpl: w.fetchImpl, youtube: w.yt, readOptions: { checkHost: async () => {}, pause: async () => {} }, ...more });
+const make = (db, w, more = {}) => makeVideo({ db, trend: {}, format: 'short', length: '60s', speakWith: tone, fetchImpl: w.fetchImpl, youtube: w.yt, readOptions: { checkHost: async () => {}, pause: async () => {} }, ...more });
 const begin = () => { process.env.GEMINI_API_KEY = 'test-key'; saveSettings({ trendTopics: ['mara vell'], trendTopicsBy: 'you', trendWatch: false, face: 'off' }); return new Database(':memory:'); };
 
 test('one press: it looks, picks, finds pages, writes and leaves a draft, and nothing is approved or sent', async () => {

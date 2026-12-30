@@ -4,12 +4,14 @@
 import { factMode, isOpen, levelOf, mayKnow, needsPage, noPage } from './fact-mode.js';
 import { feelOf, shortFeel } from './energy.js';
 import { env, loadSettings } from './config.js';
-import { lengthFor } from './lengths.js';
+import { closestLength, lengthFor } from './lengths.js';
 import { AUTO, pickLook, recentLooks } from './looks.js';
 import { backgroundSources, newsSources } from './news.js';
 import { onlyAbout } from './on-subject.js';
 import { readSources } from './research.js';
 import { bestFirst, checkPages, checkSubject, findTrends, FRESH, listTrends, working } from './trends.js';
+import { findRow, lookTop } from './top-videos.js';
+import { formatOf } from './viral-format.js';
 import { plainName } from './trend-names.js';
 import { chooseEngine } from './tts.js';
 import { freeWriter, NO_WRITER, pickWriter } from './writers.js';
@@ -31,6 +33,8 @@ export async function canMake({ settings = loadSettings(), fetchImpl = fetch, vo
 // running somewhere else is waited for, so two presses don't use two searches.
 async function rowsNow({ db, need, now, youtube, fetchImpl, onProgress, again = false }) { // again: the names were asked for a moment ago
   for (let i = 0; working(db) && i < 150; i += 1) { if (!i) say('Waiting for the look that is already running'); await nap(1200); }
+  if (need) { const settings = loadSettings(); let other = findRow(db, need, { now: now(), settings }); if (other) { // from Top videos or from Google's list
+    if (other.by === 'title' && !again) { onProgress('Looking for trends', 0); try { await lookTop({ db, what: 'names', now: now(), fetchImpl, only: other, patience: 60000 }); other = findRow(db, need, { now: now(), settings }) ?? other; } catch (error) { if (error.code !== 'busy') throw error; } } return { rows: [other] }; } }
   const list = () => listTrends({ db, now: now(), full: true }); let had = list(); const enough = had.rows.length && (need ? had.rows.some((r) => r.key === need) : had.looked && now() - had.looked < FRESH); const ask = { db, now: now(), full: true, youtube, fetchImpl };
   if (!enough && !need) {
     onProgress('Looking for trends', 0); say('Asking YouTube what is being watched on your topics'); had = await findTrends(ask); if (!had.rows.length) throw new UserError(had.problem?.text ?? 'Nothing with 2,000 views or more came up on your topics in the last 7 days. Add a wider topic on Trends, then press again.', 'no_trend');
@@ -56,7 +60,7 @@ async function findPages({ subject, search, language, fetchImpl, readOptions, no
 export const solid = (sources) => { const read = sources.filter((s) => s.text); return read.some((s) => s.kind === 'yours') || read.filter((s) => s.kind !== 'background').length > 1; };
 
 const content = (text, code) => Object.assign(new UserError(text, code), { why: 'content' }); // stopped over what it's about, so the page can offer to make it anyway
-export async function prepareTrend({ db, key, subject, way = null, not = [], take, sources: given = [], length, shape, settings = loadSettings(), now = Date.now, youtube, fetchImpl = fetch, readOptions = {}, onProgress = () => {}, orNext = false, skip = new Set(), passed = new Map() }) { // passed: subject to why it was left out, for the video's page
+export async function prepareTrend({ db, key, subject, way = null, not = [], take, sources: given = [], like = null, length, shape, settings = loadSettings(), now = Date.now, youtube, fetchImpl = fetch, readOptions = {}, onProgress = () => {}, orNext = false, skip = new Set(), passed = new Map() }) { // passed: subject to why it was left out, for the video's page
   const mode = factMode(settings.factCheck); const off = mode === 'off'; const began = Date.now();
   const own = subject === undefined || subject === '' ? null : checkSubject(subject); const pages = checkPages(given); if (!await pickWriter({ fetchImpl })) throw new UserError(NO_WRITER, 'no_writer');
   let rows; onProgress('Picking a trend', 0);
@@ -68,10 +72,11 @@ export async function prepareTrend({ db, key, subject, way = null, not = [], tak
   }
   if (way) rows = rows.map((r, i) => (i ? r : { ...r, style: { ...r.style, kind: way } })); // how the owner wants this one told
   const ready = async ({ row, about, level, loose, found, more }) => {
-    if (settings.trendWatch === true) onProgress('Watching how it is made', 0); const feel = await feelOf({ row, settings, fetchImpl }); say(feel.said); tell({ did: { energy: shortFeel(feel.style.words) } }); say(`Feel to match: ${feel.style.words}`);
+    if (settings.trendWatch === true) onProgress('Watching how it is made', 0); const feel = await feelOf({ row, settings, fetchImpl }); const video = !own && row.examples?.find((v) => /^[\w-]{11}$/.test(v.id)); const built = video ? await formatOf({ db, row, video, edits: like, now: now(), youtube, fetchImpl, settings }) : null;
+    if (built) { feel.style = { ...feel.style, ...built.style }; for (const line of built.lines) say(line); } else say(feel.said); tell({ did: { energy: shortFeel(feel.style.words) } }); say(`Feel to match: ${feel.style.words}`);
     // Only what the owner typed or picked is theirs. The first idea of the row is a program's, and the writer is told so.
     // Without an AI's reading of the titles, the idea and the questions are the same few sentences for every subject, so they stay out.
-    return { topic: about, angle: String(take ?? '').trim().slice(0, 2000), idea: row.by === 'ai' ? String(row.takes[0] ?? '').slice(0, 300) : '', length: lengthFor(length ?? (shape === 'short' ? null : row.length), shape).id, sources: found.sources, said: found.said, loose, level, more, typed: Boolean(own), style: feel.style, questions: row.by === 'ai' || feel.style.watched ? feel.questions : [], titles: row.titles, look: settings.trendLook === 'mine' ? settings.theme : AUTO, lean: key ? row.look : null, trend: { key: row.key, subject: !own && row.by === 'title' ? row.called : about, style: feel.style.words } };
+    return { topic: about, angle: String(take ?? '').trim().slice(0, 2000), idea: row.by === 'ai' ? String(row.takes[0] ?? '').slice(0, 300) : '', length: length ? lengthFor(length, shape).id : closestLength(video?.seconds, shape) ?? lengthFor(shape === 'short' ? null : row.length, shape).id, sources: found.sources, said: found.said, loose, level, more, typed: Boolean(own), style: feel.style, questions: built?.questions.length > 2 ? built.questions : row.by === 'ai' || feel.style.watched ? feel.questions : [], titles: row.titles, others: built?.others ?? [], video: built?.video ?? null, look: settings.trendLook === 'mine' ? settings.theme : AUTO, lean: key ? row.look : null, trend: { key: row.key, subject: !own && row.by === 'title' ? row.called : about, style: feel.style.words } };
   };
   const total = rows.length; rows = rows.filter((r) => !skip.has(r.key)); let yours = null; let last = null; let tried = 0; let spare = null; const before = skip.size; for (const row of rows) {
     if (tried && Date.now() - began > PATIENCE) break; tried += 1; const more = !own && (!key || orNext);
@@ -79,6 +84,8 @@ export async function prepareTrend({ db, key, subject, way = null, not = [], tak
     const level = levelOf(about, row.by === 'ai' ? { kind: row.style?.kind, claim: Boolean(row.claim ?? row.style?.claim) } : null) /* the plain rules call a leaking tap news */; const must = needsPage(mode, level); let found; onProgress('Finding pages', 0);
     if (pages.length) yours ??= await readSources(pages.map((url) => ({ name: new URL(url).hostname.replace(/^www\./, ''), url, kind: 'yours' })), { fetchImpl, ...readOptions });
     const mine = yours?.filter((s) => s.text).length ?? 0; if (mine < 3 && (!off || ['news', 'real'].includes(level))) try { found = await findPages({ level, wide: level === 'everyday', subject: about, search: own && own !== row.subject ? '' : row.search.join(' '), language: settings.language || 'en', fetchImpl, readOptions, now: now() }); } catch (error) { if (!off) throw error; say(`The search for pages didn't work, and with the fact check off it goes on without: ${error.message}`); }
+    // Google names the news behind each search. Those pages are looked at first, and only the ones about it stay.
+    if (row.pages?.length && !own) { const near = (await readSources(row.pages.map((url) => ({ name: new URL(url).hostname.replace(/^www\./, ''), url, kind: 'news' })), { fetchImpl, ...readOptions })).filter((s) => s.text); const about_ = near.length ? await onlyAbout(about, near, { fetchImpl }) : []; if (about_.length) { const had = new Set(about_.map((s) => s.url)); found = { sources: [...about_, ...(found?.sources ?? []).filter((s) => !had.has(s.url))].slice(0, 6), said: about_.length > 1 ? null : found?.said ?? null, news: about_.length + (found?.news ?? 0) }; } }
     // Your own pages come first. The search only adds to them.
     if (yours) { if (!mine && !found && !off) throw new UserError(`None of your pages could be read: ${yours.map((s) => `${s.url} (${s.error})`).join(', ')}. Try another page.`, 'no_research'); const had = new Set(yours.map((s) => s.url)); found = { sources: [...yours, ...(found?.sources ?? []).filter((s) => !had.has(s.url))].slice(0, Math.max(5, yours.length)), said: mine ? null : found?.said ?? null }; }
     const loose = mayKnow(mode, level, mine > 0 || (found?.news ?? 0) > 1);

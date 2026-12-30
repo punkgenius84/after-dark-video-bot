@@ -14,9 +14,9 @@ import { Logger } from './logger.js';
 
 const log = new Logger('energy'); const WATCHED = 480; const LONGEST = 3600; // the sound of the whole video may count against the free limit, so very long ones are left out
 const HOOKS = ['question', 'warning', 'countdown', 'bold claim', 'story', 'surprising fact', 'problem', 'promise', 'greeting'];
-const PACES = ['slow', 'even', 'quick', 'very quick'];
+export const PACES = ['slow', 'even', 'quick', 'very quick'];
 
-const text = { type: 'string' }; const SCHEMA = { type: 'object', required: ['hook', 'pace', 'sentences', 'tone', 'kind', 'energy', 'feel', 'beats', 'ending', 'titlePattern', 'thumbnailPunch', 'questions'], properties: { hook: { type: 'string', enum: HOOKS }, pace: { type: 'string', enum: PACES }, sentences: text, tone: text, kind: { type: 'string', enum: KINDS }, energy: { type: 'string', enum: ENERGIES }, feel: text, beats: { type: 'array', items: text }, ending: text, titlePattern: text, thumbnailPunch: text, questions: { type: 'array', items: text } } };
+const text = { type: 'string' }; export const SCHEMA = { type: 'object', required: ['hook', 'pace', 'sentences', 'tone', 'kind', 'energy', 'feel', 'beats', 'ending', 'titlePattern', 'thumbnailPunch', 'questions'], properties: { hook: { type: 'string', enum: HOOKS }, pace: { type: 'string', enum: PACES }, sentences: text, tone: text, kind: { type: 'string', enum: KINDS }, energy: { type: 'string', enum: ENERGIES }, feel: text, beats: { type: 'array', items: text }, ending: text, titlePattern: text, thumbnailPunch: text, questions: { type: 'array', items: text } } };
 const PROMPT = `Watch this video only for how it is made. Somebody will make their own video on the same subject from other sources, and wants to match the feel of this one, not its content.
 
 - "hook": how the first seconds open. "pace": how fast it is spoken. "sentences": how long the sentences feel, in a few words. "tone": in a few words, like "worried but friendly".
@@ -41,10 +41,12 @@ export function plainStyle({ style, claim = false }) {
   return { ...style, ...d, hook: countdown ? 'countdown' : /question/i.test(style.words ?? '') ? 'question' : style.energy === 'calm' && ['warning', 'bold claim'].includes(d.hook) ? 'question' : d.hook, pace: PACE[style.energy], sentences: SENTENCES[style.energy], tone: TONE[style.energy], claim, watched: false };
 }
 
+// One line of an AI's description: short, general, and not lifted from what it describes.
+export const lineFrom = (titles, n = 6) => (v, max) => { if (typeof v !== 'string') return null; const t = plain(v).replace(/[.]+$/, ''); return t && t.length <= max && !/["“”«»]|(?<!\p{L})'[^']+'(?!\p{L})|https?:|www\.|[<>{}@]/u.test(t) && !copiedRun(t, titles, n) ? t : null; };
 // Only short, general words get through. Quotes, figures, links and anything close to the title are dropped.
 export function cleanStyle(said, { style, claim = false, titles = [] }) {
   const base = plainStyle({ style, claim }); if (!said || typeof said !== 'object') return null; let fine = 0;
-  const ok = (v, max) => { if (typeof v !== 'string') return null; const t = plain(v).replace(/[.]+$/, ''); return t && t.length <= max && !/["“”«»]|(?<!\p{L})'[^']+'(?!\p{L})|https?:|www\.|[<>{}@]/u.test(t) && !copiedRun(t, titles, 6) ? t : null; };
+  const ok = lineFrom(titles);
   const word = (v, max) => { const t = ok(v, max); if (t) fine += 1; return t; }; const list = (v, max) => (Array.isArray(v) ? v : []).map((t) => ok(t, max)).filter(Boolean);
   const beats = list(said.beats, 70).filter((t) => !/\d/.test(t)).slice(0, 7); const questions = [...new Set(list(said.questions, 180).filter((t) => t.endsWith('?') && !/\d/.test(t)))].slice(0, 7); if (beats.length > 2) fine += 1;
   const out = { ...base, kind: KINDS.includes(said.kind) ? said.kind : base.kind, energy: ENERGIES.includes(said.energy) ? said.energy : base.energy, words: word(said.feel, 90) ?? base.words, hook: HOOKS.includes(said.hook) ? said.hook : base.hook, pace: PACES.includes(said.pace) ? said.pace : base.pace, sentences: word(said.sentences, 80) ?? base.sentences, tone: word(said.tone, 60) ?? base.tone, ending: word(said.ending, 90) ?? base.ending, titlePattern: word(said.titlePattern, 90) ?? base.titlePattern, thumbnailPunch: word(said.thumbnailPunch, 90) ?? base.thumbnailPunch, beats: beats.length > 2 ? beats : base.beats, watched: true };

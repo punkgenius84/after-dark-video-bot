@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { env } from './config.js';
 import { UserError } from './logger.js';
 
-export const FFMPEG_HELP = 'ffmpeg is not installed or not on the PATH. In PowerShell run: winget install Gyan.FFmpeg   then open a new window. Or set FFMPEG_PATH in .env.';
+export const FFMPEG_HELP = 'ffmpeg is not installed or not on the PATH. Close the black window and open EZSetup.bat, and it offers to get it. Or set FFMPEG_PATH in .env.';
 
 export function run(program, args, { input, timeoutMs = 0, env: childEnv, cwd } = {}) {
   return new Promise((resolve, reject) => {

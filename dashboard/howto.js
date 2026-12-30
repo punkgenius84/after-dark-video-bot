@@ -42,6 +42,12 @@
       'Press **Pick one and make it**, and the bot takes the best one for you. Or press **Make this video** on the one you like.',
       'Want it your way? Press **Change it first**, pick **My own words** and type your take before you make it. Your prices and predictions go in as you type them.'],
     more: 'It never copies a title, a picture or a clip. It finds news pages about the subject and writes a new script. Under **Let it look every day** it can look by itself, and make one draft a day. The bot has to be open for that.' },
+    { id: 'like', title: 'Make one like a video people watch', needs: 'Needs YouTube connected and the free Gemini key', steps: [
+      'Open [Trends](#make/trends) and press **Top videos** or **Hot on Google** at the top. Or stay on **Your topics**.',
+      'Press **Change it first** on the one you like. You see how that video is built. Change any line you want.',
+      'To get closer, press **Get closer with its transcript**. On YouTube, open the text under the video, show the transcript, mark all of it and copy it.',
+      'Come back to the bot. It picks up what you copied. Then press **Make one like this**, or **Make this video**.'],
+    more: 'It follows the way the video is built, never its words. Your video gets its own facts and its own sentences. The bot deletes the transcript when the script is written, or after a day. YouTube doesn\'t let a program get it, so the copying is yours to do.' },
     { id: 'mine', title: 'Make it sound like your channel', needs: 'Works with scripts that Gemini writes', steps: [
       'Open [Trends](#make/trends) and press **Make it sound like your channel**.',
       'Type what your channel is about. Trends about something else get passed over.',
@@ -84,7 +90,7 @@
     { id: 'approve', title: 'Check it, approve it and upload it', steps: [
       'Open the video under [Videos](#videos). The page has numbers: 1 is watch it, all the way through.',
       '2 is fix what matters. It lists slow spots, facts to check yourself and clips you can swap.',
-      '3 is the thumbnail. Pick one, or type other words on it.',
+      '3 is the thumbnail. Pick one, or type other words on it. Take the tick off **Put words on it** to go without. With the free Cloudflare key, **Make a new picture with AI** gets you a new one.',
       '4 is approve. Pick who can see it (and the channel, if you have more than one), or a day and a time, answer YouTube\'s questions and press **Approve**. Nothing is sent yet.',
       '5 is **Upload to YouTube**. Changed your mind before that? Press **Take my approval back**.'],
     more: 'No YouTube connected? The same page says how to upload it yourself, with buttons that copy the title, the description and the tags. Don\'t like it? **Change it** and **Delete** are on the same page.' },
@@ -115,10 +121,11 @@
       'Pick a kind, like Player or Hi-Fi, then one of its five skins. The page changes right away.', 'The skins from Player to Machines have a small display at the top. It fills up while a video is being made, and moves with the sound when you play one.'],
     more: 'It changes only these pages. How your videos look is picked on Make.' },
     { id: 'keys', title: 'Get the free keys and connect YouTube', steps: [
-      'Gemini writes scripts for you. In [Setup](#setup/writer), press **Open Google\'s key page**, make a key, paste it and press **Test and save**.',
-      'Pixabay gives you many more video clips. In [Setup](#setup/footage), make a free account there and paste the key the same way.',
-      'YouTube lets the bot upload and find trends. In [Setup](#setup/youtube), follow the steps from top to bottom. It takes about ten minutes, once.'],
-    more: 'The keys stay on this PC. Never show them to anybody or paste them in a chat.' },
+      'Gemini writes scripts for you. In [Setup](#setup/writer), sign in to Google with the first link, then press **Open the page that makes the key**. Copy the key, paste it and press **Test and save**.',
+      'Pixabay gives you many more video clips. In [Setup](#setup/footage), create a free account with the first link, then open the page that shows your key with the second one.',
+      'YouTube lets the bot upload and find trends. In [Setup](#setup/youtube), follow the steps from top to bottom. It takes about ten minutes, once.',
+      'Cloudflare makes a thumbnail picture when none of the 26 ready-made ones fits your video. In [Setup](#setup/paint), create a free account with the first link, then open the page that makes the key with the second one. The steps there say which box gets what.'],
+    more: 'Did a link show a sign-in page? Sign in, come back to the bot and press the same link again. The keys stay on this PC. Never show them to anybody or paste them in a chat.' },
     { id: 'channels', title: 'Use more than one YouTube channel', needs: 'Needs YouTube connected', steps: [
       'At the top of [Setup](#setup/channel), press **Add another channel**. Google\'s page opens. Pick the other channel there and tick both boxes.',
       'Your channels are listed there by name and picture. Press **Its name and last line** to give each one its own name, last line and usual answers.',
@@ -128,6 +135,7 @@
     more: 'A video never goes to another channel by itself. If its channel is signed out, it waits. All your channels share the 100 uploads and 100 searches a day that Google gives your project. If Google gives you the same channel again, or never shows the other one, open **Google doesn\'t show my other channel** at the top of Setup. It has the steps.' },
   ];
   const TROUBLE = [
+    ['On another PC, EZSetup.bat can\'t get Node.js or ffmpeg', 'It tries Windows\' own installer, winget, and then the makers\' own sites. If neither works there: get the Windows installer that says LTS from nodejs.org and run it, download ffmpeg-release-essentials.zip from gyan.dev/ffmpeg/builds, and copy ffmpeg.exe and ffprobe.exe out of its bin folder into C:\\Program Files\\nodejs. Then open EZSetup.bat again. The full guide has it step by step.'],
 ['The page says the bot isn\'t running', 'It was quit, or its black window was closed. Double-click the icon on your desktop.'],
     ['I double-clicked and nothing opens', 'Give it a minute the first time. If something is wrong, a black window comes up and says what.'],
     ['My script isn\'t on the list', 'It has to be a .txt or .md file, right inside my-scripts and not in a folder in it. A file it can\'t read is on the list too, with the reason.'],

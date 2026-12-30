@@ -42,6 +42,9 @@ export const env = {
   get ollamaModel() { return fromEnv('OLLAMA_MODEL', ''); },
   get pexelsKey() { return fromEnv('PEXELS_API_KEY', ''); },
   get pixabayKey() { return fromEnv('PIXABAY_API_KEY', ''); },
+  // Cloudflare draws a thumbnail picture when none of the ready-made ones fits. Free, on the owner's own account.
+  get cloudflareAccount() { return fromEnv('CLOUDFLARE_ACCOUNT_ID', ''); },
+  get cloudflareKey() { return fromEnv('CLOUDFLARE_API_TOKEN', ''); },
   get openaiKey() { return fromEnv('OPENAI_API_KEY', ''); },
   get openaiModel() { return fromEnv('OPENAI_MODEL', 'gpt-6-luna'); },
   get heygenKey() { return fromEnv('HEYGEN_API_KEY', ''); },

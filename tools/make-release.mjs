@@ -17,7 +17,7 @@ export function build(root, { trial = false, words, date = new Date() } = {}) {
   const sorted = (o) => JSON.stringify(Object.entries(o ?? {}).sort()); if (sorted(lock.packages?.['']?.dependencies) !== sorted(pack.dependencies)) say('package-lock.json: its packages aren\'t the ones in package.json. Run: npm install --package-lock-only');
   const past = history(text('CHANGES.md')); if (!past[0] || past[0].version !== version || !past[0].points.length) say(`CHANGES.md: its first part has to be about ${version}, with "- " lines that say what's new`);
   if (!trial && !/^[\w-]+\/[\w.-]+$/.test(config.repo ?? '')) say('release-config.json: "repo" is empty, so nobody would get updates'); if (!trial && !config.keys?.length) say('release-config.json: "keys" is empty. Run tools/make-key.mjs first and put the public key in');
-  for (const f of files) if (/\.bat$/.test(f.name) && /(^|[^\r])\n/.test(f.data.toString('latin1'))) say(`${f.name}: Windows needs CRLF line ends in this file`);
+  for (const f of files) if (/\.(bat|ps1)$/.test(f.name) && /(^|[^\r])\n/.test(f.data.toString('latin1'))) say(`${f.name}: Windows needs CRLF line ends in this file`);
   if (stop.length) throw Object.assign(new Error(stop.join('\n')), { problems: stop });
   const inZip = files.filter((f) => f.zip); const list = Buffer.from(`${JSON.stringify({ version, files: Object.fromEntries(inZip.map((f) => [f.name, sum(f.data)])) }, null, 1)}\n`);
   const zip = writeZip([...inZip.map((f) => [`${config.folder}/${f.name}`, f.data]), [`${config.folder}/${LIST}`, list]], date); readZip(zip); // it has to be readable by the updater

@@ -20,7 +20,9 @@ In this guide:
 
 Where these come from: a voice-only video used 1.2 GB of memory in the test. The 4 GB card is the smallest one MuseTalk's authors tried, and 8 GB or more is a safer pick. Its downloads alone are over 9 GB. The memory and disk rows for the free face are estimates, and nobody has run it with this bot on a real card yet. Real clips from the free sites take up to 3 GB more, and old ones go by themselves.
 
-## Set it up on Windows 11
+## Set it up on Windows 10 or 11
+
+Windows 10 has to be version 1809 or later, and 64-bit.
 
 Free space: about 1.5 GB while it installs, 700 MB after. Your own voice adds about 700 MB while it installs, 400 MB after. If C: is tight, read step 1 to the end first.
 
@@ -28,6 +30,16 @@ Free space: about 1.5 GB while it installs, 700 MB after. Your own voice adds ab
 2. Double-click `EZSetup.bat`. If Node.js or ffmpeg is missing, it offers to install them. Both are free. Windows may ask if that is OK. Then it gets the packages, once.
 3. The bot opens on **Setup**, in a window of its own. Type your channel's name, press **Get the free voices**, and you can make a video. The rest of that page is optional.
 4. Press **Make**, then **My script**, pick **Quick test** and press **Make this video**. If you hear a voice, it all works.
+
+### Windows can't find winget
+
+`EZSetup.bat` gets Node.js and ffmpeg with winget, Windows' own installer. Some PCs don't have it, or have it and can't use it yet. Then `EZSetup.bat` sets winget up, and if that fails it gets both straight from their makers, [nodejs.org](https://nodejs.org) and [gyan.dev](https://www.gyan.dev/ffmpeg/builds/). You only press Y, and Yes when Windows asks. If that doesn't work either, do it by hand:
+
+1. Open nodejs.org, download the Windows installer (.msi) that says LTS, and run it.
+2. Open gyan.dev/ffmpeg/builds and download `ffmpeg-release-essentials.zip`. Right-click it and pick **Extract All**.
+3. Open the new folder, then the one inside it, then `bin`. Copy `ffmpeg.exe` and `ffprobe.exe`.
+4. Paste both into `C:\Program Files\nodejs`. Windows asks if that's OK. Press **Continue**.
+5. Open `EZSetup.bat` again.
 
 ### Open it and close it
 
@@ -81,7 +93,7 @@ A copyright claim on the bot's music isn't likely, but it can happen by mistake.
 
 For each part of your script the bot finds a free video clip, cuts it to the voice, and puts it on the whole screen, behind the words, or in a frame.
 
-1. Open **Setup** and go to **Real footage**. Make a free account at Pixabay, open the page it links to, copy the key, paste it and press **Test and save**. Pexels isn't giving out new keys right now, but an old one works too. Without a key it still finds some clips at NASA, the Internet Archive and Wikimedia Commons.
+1. Open **Setup** and go to **Real footage**. [Create a free Pixabay account](https://pixabay.com), or sign in if you have one. Then [open the page that shows your key](https://pixabay.com/api/docs/). If it says "Please login", sign in and open that link again. Copy the key from the box beside the word key, paste it in Setup and press **Test and save**. Pexels isn't giving out new keys right now, but an old one works too. Without a key it still finds some clips at NASA, the Internet Archive and Wikimedia Commons.
 2. On **Make**, pick your script and press **Find footage now**. Press a shot to see its clip, take another, type other search words, use your own file, or take it out.
 3. If you skip this, the clips are found while the video is made. On a finished video you can swap them, and it becomes a new draft.
 
@@ -127,7 +139,11 @@ Only copy a voice whose owner said yes.
 
 ### Put your Gemini key in
 
-Open **Setup**, find **The AI writer**, follow the link to Google's page, make a key, paste it and press **Test and save**.
+Open **Setup** and find **The AI writer**. The links are there too.
+
+1. [Sign in to Google](https://accounts.google.com), or create a free Google account there. The one you use for YouTube is fine.
+2. [Open the page that makes the key](https://aistudio.google.com/apikey). It only works after step 1. The first time, Google asks you to agree to its terms. If you end up on another page after that, open this link again.
+3. If a key is already on that page, copy that one. If not, press **Create API key** and copy the new one. Paste it in Setup and press **Test and save**.
 
 The key goes in the file `.env` on this PC and is never shown again. Don't paste it into a chat, a script or GitHub. Google sets the free limits and may use what you send on the free tier to improve its products. If you turned on billing for the key's Google project, Google charges for what it uses.
 
@@ -230,11 +246,27 @@ Then it finds news pages from the last month, or the last 90 days for an everyda
 
 If it finds none, an everyday subject can be written without a page, and with the fact check off any subject can. For anything else, **Pick one and make it** goes on down your list, up to 8 subjects, and so does the daily draft. If you picked the subject yourself, it stops and says so. One button then turns the fact check off and makes it, and another takes you to the box for a page. How strict it is about this is up to you, with [the fact check](#the-fact-check) under the big button.
 
+**Three lists.** The buttons at the top switch between them.
+
+- **Your topics** is the list above.
+- **Top videos** is what was watched most in the last three days across eight wide subjects, like news, money, science and how-to. YouTube has no list of the top of everything, so the bot searches each subject and sorts by views. YouTube's own charts for gaming, movies and music are apart. Songs, trailers and match clips are only to watch. A look uses up to eight of the day's searches, so the bot keeps it for some hours.
+- **Hot on Google** is what people search for right now, about how many times, with the news behind it. Beside it are YouTube videos on the same thing, with their views. Below that are the words people typed on YouTube to find your own videos. A new channel has few of those.
+
+**Build it like theirs.** Press **Change it first** on a card. It shows how that video opens, the order of its parts, its pace, how it ends and what it covers. Change any line, and the writer follows yours exactly. That comes from the video's title, length, chapters and description.
+
+Its transcript shows a lot more. YouTube's rules don't let a program get it, but you can copy it:
+
+1. Press **Get closer with its transcript**. The video opens on YouTube.
+2. Under the video, press **Show transcript**. Click into it, mark all of it and copy it.
+3. Go back to the bot. It picks it up by itself, and says how many words it took. If your browser says no, paste it in the box.
+
+The bot deletes the transcript when the script is written, or after a day. Your video still gets its own words and its own facts: nine words in a row from theirs are sent back to be written again.
+
 **Make it sound like your channel.** Open that box on Trends and fill in what you want: what your channel is about, what you think, and how you talk. Trends that don't belong to your channel get passed over. When one of your views fits the subject, the video stands on it, with your numbers as you typed them. Blank is fine too.
 
 With the fact check on **Automatic** or **On**, the bot also passes over a subject when it finds too little on it, or when the script would be dull. The video's page lists those, with the reason. On **Off** it passes over nothing for that. A subject you pick yourself is always made.
 
-- **It never copies.** Not the title, the words, the picture or a clip. Words from a trending title are caught before they get into yours. It also doesn't watch the video, because YouTube's rules for programs don't allow that. The energy comes from the titles and the length.
+- **It never copies.** Not the title, the words, the picture or a clip. Words from a trending title are caught before they get into yours. It also doesn't watch the video, because YouTube's rules for programs don't allow that, and it leaves comments alone for the same reason. What it knows comes from the title, the length, the description and the transcript you copy.
 - **A claim stays a claim.** If a trend is somebody's prediction or accusation, the script says who says so.
 - **A topic that is really one video's title** finds only that video. The page tells you, and offers wider words.
 - **Got your own idea?** Saw something on TikTok? Type it in a few words and it gets made the same way. TikTok doesn't let a program like this read it.
@@ -366,6 +398,8 @@ Open the video under **Videos** and watch it.
 
 It compares every figure in the script with the text of your sources. "$17.4 million" passes if a source says $17,366,758. A figure in no source, a source that won't open, "studies show" and made-up experience are all flagged, and you can't approve until you confirm that you checked them.
 
+The video's page marks each line: ✓ is backed, ≈ is backed only in part, and ! isn't. In part means the page has the figure but maybe about something else, or has only the date of that line. That is for you to read, and it holds nothing up.
+
 It can't judge a sentence with no figure in it. Read those yourself.
 
 You choose how strict it is, on **Make** above **What it says**, or on **Trends** under the big button. It's one setting for every video, also for **Pick one and make it** and the daily draft, and it's saved as soon as you press it.
@@ -398,9 +432,18 @@ A video that is already on YouTube works too. Then the button is **Approve and s
 
 ### Approve and upload
 
-Pick one of the three thumbnails, type other words, or use a picture of yours. Answer YouTube's three questions, press **Approve**, and press **Upload to YouTube**. It uploads as private unless you pick something else. If you set a publish time, YouTube publishes it then, even with your PC off.
+Pick one of the three thumbnails, type other words, or use a picture of yours. The bot picks the three by the words, the title and the script, so other words can bring other pictures. Don't want words on it? Take the tick off **Put words on it**. Answer YouTube's three questions, press **Approve**, and press **Upload to YouTube**. It uploads as private unless you pick something else. If you set a publish time, YouTube publishes it then, even with your PC off.
 
 Changed your mind before you upload? Press **Take my approval back**, change it, and approve it again. No YouTube connected? Then the page says how to upload it yourself, with buttons that copy the title, the description and the tags.
+
+**A thumbnail picture made for your video.** The bot has 26 ready-made pictures. When none of them is about your video, like bread or a lost dog, it can have a new one made by AI. That needs a free Cloudflare key, in **Setup** under **Thumbnails made for your video**:
+
+1. [Create a free Cloudflare account](https://dash.cloudflare.com/sign-up), or [sign in](https://dash.cloudflare.com/login) if you have one. Cloudflare may send you an e-mail to confirm your address. Once you see your Cloudflare dashboard, go on.
+2. [Open the page that makes the key](https://dash.cloudflare.com/?to=/:account/ai/workers-ai). It only works after step 1. If it shows a sign-in page, sign in and open this link again.
+3. On that page press **Use REST API**, then **Create a Workers AI API Token**, then **Create API Token**, then **Copy API Token**. Paste it in the box **API token** in Setup.
+4. On the same page, copy the **Account ID**. Paste it in the box **Account ID** in Setup and press **Test and save**.
+
+From then on it happens by itself when nothing fits. **Make a new picture with AI** on the video's page makes one any time, and each press gives another. About 7 good pictures a day are free, then a few simpler ones, and then it stops until midnight UTC. Nothing is charged. It's told not to draw people, words or logos. Look at the picture before you approve it, since AI gets things wrong. YouTube's help page says that using AI to make a thumbnail doesn't need its AI label. The video itself is another matter, and that is one of the three questions.
 
 Your own thumbnails work once you [verify your phone with YouTube](https://www.youtube.com/verify). If one didn't go up, the video's page says so and has a button to send only that again. If an upload stops, press the button again and it carries on where it was.
 

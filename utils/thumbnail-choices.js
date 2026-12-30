@@ -10,8 +10,11 @@ import { loadSettings, paths, writeJsonFile } from './config.js';
 import { mediaItem, move } from './media.js';
 import { parseScript } from './script-file.js';
 import { cleanWords, dangerous, iconFor, isSeed, notInVideo, strongestScene, subjectOf, toneOf, wordsFor } from './thumbnail-words.js';
-import { UserError } from './logger.js';
+import { canPaint, paint } from './ai-picture.js';
+import { drawScene, fits, hasScenes, moodOf, nameOf, scenesFor } from './thumbnail-scenes.js';
+import { Logger, UserError } from './logger.js';
 
+const log = new Logger('picture');
 // A Short's thumbnail is tall. YouTube trims it in some places, so everything stays in the middle 4:5.
 export const SHAPES = { wide: { W: 1280, H: 720 }, short: { W: 1080, H: 1920 } };
 export const NAMES = { 1: 'Big words', 2: 'Split', 3: 'Sign' };
@@ -105,8 +108,9 @@ async function save(canvas, file) { let data; for (const quality of [92, 84, 74,
 
 /* a video's thumbnails */
 const at = (video, name) => path.join(video.folder, name); const NOTE = 'thumbnail-choice.json';
+const CHOICES = ['1', '2', '3', 'ai', 'own']; const RAW = 'thumbnail-ai-picture.jpg'; // what the AI made, before the words went on
 export const fileOf = (choice) => `thumbnail-${choice}.jpg`;
-export function readChoice(folder) { try { const c = JSON.parse(fs.readFileSync(path.join(folder, NOTE), 'utf8')); return ['1', '2', '3', 'own'].includes(c.choice) && typeof c.words === 'string' ? c : null; } catch { return null; } }
+export function readChoice(folder) { try { const c = JSON.parse(fs.readFileSync(path.join(folder, NOTE), 'utf8')); return CHOICES.includes(c.choice) && typeof c.words === 'string' ? c : null; } catch { return null; } }
 
 // The picture the video shows, for the second design. An older video only has its script and its files.
 function pictureIn(folder, script) {
@@ -115,16 +119,30 @@ function pictureIn(folder, script) {
   if (fs.existsSync(still)) return still; const named = script.scenes.find((s) => s.image)?.image; const file = named && path.resolve(paths.scripts, named); return file && fs.existsSync(file) ? file : null;
 }
 const openPicture = async (file) => { try { return file ? await loadImage(file) : null; } catch { return null; } };
-async function drawThree(script, folder, { words, theme, format, strict }) {
+// Three pictures, each with another real-looking object, or with your own picture in the second. Says what they are called.
+async function drawThree(script, folder, { words, theme, format, strict, over = true }) {
+  if (hasScenes()) {
+    const scenes = scenesFor(script, words); const mine = await openPicture(pictureIn(folder, script)); const down = moodOf(words, script.title) === 'down'; const made = []; for (const [i, scene] of scenes.entries()) made.push(await drawScene({ scene, picture: i === 1 ? mine : null, words: over ? words : '', format, strict, down }));
+    for (const [i, m] of made.entries()) await save(m.canvas, path.join(folder, fileOf(i + 1))); return Object.fromEntries(scenes.map((s, i) => [i + 1, i === 1 && mine ? 'From the video' : nameOf(s)])); // all or none, if the words don't fit
+  }
   const icon = iconFor(script); const strong = strongestScene(script)?.icon ?? icon; const picture = await openPicture(pictureIn(folder, script)); const what = { words, format, theme, strict, picture, tone: toneOf(script, words) };
   const looks = { 1: { icon, seed: isSeed(`${script.thumbnail} ${script.title}`) }, 2: { icon: strong === icon ? script.scenes.map((s) => s.icon).find((i) => i && i !== icon) ?? icon : strong, second: icon }, 3: { icon } }; if (looks[2].icon === icon) looks[2].second = what.tone === 'warning' && icon !== 'warning' ? 'warning' : null;
-  const made = [1, 2, 3].map((n) => drawThumbnail(n, { ...what, ...looks[n] })); for (const n of [1, 2, 3]) await save(made[n - 1].canvas, path.join(folder, fileOf(n))); // all or none, if the words don't fit
+  const made = [1, 2, 3].map((n) => drawThumbnail(n, { ...what, ...looks[n] })); for (const n of [1, 2, 3]) await save(made[n - 1].canvas, path.join(folder, fileOf(n))); return NAMES;
 }
 
+// The picture that was made for this video, with the words on it.
+async function drawMade(script, folder, { words, format, strict, over = true }) { const made = await openPicture(path.join(folder, RAW)); if (!made) return false; await save((await drawScene({ made, words: over ? words : '', format, strict, down: moodOf(words, script.title) === 'down' })).canvas, path.join(folder, fileOf('ai'))); return true; }
+const askFor = (script, { words, format }) => ({ title: script.title, words, format, said: script.scenes.map((s) => s.narration).join(' ') });
+async function keepMade(folder, data) { const file = path.join(folder, RAW); fs.writeFileSync(`${file}.tmp`, data); await move(`${file}.tmp`, file); }
+
 // Called at the end of a run. A choice made before stays as it was.
-export async function makeThumbnails(script, folder, { theme, format, facts }) {
-  const had = readChoice(folder); const kept = had && !(had.doubts?.length && !had.checked) ? had : null; const words = kept?.words ?? wordsFor(script, facts); await drawThree(script, folder, { words, theme, format }); const choice = kept && fs.existsSync(path.join(folder, fileOf(kept.choice))) ? kept.choice : pictureIn(folder, script) ? '2' : '1';
-  await use(folder, choice); writeJsonFile(path.join(folder, NOTE), kept ? { ...kept, choice } : { choice, words, over: true, checked: false, doubts: [] });
+// When none of the ready-made pictures is about this subject and there is a Cloudflare key, one is made for it.
+// If that doesn't work out, the video goes on with the ready-made ones.
+export async function makeThumbnails(script, folder, { theme, format, facts, painter = paint }) {
+  const had = readChoice(folder); const kept = had && !(had.doubts?.length && !had.checked) ? had : null; const words = kept?.words ?? wordsFor(script, facts); const over = kept?.over !== false; const names = await drawThree(script, folder, { words, theme, format, over }); let ai = kept?.ai ?? null; let fresh = false;
+  if (!kept && canPaint() && hasScenes() && !fits(script, words)) try { const got = await painter(askFor(script, { words, format })); await keepMade(folder, got.data); ai = got.about; fresh = true; } catch (error) { log.info(error instanceof UserError ? error.message : `No picture was made for this video: ${error.message}`); }
+  if (ai && !await drawMade(script, folder, { words, format, over })) { ai = null; fresh = false; } const choice = fresh ? 'ai' : kept && fs.existsSync(path.join(folder, fileOf(kept.choice))) ? kept.choice : !hasScenes() && pictureIn(folder, script) ? '2' : '1';
+  await use(folder, choice); writeJsonFile(path.join(folder, NOTE), { ...(kept ?? { words, over: true, checked: false, doubts: [] }), choice, names, ai });
 }
 async function use(folder, choice) { const file = path.join(folder, 'thumbnail.jpg'); fs.copyFileSync(path.join(folder, fileOf(choice)), `${file}.tmp`); await move(`${file}.tmp`, file); }
 
@@ -132,24 +150,31 @@ const LOCKED = 'You approved this video with its thumbnail, so it can\'t change 
 export const lockedWhy = (video) => (['draft', 'uploaded'].includes(video.status) ? null : ['approved', 'uploading'].includes(video.status) ? LOCKED : 'This video isn\'t finished, so it has no thumbnail yet.');
 function scriptOf(video) { const file = at(video, 'script.md'); if (!fs.existsSync(file)) throw new UserError('The script of this video is gone, so its thumbnail can\'t be drawn again.', 'not_found'); return parseScript(fs.readFileSync(file, 'utf8'), 'script.md'); }
 const looksOf = (video) => ({ format: video.details?.format === 'short' ? 'short' : 'wide', theme: themeFor(asMade(loadSettings(), video.details)) });
-const versionOf = (video) => { let v = 0; for (const n of ['thumbnail.jpg', ...['1', '2', '3', 'own'].map(fileOf)]) try { v = Math.max(v, fs.statSync(at(video, n)).mtimeMs); } catch { /* not there */ } return Math.round(v); };
+const versionOf = (video) => { let v = 0; for (const n of ['thumbnail.jpg', ...CHOICES.map(fileOf)]) try { v = Math.max(v, fs.statSync(at(video, n)).mtimeMs); } catch { /* not there */ } return Math.round(v); };
 
 // What the page shows. An older video gets its three drawn here, and keeps the one it has.
+const drawn = new Map(); // an older video keeps its thumbnail until you pick, so there is no note yet to keep the names in
 export async function thumbnailsOf(video) {
   const locked = lockedWhy(video); let note = readChoice(video.folder); const look = looksOf(video);
-  if (!locked && [1, 2, 3].some((n) => !fs.existsSync(at(video, fileOf(n))))) { const script = scriptOf(video); note ??= { choice: null, words: wordsFor(script, video.facts), over: true, checked: false, doubts: [] }; await drawThree(script, video.folder, { ...look, words: note.words }); } else if (!note && !locked) note = { choice: null, words: wordsFor(scriptOf(video), video.facts), over: true, checked: false, doubts: [] };
-  const doubts = note?.doubts ?? []; return { locked, format: look.format, choice: note?.choice ?? null, words: note?.words ?? '', over: note?.over !== false, picture: note?.picture ?? null, own: fs.existsSync(at(video, fileOf('own'))), doubts, checked: Boolean(note?.checked), pending: doubts.length > 0 && !note.checked && !(note.choice === 'own' && note.over === false), names: NAMES, version: versionOf(video) };
+  if (!locked && [1, 2, 3].some((n) => !fs.existsSync(at(video, fileOf(n))))) { const script = scriptOf(video); note ??= { choice: null, words: wordsFor(script, video.facts), over: true, checked: false, doubts: [] }; const names = await drawThree(script, video.folder, { ...look, words: note.words, over: note.over }); note = { ...note, names }; if (note.choice) writeJsonFile(at(video, NOTE), note); else drawn.set(video.folder, names); } else if (!note && !locked) note = { choice: null, words: wordsFor(scriptOf(video), video.facts), over: true, checked: false, doubts: [] };
+  const doubts = note?.doubts ?? []; return { locked, format: look.format, choice: note?.choice ?? null, words: note?.words ?? '', over: note?.over !== false, picture: note?.picture ?? null, own: fs.existsSync(at(video, fileOf('own'))), ai: fs.existsSync(at(video, fileOf('ai'))) ? note?.ai ?? '' : null, paints: canPaint(), doubts, checked: Boolean(note?.checked), pending: doubts.length > 0 && !note.checked && note.over !== false, names: note?.names ?? drawn.get(video.folder) ?? NAMES, version: versionOf(video) };
 }
 
 // Draws what was asked for, and makes it thumbnail.jpg unless it says something the video doesn't.
 // "still" is asked again right before that file changes, because an approval may have come in meanwhile.
 export async function chooseThumbnail(video, wish, still = () => null) {
   const stop = () => { const why = lockedWhy(video) ?? still(); if (why) throw new UserError(why, 'wrong_state'); }; stop(); const before = await thumbnailsOf(video); const script = scriptOf(video); const look = looksOf(video);
-  const words = wish.words === undefined ? before.words : cleanWords(wish.words); const choice = String(wish.choice ?? before.choice ?? '1'); if (!['1', '2', '3', 'own'].includes(choice)) throw new UserError('Pick one of the three thumbnails, or your own picture.'); const over = wish.over === undefined ? before.over : wish.over === true; const again = words !== before.words;
-  let { picture } = before; const kept = ['png', 'jpg'].map((e) => at(video, `thumbnail-picture.${e}`));
+  const words = wish.words === undefined ? before.words : cleanWords(wish.words); const choice = String(wish.choice ?? before.choice ?? '1'); if (!CHOICES.includes(choice)) throw new UserError('Pick one of the thumbnails, or your own picture.'); const over = wish.over === undefined ? before.over : wish.over === true; const again = words !== before.words; const redraw = again || over !== before.over;
+  let { picture, names, ai } = before; const kept = ['png', 'jpg'].map((e) => at(video, `thumbnail-picture.${e}`));
   if (wish.picture) { const m = mediaItem(String(wish.picture)); if (!m || m.kind !== 'picture') throw new UserError('That picture isn\'t on this PC any more. Pick another one, or add it again.', 'no_media'); stop(); for (const f of kept) fs.rmSync(f, { force: true, maxRetries: 3 }); fs.copyFileSync(m.file, m.png ? kept[0] : kept[1]); picture = { id: m.id, name: m.name }; }
-  if (again) await drawThree(script, video.folder, { ...look, words, strict: true });
+  if (redraw) names = await drawThree(script, video.folder, { ...look, words, over, strict: true });
+  if (wish.made) { stop(); await keepMade(video.folder, wish.made.data); ai = wish.made.about; } if (wish.made || (redraw && ai !== null)) ai = await drawMade(script, video.folder, { ...look, words, over, strict: true }) ? ai : null; if (choice === 'ai' && ai === null) throw new UserError('There is no picture made for this video yet. Press the button for it first.');
   if (picture && (again || wish.picture || over !== before.over || !before.own)) { const image = await openPicture(kept.find((f) => fs.existsSync(f))); if (image) await save(drawThumbnail('own', { ...look, words, over, picture: image, strict: true }).canvas, at(video, fileOf('own'))); else picture = null; }
   if (choice === 'own' && !picture) throw new UserError('Pick a picture first.'); const doubts = again ? notInVideo(words, script) : before.doubts; const checked = doubts.length > 0 && (wish.checked === undefined ? !again && before.checked : wish.checked === true);
-  stop(); writeJsonFile(at(video, NOTE), { choice, words, over, picture, doubts, checked }); if (!doubts.length || checked || (choice === 'own' && !over)) await use(video.folder, choice); return thumbnailsOf(video);
+  stop(); writeJsonFile(at(video, NOTE), { choice, words, over, picture, doubts, checked, names, ai }); if (!doubts.length || checked || !over) await use(video.folder, choice); return thumbnailsOf(video);
+}
+// A new picture for this video, made by the AI. Making it takes a while, so that part runs beside everything
+// else, and "store" puts the result in when it is there.
+export async function paintThumbnail(video, { store, painter = paint }) {
+  const why = lockedWhy(video); if (why) throw new UserError(why, 'wrong_state'); const script = scriptOf(video); const now = await thumbnailsOf(video); const made = await painter(askFor(script, { words: now.words, format: now.format })); return store({ made, choice: 'ai' });
 }

@@ -2,6 +2,7 @@
 
 ## In this download
 - **The original project:** darkzOGx/youtube-automation-agent, MIT. Its license is `LICENSE`.
+- **The pictures for the thumbnails**, in `assets/thumbs`, were made for this program with [Blender](https://www.blender.org). The land on the globe comes from [Natural Earth](https://www.naturalearthdata.com), which is in the public domain. No brand or company is in them, and a coin only carries its name in plain letters.
 - **Fonts of the app's skins**, all under the SIL Open Font License 1.1, each with its license in `dashboard/skins/fonts`: B612, Barlow, Cabin, Figtree, IBM Plex Sans, JetBrains Mono, Jersey 15, Manrope, Oxanium, Press Start 2P, Saira, Saira Stencil One, Sora and Zilla Slab. The backdrops were drawn for this app.
 - **Fonts**, all under the SIL Open Font License 1.1, which allows use in videos that earn. Each has its license in `assets/fonts` as `LICENSE-` and its name: Anton, Archivo Black, Bangers, Barlow Condensed, Caveat Brush, Chakra Petch, Cinzel, Courier Prime, Exo 2, Fraunces, Inter, JetBrains Mono, Josefin Sans, Lora, Nunito, Orbitron, Oswald, Patrick Hand, Playfair Display, Quicksand, Racing Sans One, Rajdhani, Share Tech Mono, Space Grotesk and Tilt Neon. The bot reads them as smaller files made from the originals.
 - **Instrument recordings** for the music and sound effects: Versilian Community Sample Library, by Versilian Studios, CC0 1.0. Details are in `assets/sound/LICENSE.txt`. The songs are written by this program, new for each video.
@@ -44,4 +45,4 @@ What a video used is written down in its folder, in `footage.json`, `sound-credi
 - **ffmpeg** in the Gyan.dev build, GPL 3.0. The bot runs it as a separate program and doesn't contain it.
 
 ## Only if you set them up yourself
-Google Gemini, Ollama and the model you pick in it, OpenAI, ElevenLabs, HeyGen and MuseTalk each have their own terms.
+Google Gemini, Cloudflare Workers AI with FLUX.2 by Black Forest Labs ([terms](https://bfl.ai/legal/terms-of-service), 18 and up), Ollama and the model you pick in it, OpenAI, ElevenLabs, HeyGen and MuseTalk each have their own terms.

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { paths } from './config.js';
 import { UserError } from './logger.js';
 import { contrast, mix as blend, on, readable, roundBox, sprite } from './looks/kit.js';
-import { backs, findFigures } from '../agents/fact-check-agent.js';
+import { backs, findFigures, partly } from '../agents/fact-check-agent.js';
 import { VISUAL_KINDS, fromSource, rowOf, rowProblems } from './visual-tags.js';
 import { capturePage } from './pages/capture.js';
 import { hostOf, mayShow, siteName } from './pages/sites.js';
@@ -136,7 +136,7 @@ export async function prepareVisuals(script, { sources = [], folder = null, form
 // Adds what was found here to the result of the fact check.
 export function addToFacts(facts, { warnings, figures }) {
   if (!warnings.length && !figures.length) return facts; const all = [...facts.figures, ...figures]; const open = all.filter((f) => !['in source', 'your note'].includes(f.status)); const w = [...facts.warnings, ...warnings];
-  return { ...facts, figures: all, warnings: w, needsReview: open.length + w.length > 0, summary: `${all.length - open.length} of ${all.length} figures backed${w.length ? `, ${w.length} wording warning${w.length > 1 ? 's' : ''}` : ''}. Statements without numbers are not checked by this tool.` };
+  return { ...facts, figures: all, warnings: w, needsReview: open.length + w.length > 0, summary: `${all.length - open.length} of ${all.length} figures backed${partly(all)}${w.length ? `, ${w.length} wording warning${w.length > 1 ? 's' : ''}` : ''}. Statements without numbers are not checked by this tool.` };
 }
 
 // Puts the pictures and the numbers in the video's own folder, so that a chart or a page can

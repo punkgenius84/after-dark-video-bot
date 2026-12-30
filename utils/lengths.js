@@ -20,6 +20,8 @@ export const LENGTH_IDS = [...new Set([...LENGTHS.short, ...LENGTHS.wide].map((l
 export function lengthFor(id, shape = 'wide') {
   const list = LENGTHS[shape] ?? LENGTHS.wide; const of = (x) => list.find((l) => l.id === x); if (!id) return of(USUAL[shape] ?? '3min'); return of(id) ?? of(OLD[shape]?.[id]) ?? (shape === 'short' ? of('3min') : list[0]);
 }
+// The one that comes closest to a video of that many seconds, or null when that isn't known.
+export function closestLength(seconds, shape = 'wide') { if (!(seconds > 0)) return null; const list = LENGTHS[shape] ?? LENGTHS.wide; const mid = (l) => (l.aim[0] + l.aim[1]) / 2; return list.reduce((a, b) => (Math.abs(mid(b) - seconds) < Math.abs(mid(a) - seconds) ? b : a)).id; }
 // For a length somebody asked for by name. A wrong pair is said, not quietly turned into another one.
 export function checkLength(id, shape) {
   if (!id) return; if (!ANY_LENGTH.includes(id)) throw new UserError('Pick a length from the list.'); if (OLD.wide[id] ? shape === 'short' && id !== 'short' : !LENGTHS[shape].some((l) => l.id === id)) throw new UserError(`${shape === 'short' ? 'A YouTube Short can be 3 minutes at most, so that length doesn\'t fit. Pick' : 'That length is for a Short. Pick'} ${LENGTHS[shape].map((l) => l.name).join(', ').replace(/, ([^,]+)$/, ' or $1')}.`, 'too_long');

@@ -38,24 +38,31 @@
         <div class="changing" id="changing" hidden></div>
         <div id="by-trends" class="part by-trends" hidden>
           <div class="head"><h2><b class="step-no">1</b>Pick what it's about</h2><a class="how-link" href="#howto/trends">How it works</a><p id="trends-note" role="status"></p><p id="trends-ago"></p><button type="button" class="quiet" id="trends-look">Look now</button></div>
+          <div class="chips trend-views" id="trend-views" role="radiogroup" aria-label="Which list"><label><input type="radio" name="trend-view" value="mine" checked><span>Your topics</span></label><label><input type="radio" name="trend-view" value="top"><span>Top videos</span></label><label><input type="radio" name="trend-view" value="google"><span>Hot on Google</span></label></div>
       <p class="trend-alert" id="trends-problem" role="alert" hidden><span id="trends-problem-text"></span> <a href="#setup/youtube" id="trends-fix" hidden>Open Setup</a></p>
-      <div class="first" id="trends-first" hidden>
+      <div class="first only-mine" id="trends-first" hidden>
       <h2>What is your channel about?</h2><p>Tap a few topics. Then see what people are watching on them this week.</p>
       <div class="starters" id="trends-starters"></div>
       <form class="tags" id="first-add"><input id="first-topic" maxlength="60" aria-label="A topic of your own" placeholder="Or type your own"><button>Add</button></form>
       <div class="row"><button type="button" class="go" id="trends-show">Show me what's trending</button><p class="hint" id="trends-count" role="status"></p></div>
     </div>
-      <form class="tags" id="trends-add"><span class="label" id="trends-label">Your topics</span><ul id="trends-topics" aria-labelledby="trends-label"></ul><input id="trends-topic" maxlength="60" aria-label="Add a topic" placeholder="Add a topic"><button>Add</button><span class="ideas" id="trends-suggest" role="group" aria-label="Topics you could add"></span></form>
-      <p class="narrow" id="trends-narrow" hidden></p>
-    <p class="hint" id="trends-auto" hidden>These came from your own channel. Take off any that don't fit.</p><p class="error" id="trends-add-error" role="alert"></p>
+      <form class="tags only-mine" id="trends-add"><span class="label" id="trends-label">Your topics</span><ul id="trends-topics" aria-labelledby="trends-label"></ul><input id="trends-topic" maxlength="60" aria-label="Add a topic" placeholder="Add a topic"><button>Add</button><span class="ideas" id="trends-suggest" role="group" aria-label="Topics you could add"></span></form>
+      <p class="narrow only-mine" id="trends-narrow" hidden></p>
+    <p class="hint only-mine" id="trends-auto" hidden>These came from your own channel. Take off any that don't fit.</p><p class="error" id="trends-add-error" role="alert"></p>
           <div class="fact-switch slim-facts" id="facts-trends"></div>
-      <ol class="stages" id="trends-stages" hidden></ol>
-      <div class="trend-bar" id="trends-bar"><div class="chips" role="radiogroup" aria-label="Sort by"><label><input type="radio" name="trend-sort" value="new" checked><span>Newest and most watched</span></label><label><input type="radio" name="trend-sort" value="small"><span>Smallest channels first</span></label></div><p class="hint" id="trends-hidden"></p></div>
+      <ol class="stages only-mine" id="trends-stages" hidden></ol>
+      <div class="wide-top only-wide" id="wide">
+        <p class="hint" id="wide-say"></p>
+        <div class="wide-filters" id="wide-filters"><div class="chips" id="wide-of" role="radiogroup" aria-label="Subject"></div><div class="chips" id="wide-size" role="radiogroup" aria-label="How long"><label><input type="radio" name="wide-size" value="all" checked><span>Any length</span></label><label><input type="radio" name="wide-size" value="short"><span>Up to 3 min</span></label><label><input type="radio" name="wide-size" value="long"><span>Longer</span></label></div></div>
+        <label class="check" id="wide-views-row"><input type="checkbox" id="wide-views" checked><span>Use my channel's views when one fits</span></label>
+      </div>
+      <div class="trend-bar only-mine" id="trends-bar"><div class="chips" role="radiogroup" aria-label="Sort by"><label><input type="radio" name="trend-sort" value="new" checked><span>Newest and most watched</span></label><label><input type="radio" name="trend-sort" value="small"><span>Smallest channels first</span></label></div><p class="hint" id="trends-hidden"></p></div>
       <ul class="trend-list" id="trends-list" aria-label="What people are watching"></ul>
           <button type="button" class="quiet show-all" id="trends-all" hidden></button>
+          <div class="searched only-wide" id="typed" hidden><h3>What people typed to find your videos</h3><p class="hint" id="typed-say"></p><div class="chips" id="typed-words"></div></div>
           <form class="idea" id="idea-form"><h3>Got your own idea?</h3><p class="hint">Something you saw on TikTok or anywhere else. Say it in a few words and it gets made the same way.</p>
         <div class="row"><input id="idea-subject" maxlength="300" aria-label="Your idea" placeholder="Fake wallet apps in the app stores"><button>Make this video</button></div><p class="error" id="idea-error" role="alert"></p><p id="idea-fix" hidden><a href="#setup/writer">Open Setup</a></p></form>
-          <div class="searched" id="trends-google" hidden><h3>Searched a lot on Google</h3><p class="hint" id="trends-google-note"></p><div class="chips" id="trends-terms"></div></div>
+          <div class="searched only-mine" id="trends-google" hidden><h3>Searched a lot on Google</h3><p class="hint" id="trends-google-note"></p><div class="chips" id="trends-terms"></div></div>
       <details class="owner" id="owner"><summary><b>Make it sound like your channel</b> <span id="owner-state"></span></summary>
       <form id="owner-form">
         <label class="field">What your channel is about<input id="owner-about" maxlength="400" placeholder="Weeknight dinners for people with a tiny kitchen and no time"><span class="hint">Trends that don't belong here get passed over. Leave it blank and it goes by your topics.</span></label>
@@ -64,12 +71,12 @@
         <div class="row"><button>Save</button><p class="hint" id="owner-said" role="status"></p></div><p class="error" id="owner-error" role="alert"></p>
         <p class="hint">With Gemini as your writer, these lines go to Google together with each script. Don't put anything private in them.</p>
       </form></details>
-          <details class="owner" id="by-day"><summary><b>Let it look every day</b> <span id="by-day-state"></span></summary>
+          <details class="owner only-mine" id="by-day"><summary><b>Let it look every day</b> <span id="by-day-state"></span></summary>
             <div class="trend-foot"><div class="by-itself" id="by-itself"><label class="check"><input type="checkbox" id="trends-daily"><span>Look by itself once a day, after 7 in the morning. It only fills this list.</span></label>
         <label class="check"><input type="checkbox" id="trends-draft"><span>Also make one draft a day by itself. It never uploads.</span></label></div>
             <p class="error" id="trends-daily-error" role="alert"></p><p class="hint" id="trends-left"></p>
         <p class="hint" id="trends-gemini"></p>
-            <p class="hint">Titles, pictures and counts come from YouTube, and the titles and counts are deleted from this PC after 7 days. News pages are found with <a href="https://www.gdeltproject.org" target="_blank" rel="noreferrer">GDELT</a>. Top searches come from <a href="https://www.google.com/trends" target="_blank" rel="noreferrer">Google Trends</a>. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube's terms</a>, <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google's privacy policy</a></p></div></details>
+            <p class="hint">Titles, pictures, counts and how a video is built come from YouTube, and what is kept of them is deleted from this PC after 7 days. News pages are found with <a href="https://www.gdeltproject.org" target="_blank" rel="noreferrer">GDELT</a>. Top searches come from <a href="https://www.google.com/trends" target="_blank" rel="noreferrer">Google Trends</a>. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube's terms</a>, <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google's privacy policy</a></p></div></details>
         </div>
         <div id="by-topic" class="part" hidden>
           <h2><b class="step-no">1</b>Say what it's about</h2>
@@ -125,7 +132,7 @@
           <div class="needs" id="needs" role="status" hidden><p id="needs-text"></p><a class="cta" id="needs-fix" href="#setup"></a></div>
           <button type="button" class="go" id="go">Make this video</button>
           <p class="holding" id="go-wait" role="status"></p>
-          <div class="ride" id="trends-ride" hidden><button type="button" class="go" id="trends-pick">Pick one and make it</button></div>
+          <div class="ride only-mine" id="trends-ride" hidden><button type="button" class="go" id="trends-pick">Pick one and make it</button></div>
           <p class="error" id="make-error" role="alert"></p>
           <div class="ride-said" id="ride-said" hidden><p id="ride-next"></p><p class="ride-stop" id="ride-stop" role="alert" hidden><span id="ride-why"></span> <a class="button" id="ride-fix" href="#setup" hidden>Open Setup</a></p></div>
           <p class="hint" id="shape-hint" role="status"></p>
@@ -181,10 +188,15 @@
         <li id="st-free"><i></i><div class="station"><h2>A free voice <small>needed</small></h2><p class="state" id="free-state"></p>
           <div id="free-get"><p>13 natural voices that run on this PC, with no account. It's a 334 MB download, once.</p><div class="row"><button type="button" id="free-button">Get the free voices</button><p class="error" id="free-error" role="alert"></p></div><p class="holding" id="free-wait" role="status"></p></div></div></li>
         <li id="st-writer"><i></i><div class="station"><h2>The AI writer <small>optional</small></h2><p class="state" id="writer-state"></p>
-          <form id="writer-form"><p>It writes the script for <b>A topic</b>, <b>Trends</b> and your <b>Week</b>. You don't need it for your own scripts. The key is free. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Open Google's key page</a>, press Create API key, copy it, and paste it here.</p>
+          <form id="writer-form"><p>It writes the script for <b>A topic</b>, <b>Trends</b> and your <b>Week</b>. You don't need it for your own scripts. The key is free.</p>
+            <ol class="steps">
+              <li><a href="https://accounts.google.com" target="_blank" rel="noreferrer">Sign in to Google</a>, or create a free Google account there. The one you use for YouTube is fine. Once you see your account, come back here.</li>
+              <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Open the page that makes the key</a>. It only works after step 1. The first time, Google asks you to agree to its terms. If you end up on another page after that, come back here and press this link again.</li>
+              <li>If a key is already on that page, copy that one. If not, press <b>Create API key</b> and copy the new one. Paste it in the box here and press <b>Test and save</b>.</li>
+            </ol>
             <div class="row"><input type="password" id="key" aria-label="Gemini key" autocomplete="off" spellcheck="false" placeholder="Paste the key"><button>Test and save</button></div><p class="hint">It stays on this PC and is never shown again. On the free plan, Google may use what you send it to improve its products.</p><p class="error" id="writer-error" role="alert"></p></form></div></li>
         <li id="st-youtube"><i></i><div class="station"><h2>YouTube <small>optional</small></h2><p class="state" id="youtube-state"></p>
-          <div id="youtube-steps"><p>For uploading, Trends and your numbers. You can leave it for later: every finished video has its file and its text ready, so you can also upload it by hand. It takes about ten minutes, once.</p>
+          <div id="youtube-steps"><p>For uploading, Trends and your numbers. You can leave it for later: every finished video has its file and its text ready, so you can also upload it by hand. It takes about ten minutes, once.</p><p>If one of these links shows a sign-in page, sign in to Google, come back here and press the link again.</p>
             <ol class="steps">
               <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Make a new Google project</a>. Any name works.</li>
               <li>Press Enable on <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">YouTube Data API v3</a> and on <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noreferrer">YouTube Analytics API</a>.</li>
@@ -193,6 +205,7 @@
               <li><button type="button" id="signin">Sign in to YouTube</button> Google's page opens. Tick both boxes.<p class="holding" id="signin-wait" role="status"></p></li>
             </ol></div><p id="verify">Optional: <a href="https://www.youtube.com/verify" target="_blank" rel="noreferrer">Verify your phone with YouTube</a>, so your own thumbnails work. <a href="https://support.google.com/youtube/answer/171664" target="_blank" rel="noreferrer">What YouTube says about it</a></p><button type="button" class="link" id="signin-again" hidden>Sign in again</button><p class="holding" id="again-wait" role="status"></p><p class="error" id="youtube-error" role="alert"></p></div></li>
         <li id="st-footage"></li>
+        <li id="st-paint"></li>
         <li id="st-voice"><i></i><div class="station"><h2>Your own voice <small>optional</small></h2><p class="state" id="voice-state"></p>
           <button type="button" id="voice-files" hidden>Get the files for the voice you added</button>
           <div id="voice-has" hidden>

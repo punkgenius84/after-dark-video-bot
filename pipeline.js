@@ -24,6 +24,8 @@ import { applyMode, basisOf, factMode } from './utils/fact-mode.js';
 import { prepareTrend } from './utils/trend-make.js';
 import { checkAgain, ownOpening, withOpening } from './utils/openings.js';
 import { listTrends } from './utils/trends.js';
+import { findRow } from './utils/top-videos.js';
+import { dropTranscript } from './utils/viral-format.js';
 import { copiedRun } from './utils/trend-names.js';
 import { checkVideo } from './utils/boring-check.js';
 import { makeSpanish } from './utils/spanish.js';
@@ -39,12 +41,13 @@ const log = new Logger('agent');
 const voiceOf = (s) => (s.voiceEngine === 'kokoro' || (s.voiceEngine === 'auto' && kokoroReady()) ? s.voice : s.voiceEngine === 'auto' ? null : s.voiceEngine);
 
 // "openings" lets the owner pick the first line: it writes, stops there and waits.
-export async function makeVideo({ db, scriptFile, topic, trend, angle, length, sourceUrls, format, theme, colors, voice, face, sound, footage, media, mediaRoot, openings: choose = false, again = null, factCheck: check, onProgress = () => {}, speakWith, faceMaker, fetchImpl, readOptions, youtube, now, capture }) {
+export async function makeVideo({ db, scriptFile, topic, trend, angle, views = true, length, sourceUrls, format, theme, colors, voice, face, sound, footage, media, mediaRoot, openings: choose = false, again = null, factCheck: check, onProgress = () => {}, speakWith, faceMaker, fetchImpl, readOptions, youtube, now, capture }) {
   const own = checkPlan(media, mediaRoot); const words = own?.over?.words; if (own?.over && (topic || trend)) throw new UserError('Type the words for your video, or pick a script. A topic can\'t be used there.');
   if ([scriptFile, topic, trend, words].filter(Boolean).length !== 1) throw new UserError('Give me either a script file or a topic.');
   if (![undefined, null, 'on', 'off'].includes(footage)) throw new UserError('Real footage can be on or off.');
   return withLock(path.join(paths.data, 'making.lock'), 'Another video is being made. Wait for it to finish.', async () => {
-    const settings = { ...withVoice(loadSettings(), voice), ...(check ? { factCheck: factMode(check) } : {}) }; const mode = factMode(settings.factCheck); let basis = null; const off = mode === 'off'; const clips = own?.over ? 'off' : footage ?? settings.footage; let script; let facts; let writtenBy; let simpler = null; let over = null; let sources = []; let picked = null; let openings = null; let asks = []; const typed = () => { const t = typedList(script); asks = t.asks; script = t.script; }; const writer = () => new ScriptWriterAgent({ settings, fetchImpl, readOptions });
+    const settings = { ...withVoice(loadSettings(), voice), ...(check ? { factCheck: factMode(check) } : {}) }; if (views === false) settings.owner = { ...settings.owner, views: [] }; // your own views stay out of this one
+    const mode = factMode(settings.factCheck); let basis = null; const off = mode === 'off'; const clips = own?.over ? 'off' : footage ?? settings.footage; let script; let facts; let writtenBy; let simpler = null; let over = null; let sources = []; let picked = null; let openings = null; let asks = []; const typed = () => { const t = typedList(script); asks = t.asks; script = t.script; }; const writer = () => new ScriptWriterAgent({ settings, fetchImpl, readOptions });
     if (!speakWith) chooseEngine(settings); // find out now, not after the writing
     const withFace = own?.over ? 'off' : chooseFace(face ?? settings.face); if (withFace === 'local' && !faceMaker) await checkCard();
     const heard = soundFor(settings, sound); // a song that is gone is found out now too
@@ -68,7 +71,7 @@ export async function makeVideo({ db, scriptFile, topic, trend, angle, length, s
       const skip = new Set(); const passed = new Map(); let dull = 0; let pageless = 0; let refused = 0; let open; const DULL = 2;
       for (;;) {
         try { picked = await prepareTrend({ db, ...trend, take: angle, sources: sourceUrls, length, shape, settings, fetchImpl, readOptions, youtube, now, onProgress, skip, passed }); } catch (error) { if (!dull || !['no_research', 'no_trend'].includes(error.code)) throw error; throw Object.assign(new UserError('Nothing on your list would make a video worth watching right now, so I made none. Look again later, add a topic, or press Change it first on a subject and add your own take or a page.', 'no_trend'), { why: 'content' }); } onProgress('Researching and writing', 0); const mayDrop = !off && picked.more && dull < DULL && !sourceUrls?.length;
-        try { ({ script, facts, writtenBy, simpler, sources, openings, open, lengthNote } = await writer().write({ ...picked, shape, mayDrop })); break; } catch (error) {
+        try { ({ script, facts, writtenBy, simpler, sources, openings, open, lengthNote } = await writer().write({ ...picked, shape, mayDrop })); if (picked.video) dropTranscript(db, picked.video); break; } catch (error) {
           if (!['needs_page', 'dull', 'ai_refused'].includes(error.code) || !picked.more) throw error; if (error.code === 'ai_refused') { refused += 1; if (refused > 2) throw error; note(`The AI service said no to "${picked.topic}", so I'm going on to the next one`); passed.set(picked.topic, 'the AI service itself said no to it'); skip.add(picked.trend.key); continue; } if (error.code === 'dull') { dull += 1; note(`${error.message}. I'm going on to the next one`); passed.set(picked.topic, 'it would have made a dull video'); }
           else { pageless += 1; if (pageless > 3) throw new UserError('The AI writer said about four subjects in a row that they can\'t be written honestly without a page, so I stopped there. Press Change it first on a subject and paste the address of an article, or add another topic.', 'needs_page'); note(`"${picked.topic}" needs a page, so I'm going on to the next one`); passed.set(picked.topic, 'the pages found weren\'t enough to write it honestly'); } skip.add(picked.trend.key);
         }
@@ -171,7 +174,7 @@ export async function carryOn({ db, id, dollars, onProgress = () => {}, speakWit
   });
 }
 
-const noTitles = (db, plan, { say, show }) => { const key = plan.trend?.key; if (!key) return; const row = listTrends({ db, full: true }).rows.find((r) => r.key === key || r.more?.ids.includes(key)); const run = [say, show].map((t) => copiedRun(t, row?.more?.titles ?? [])).find(Boolean); if (run) throw new UserError(`"${run}" comes from the title of a trending video. Say it in your own words.`); };
+const noTitles = (db, plan, { say, show }) => { const key = plan.trend?.key; if (!key) return; const row = findRow(db, key) ?? listTrends({ db, full: true }).rows.find((r) => r.key === key || r.more?.ids.includes(key)); const run = [say, show].map((t) => copiedRun(t, row?.more?.titles ?? [])).find(Boolean); if (run) throw new UserError(`"${run}" comes from the title of a trending video. Say it in your own words.`); };
 
 // The owner's pick for the first line. A video that waits carries on with it. With "another", a finished
 // one stays as it is, and a new draft is made from the same plan. It never spends: a paid face asks for

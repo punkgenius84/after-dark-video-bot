@@ -10,12 +10,12 @@ export const sum = (data) => crypto.createHash('sha256').update(data).digest('he
 // The license of the project this was built from. It has to stay, word for word.
 const LICENSE_START = 'MIT License\n\nCopyright (c) 2025 YouTube Automation Agent Contributors\n'; const LICENSE_TEXT = '0637d0e4accdfba32d1f8723892a882fe85057ea4860ec35bfcca578782e49a0';
 
-// Only for people who work on the bot. These are in the repo and not in the zip.
+// Only for people who work on the bot. These are in the repo and not in the zip, and neither is scripts/thumbs, which makes the pictures in assets/thumbs.
 const NOT_IN_ZIP = new Set(['docs', 'tools', '.github', 'dist', '.gitignore', '.gitattributes', 'HOSTING.md']);
 const NEVER = new Set(['node_modules', 'data', 'models', '.update', '.git']);
 // Your own scripts live in this folder too, so only these three names are released from it.
 const EXAMPLES = new Set(['sim-swap.md', 'quick-test.md', 'README.txt']);
-const KINDS = /\.(js|mjs|json|md|txt|html|css|bat|otf|ttf|woff2|svg|png|ico|jpg|webp|yml|example)$|(^|\/)(LICENSE|NOTICE|\.gitignore|\.gitattributes|\.nojekyll)$/;
+const KINDS = /\.(js|mjs|json|md|txt|html|css|bat|ps1|py|sh|otf|ttf|woff2|svg|png|ico|jpg|webp|yml|example)$|(^|\/)(LICENSE|NOTICE|\.gitignore|\.gitattributes|\.nojekyll)$/;
 
 // Sound and video only from these two places: the look previews the bot drew, and packs with a license beside them.
 const MEDIA = /^(?:dashboard\/looks\/[\w-]+\.mp4|assets\/[\w-]+\/(?:[\w .-]+\/)*[\w .-]+\.(?:mp3|ogg|opus|m4a|wav|flac|mp4))$/;
@@ -36,7 +36,7 @@ export function collect(root) {
     if (first === 'my-scripts' && !EXAMPLES.has(name.slice(11))) { problems.push(`${name}: not one of the example scripts. If it should be public, add it to EXAMPLES in tools/release-lib.mjs`); continue; }
     if (!KINDS.test(name) && !MEDIA.test(name) && !LOOK.test(name)) { problems.push(`${name}: a kind of file that isn't released`); continue; }
     if (badPath(name)) { problems.push(`${name}: a name the updater refuses`); continue; }
-    files.push({ name, data: fs.readFileSync(path.join(root, ...name.split('/'))), zip: !NOT_IN_ZIP.has(first) && name !== 'test/release-tools.test.js' });
+    files.push({ name, data: fs.readFileSync(path.join(root, ...name.split('/'))), zip: !NOT_IN_ZIP.has(first) && name !== 'test/release-tools.test.js' && !name.startsWith('scripts/thumbs/') });
   }
   return { files, problems };
 }

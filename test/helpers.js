@@ -5,7 +5,7 @@ import path from 'node:path';
 import { after } from 'node:test';
 
 export const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'yta-test-'));
-for (const k of ['GEMINI_API_KEY', 'GEMINI_MODEL', 'OPENAI_API_KEY', 'ELEVENLABS_API_KEY']) process.env[k] = '';
+for (const k of ['GEMINI_API_KEY', 'GEMINI_MODEL', 'OPENAI_API_KEY', 'ELEVENLABS_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN']) process.env[k] = '';
 Object.assign(process.env, { DATA_DIR: path.join(temp, 'data'), CONFIG_DIR: path.join(temp, 'config'), WRITER: 'auto', SCRIPT_CARE: 'quick', OLLAMA_URL: 'http://127.0.0.1:9', WRITER_WAIT: '1' });
 after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 5 }));
 

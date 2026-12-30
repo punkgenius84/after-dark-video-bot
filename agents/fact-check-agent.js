@@ -3,7 +3,7 @@
 // can't judge whether a sentence without numbers is true.
 import { sentences } from '../utils/script-file.js';
 import { visualClaims } from '../utils/visual-tags.js';
-import { contextOf } from '../utils/in-context.js';
+import { contextOf, isYear } from '../utils/in-context.js';
 
 const SCALE = { thousand: 1e3, k: 1e3, million: 1e6, m: 1e6, billion: 1e9, b: 1e9, bn: 1e9, trillion: 1e12 };
 const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 };
@@ -56,8 +56,17 @@ const VAGUE = [
   [/\bguarantee(?:d|s)?\b|\bcan'?t lose\b|\brisk[- ]free\b|\b100% (?:safe|certain|sure)\b/i, 'promises a sure result'],
 ];
 
+// "January 21": the page has to have that day of that month, not just a 21 somewhere.
+const MONTH = '(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\\.?';
+const DAY = new RegExp(`\\b${MONTH}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?!\\s*(?:%|percent))|\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}(?![a-z])`, 'gi');
+const daysIn = (text) => [...String(text ?? '').matchAll(DAY)].map((m) => `${(m[1] ?? m[4]).slice(0, 3).toLowerCase()} ${Number(m[2] ?? m[3])}`);
+const isDay = (claim, text) => claim.kind === 'number' && !claim.money && claim.step === 1 && claim.value <= 31 && daysIn(text).find((d) => d.endsWith(` ${claim.value}`));
+
 // A page is read for its figures once, however often a script is checked against it.
 const read = new WeakMap(); function figuresOf(page) { if (!read.has(page)) read.set(page, findFigures(page.text)); return read.get(page); }
+
+// How many of them the page backs only in part. Information for the owner, never a stop.
+export const partly = (figures) => { const n = figures.filter((f) => f.part).length; return n ? ` (${n} of them only in part)` : ''; };
 
 // own: what the owner typed for this video. A figure or a wording in it is theirs, so it's never an open point.
 export function checkFacts(script, sources, own = '') {
@@ -65,7 +74,7 @@ export function checkFacts(script, sources, own = '') {
   const unread = sources.filter((s) => !s.text);
   const inSources = readable.map((s) => ({ name: s.name, page: s, figures: figuresOf(s) }));
   const inNotes = findFigures([...(script.notes ?? []), own].join('\n'));
-  const figures = []; const warnings = [];
+  const figures = []; const warnings = []; const dates = new Set();
 
   const places = [{ where: 'title', text: script.title }, { where: 'thumbnail', text: script.thumbnail }, { where: 'description', text: script.description }];
   script.scenes.forEach((s, i) => {
@@ -81,11 +90,14 @@ export function checkFacts(script, sources, own = '') {
       // On the page isn't enough: the page has to use the figure for the same thing. The first page that does is named.
       let source = has[0]; let context = null; for (const s of has) { const c = contextOf(claim, { sentence: text, around, topic: script.title }, s.page, { findFigures, backs }); if (!context || (context.other && c && !c.other)) { context = c; source = s; } if (c && !c.other) break; }
       const status = source ? 'in source' : noted ? 'your note' : unread.length ? 'not checked' : 'not found';
-      figures.push({ where, figure: claim.text, sentence: text, status, source: source?.name ?? null, ...(context ? { said: context.said } : {}) });
+      const day = status === 'in source' && isDay(claim, text); const loose = status === 'in source' && !noted && (day ? !daysIn(source.page.text).includes(day) : context?.loose);
+      figures.push({ where, figure: claim.text, sentence: text, status, source: source?.name ?? null, ...(context ? { said: context.said } : {}), ...(loose ? { part: `${claim.text} is on the page, but maybe about something else` } : {}) }); if (day || isYear(claim)) dates.add(figures.at(-1));
       if (context?.other && !noted && !warnings.some((w) => w.sentence === text && w.figure === claim.text)) warnings.push({ where, sentence: text, figure: claim.text, why: `uses ${claim.text}, but the page seems to say it about something else: "${context.said.length > 170 ? `${context.said.slice(0, 167).replace(/\s+\S*$/, '')}...` : context.said}"` });
     }
     for (const [pattern, why] of VAGUE) if (pattern.test(text) && !pattern.test(own)) warnings.push({ where, sentence: text, why });
   }
+  // A date is on nearly every page, so it can't back a line that says another figure too.
+  for (const f of dates) { if (f.status !== 'in source') continue; const rest = figures.filter((g) => g !== f && !dates.has(g) && g.where === f.where && g.sentence === f.sentence); if (rest.length && rest.every((g) => g.part || !['in source', 'your note'].includes(g.status))) f.part = `${f.figure} is on the page, but the rest of this line isn't`; }
   const open = figures.filter((f) => f.status === 'not found' || f.status === 'not checked');
   return {
     figures, warnings, ...(own ? { own } : {}),
@@ -93,6 +105,6 @@ export function checkFacts(script, sources, own = '') {
     sourcesRead: readable.map(({ name, url }) => ({ name, url })),
     needsReview: open.length + warnings.length > 0,
     summary: !figures.length && !warnings.length ? 'No figures to check. Statements without numbers are not checked by this tool.'
-      : `${figures.length - open.length} of ${figures.length} figures backed${warnings.length ? `, ${warnings.length} wording warning${warnings.length > 1 ? 's' : ''}` : ''}. Statements without numbers are not checked by this tool.`,
+      : `${figures.length - open.length} of ${figures.length} figures backed${partly(figures)}${warnings.length ? `, ${warnings.length} wording warning${warnings.length > 1 ? 's' : ''}` : ''}. Statements without numbers are not checked by this tool.`,
   };
 }

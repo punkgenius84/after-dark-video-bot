@@ -1,5 +1,17 @@
 # What changed
 
+## 2.9.0
+- **Thumbnails look real now.** A coin on fire, a falling chart, a judge's hammer, a vault, a hacked laptop and more, lit like a photo, with big words beside them. The bot picks three that fit your title and script, each a different one. A coin carries its own name. Your own picture still works.
+- **No ready-made picture fits? The bot has one made.** With a free Cloudflare key in Setup, an AI makes a picture for that video by itself, and the bot adds the words. **Make a new picture with AI** beside the thumbnails gets you another one. It's about 7 good pictures a day, and past that it stops and charges nothing. Without the key, everything works as before.
+- **The words on a thumbnail are up to you.** Take the tick off **Put words on it**, and all of them go without.
+- **Top videos** on Trends shows what was watched most in the last three days across wide subjects, with YouTube's own gaming, movie and music charts apart. **Hot on Google** shows what people search for right now, the news behind it, and the YouTube videos on the same thing. One press on a card makes yours.
+- **It builds yours the way the popular one is built.** Open a card and you see how that video opens, the order of its parts, its pace, its ending and what it covers. Change any line. The length follows theirs too, unless you pick another. Copy the video's transcript on YouTube, and the bot picks it up when you come back and gets closer. The words, facts and pictures are always your own.
+- **What the bot reads for that is in the privacy page**, so you're asked to agree to it again.
+- **The steps for the free keys are clearer.** Each has one link to create an account or sign in, and a second one that opens the page with the key.
+- **Setup works on a PC without winget.** It sets winget up by itself when it can. When it can't, it gets Node.js and ffmpeg straight from their makers, checked before they're opened. Windows 10 (version 1809 or later) is supported now, not only Windows 11.
+- **Your copied voice isn't failed for saying it right.** "About 279 billion" came back from the listener as "$279 billion", and "3 or 4%" as "3% or 4%", and that stopped a video after ten tries. A wrong number, or dollars for percent, still doesn't get through.
+- **The list of facts is stricter about green.** A year somewhere on a page no longer makes a whole line look backed, and neither does a number that the page uses for something else. Those lines say what is on the page and what isn't. Every line also has a sign in front, so the list reads right in a red skin.
+
 ## 2.8.3
 - **The free voices install on Windows 10.** Windows 10 can't open that kind of file by itself, so every voice download failed there while it unpacked. Now the bot opens it. That takes a few minutes, once for each voice pack.
 - **The desktop icon isn't blank on Windows 10.** It's the same picture, saved in a way that Windows 10 can draw too.

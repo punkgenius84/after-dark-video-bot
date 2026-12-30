@@ -16,6 +16,7 @@ import { addMediaFile, removeMedia } from '../utils/media.js';
 import { wordsToScript } from '../utils/media-plan.js';
 import { parseScript } from '../utils/script-file.js';
 import { SHAPES, contrast, drawThumbnail, leastSize, makeThumbnails, readChoice } from '../utils/thumbnail-choices.js';
+import { ALL, drawScene, leastScene, nameOf, scenesFor } from '../utils/thumbnail-scenes.js';
 import { cleanWords, iconFor, notInVideo, wordsFor } from '../utils/thumbnail-words.js';
 
 const read = (name) => fs.readFileSync(path.join(import.meta.dirname, '..', 'my-scripts', name), 'utf8'); const YES = { madeForKids: false, paidPromotion: false, realisticAi: false };
@@ -63,6 +64,18 @@ test('one very long word still makes a picture in a run, and is refused when you
   const long = 'Pneumonoultramicroscopicsilicovolcano'; for (const kind of [1, 2, 3]) { drawThumbnail(kind, { words: long, icon: 'bulb', tone: 'plain', theme: THEMES.ink }); assert.throws(() => drawThumbnail(kind, { words: long, icon: 'bulb', tone: 'plain', theme: THEMES.ink, strict: true }), /too long to read on a phone/); }
 });
 
+const THUMBS = path.join(import.meta.dirname, '..', 'assets', 'thumbs');
+test('every scene has its picture, sharp enough for a Short and small enough to download', async () => {
+  assert.deepEqual(fs.readdirSync(THUMBS).filter((f) => f !== 'LICENSE.txt').sort(), ALL.map((id) => `${id}.webp`).sort()); let all = 0; for (const id of ALL) { const file = path.join(THUMBS, `${id}.webp`); all += fs.statSync(file).size; const im = await loadImage(file); assert.deepEqual([im.width, im.height], [1600, 900], id); assert.ok(nameOf(id)); } assert.ok(all < 6e6, `${all}`);
+});
+test('the scene fits the subject and the mood, and the three are never the same thing', () => {
+  for (const [title, first] of [['It\'s over XRP army', 'coin-break-XRP'], ['XRP to $1,000', 'coin-rise-XRP'], ['Bitcoin just hit an all-time high', 'coin-rise-BTC'], ['Ethereum is crashing', 'coin-break-ETH'], ['The stock market is falling', 'chart-crash'], ['The judge said no', 'gavel'], ['Thieves cloned your voice for a scam call', 'phone'], ['Seed phrase mistakes', 'key'], ['Your password is not enough', 'padlock'], ['Quantum computers explained', 'chip'], ['How to fix your car engine', 'tools'], ['Hackers got into your email', 'laptop'], ['New IRS tax rules', 'paper'], ['War in the Middle East and the world', 'globe'], ['Only 24 hours left', 'clock'], ['Is your bank vault safe?', 'vault']]) { const three = scenesFor(titled(title), title); assert.equal(three[0], first, `${title}: ${three}`); assert.equal(new Set(three.map((x) => x.split('-')[0])).size, 3, `${three}`); assert.ok(three.every((x) => ALL.includes(x))); }
+  assert.equal(scenesFor(titled('Bread for beginners'), 'Bread for beginners').length, 3);
+});
+test('a scene\'s words are big, stay out of the bottom right corner, and too many are refused when typed', async () => {
+  for (const format of ['wide', 'short']) for (const words of ['They stole your number', 'Hidden wallets', 'What is quantum computing really about?', 'Never share your seed phrase']) { const { canvas, block } = await drawScene({ scene: 'phone', words, format, strict: true }); const { W, H } = SHAPES[format]; assert.deepEqual([canvas.width, canvas.height], [W, H]); assert.ok(block.size >= leastScene({ W, H }), `${format} ${words}: ${block.size}`); assert.equal(block.lines.join(' '), words.toUpperCase()); }
+  const long = 'Pneumonoultramicroscopicsilicovolcano'; await drawScene({ scene: 'chip', words: long }); await assert.rejects(drawScene({ scene: 'chip', words: long, strict: true }), /too long to read on a phone/); const mine = createCanvas(600, 900); assert.ok(await drawScene({ picture: mine, words: 'My own', strict: true })); assert.ok(await drawScene({ picture: mine, words: 'My own', format: 'short', strict: true }));
+});
 test('typed words are compared with the video, figures too', () => {
   const sim = parseScript(read('sim-swap.md')); for (const good of ['They stole your number', '$17.4 million lost', '3 ways to stop them', 'Watch this now', 'Call your carrier!']) assert.deepEqual(notInVideo(good, sim), [], good); for (const [bad, what] of [['$50 million lost', ['$50 million']], ['Coinbase hacked', ['Coinbase', 'hacked']], ['9 ways to stop them', ['9']]]) assert.deepEqual(notInVideo(bad, sim), what);
   assert.throws(() => cleanWords(' '), /Type the words/); assert.throws(() => cleanWords('x'.repeat(41)), /over 40/); assert.throws(() => cleanWords('Fire \u{1F525}'), /Emoji/); assert.equal(cleanWords('a\u202Eb\n c'), 'a b c');

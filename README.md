@@ -35,6 +35,7 @@ Every video goes the same way: you start it, the bot makes it, you watch it and 
 | Have it written for you | **A topic**, and type what it's about. Needs the free Gemini key |
 | Get an idea | **Trends**, then **Pick one and make it**. Needs the Gemini key and YouTube connected |
 | Several YouTube channels | **Setup**, **Add another channel**. You pick one on Make, and it stays picked when you approve |
+| Make one like a popular video | **Trends**, then **Top videos** or **Hot on Google**, then **Make one like this** |
 | Make it yours | **Trends**, **Make it sound like your channel**: what it's about, what you think, how you talk |
 | Talk yourself | **My recording**. Say "hey AI, show ..." for anything you want on the screen, beside you or full screen |
 | React to a video | **Reaction**. Your video, your camera, and you pick the spot where you stand |
@@ -48,7 +49,7 @@ The page **How to** in the bot has each of these step by step. The free keys and
 
 ## What it does
 
-- **Finds ideas.** Trends shows what people are watching on your topics. One press finds pages about it, writes an original script and makes a draft.
+- **Finds ideas.** Trends shows what people are watching on your topics, the top videos of the last days, and what people search for on Google. One press finds pages about it, writes an original script and makes a draft.
 - **Plans your week.** Up to seven videos, each with its own subject, look and way of telling it. You see the plan first, and it makes one draft after another.
 - **Speaks** with 13 free voices that run on your PC, or a copy of your own voice.
 - **Fits YouTube.** Shorts of 30 seconds to 3 minutes, and wide videos of 3, 6 or over 8 minutes.
@@ -74,14 +75,14 @@ The page **How to** in the bot has each of these step by step. The free keys and
 | | |
 |---|---|
 | Works right away, with no key | your own scripts, voices, looks, music, captions, charts, Shorts, some free clips |
-| Needs a free key | writing from a topic or a trend (Google Gemini), many more clips (Pixabay) |
+| Needs a free key | writing from a topic or a trend (Google Gemini), many more clips (Pixabay), a thumbnail picture made for your video (Cloudflare) |
 | Needs a free Buffer account | sending Shorts to X, TikTok and others with one press (3 accounts are free there) |
 | Needs a free Google sign-in | uploading, Trends, and your channel's numbers |
 | Paid, off unless you choose it | a HeyGen talking face, ElevenLabs voices, OpenAI as the writer |
 
 ## What your PC needs
 
-Windows 11, 8 GB of memory and about 2 GB free, or 3 GB with your own voice. No graphics card. Free clips it downloads can take up to 3 GB more, and old ones go by themselves.
+Windows 10 (version 1809 or later) or 11, 8 GB of memory and about 2 GB free, or 3 GB with your own voice. No graphics card. Free clips it downloads can take up to 3 GB more, and old ones go by themselves.
 
 ## Private by design
 

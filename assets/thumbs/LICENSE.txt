@@ -1,0 +1,6 @@
+The pictures in this folder were made for After Dark Video Bot with Blender (blender.org), from the
+scenes in scripts/thumbs of its source. They belong to the project and come under its MIT license, the
+file LICENSE in the main folder. You may use thumbnails made with them anywhere, also on videos that earn.
+
+The outline of the land on the globe comes from Natural Earth (naturalearthdata.com), which is in the
+public domain. The letters on the coins are set in Anton, SIL Open Font License 1.1, see assets/fonts.

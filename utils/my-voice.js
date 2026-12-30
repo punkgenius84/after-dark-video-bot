@@ -201,20 +201,34 @@ export function turnedAround(a, b) {
   return gone.some((w) => came.some((x) => (bare(w) === x || bare(x) === w) || SIDES.some(([s, t]) => (w === s && x === t) || (w === t && x === s))));
 }
 
+// "About 279 billion" comes back as "$279 billion", and "3 or 4%" as "3% or 4%": the listener adds the unit
+// it expects. So a dollar, percent or cent that only one side has is no fault while the numbers are the
+// same and in the same order. Another number, or one unit for another, still is.
+const UNIT = /^(?:percent|dollar|cent)$/;
+function unitsApart(w) { const numbers = []; const units = new Map(); w.forEach((x, i) => { if (!NUMBER.test(x)) return; if (!UNIT.test(x)) numbers.push(x); else if (numbers.length && !units.has(numbers.length)) units.set(numbers.length, { unit: x, i }); else units.set(`${numbers.length}/${i}`, { unit: x, i }); }); return { numbers: numbers.join(' '), units }; }
+function sameFigures(a, b) {
+  const [p, q] = [unitsApart(a), unitsApart(b)]; if (p.numbers !== q.numbers) return { ok: false, extra: [] };
+  if ([...p.units].some(([at, { unit }]) => q.units.has(at) && q.units.get(at).unit !== unit)) return { ok: false, extra: [] };
+  const extra = [...q.units].filter(([at]) => !p.units.has(at)).map(([, u]) => u.i); const gone = [...p.units].filter(([at]) => !q.units.has(at)).length;
+  return { ok: !(extra.length && gone), extra }; // one went and another came: it moved to another number
+}
+// What the listener wrote, without the units it added by itself.
+const withoutAdded = (a, b) => { const { ok, extra } = sameFigures(a, b); return ok && extra.length ? b.filter((_, i) => !extra.includes(i)) : b; };
+
 // What was heard against what was meant. A wrong figure always fails. named: a name, or a word with a twin, was only heard alike.
 export function compare(meant, heard) {
-  const a = plain(meant); const n = namesHeard(meant, a, plain(heard)); const t = twinsHeard(a, n.words); const b = t.words; const any = n.any || t.any; let row = b.map((_, j) => j + 1); row.unshift(0);
+  const a = plain(meant); const n = namesHeard(meant, a, plain(heard)); const t = twinsHeard(a, n.words); const { ok: figuresMatch } = sameFigures(a, t.words); const b = withoutAdded(a, t.words); const any = n.any || t.any; let row = b.map((_, j) => j + 1); row.unshift(0);
   for (let i = 1; i <= a.length; i += 1) { const next = [i]; for (let j = 1; j <= b.length; j += 1) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = next; }
   const same = a.join('') === b.join(''); // Run together, so "phone call" and "phonecall" or "X R P" and "XRP" are the same.
-  const wrong = same ? 0 : row[b.length] / Math.max(1, a.length); const figures = (w) => w.filter((x) => NUMBER.test(x)).join(' ');
-  return { wrong, ...(!same && turnedAround(a, b) ? { turned: true } : {}), figuresMatch: figures(a) === figures(b), ...(any ? { named: true, first: b[0] } : {}) };
+  const wrong = same ? 0 : row[b.length] / Math.max(1, a.length);
+  return { wrong, ...(!same && turnedAround(a, b) ? { turned: true } : {}), figuresMatch, ...(any ? { named: true, first: b[0] } : {}) };
 }
 
 // The same thing heard in try after try points at the listener, not at the voice. It is good enough to go
 // on when every word that differs sounds nearly like the one that was meant and none is missing. The
 // line is listed for the owner then. A figure or a word that turns the line around never gets here.
 export function likelyMisheard(meant, heard) {
-  const a = plain(meant); const b = twinsHeard(a, namesHeard(meant, a, plain(heard)).words).words; if (a.length !== b.length) return false; const off = a.flatMap((w, i) => (w === b[i] ? [] : [[w, b[i]]]));
+  const a = plain(meant); const b = withoutAdded(a, twinsHeard(a, namesHeard(meant, a, plain(heard)).words).words); if (a.length !== b.length) return false; const off = a.flatMap((w, i) => (w === b[i] ? [] : [[w, b[i]]]));
   return off.length <= Math.max(1, Math.floor(a.length / 3)) && off.every(([w, x]) => { const [p, q] = [bones(w), bones(x)]; return !NUMBER.test(w) && !NUMBER.test(x) && steps(p, q) <= 1 && steps(w, x) <= Math.max(2, Math.ceil(w.length / 2)) && p[0] === q[0]; });
 }
 const SAME_AGAIN = 6; // of the ten tries

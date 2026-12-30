@@ -19,3 +19,4 @@ dist/
 *.db
 !dashboard/looks/*.mp4
 !assets/**
+__pycache__/
