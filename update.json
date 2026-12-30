@@ -1,11 +1,18 @@
 {
  "format": 1,
- "version": "2.8.2",
- "date": "2026-12-29",
- "bytes": 24452872,
- "sha256": "35a1c24a8b5c935ea59d41363e5f8848ef983d651238534d9f693a1e2f1c094b",
+ "version": "2.8.3",
+ "date": "2026-12-30",
+ "bytes": 24466825,
+ "sha256": "045158d5ad23329dad033e92881c608edd465b8804f9d0107bceb4fae5ace60b",
  "minNode": "22.13.0",
  "history": [
+  {
+   "version": "2.8.3",
+   "points": [
+    "The free voices install on Windows 10. Windows 10 can't open that kind of file by itself, so every voice download failed there while it unpacked. Now the bot opens it. That takes a few minutes, once for each voice pack.",
+    "The desktop icon isn't blank on Windows 10. It's the same picture, saved in a way that Windows 10 can draw too."
+   ]
+  },
   {
    "version": "2.8.2",
    "points": [
@@ -196,14 +203,6 @@
    "points": [
     "Your copied voice stopped on some lines, because it ran its warm-up words straight into the line and there was no pause to cut at. It now leaves a pause more often, copes with noise in the pauses, and can cut at a short gap when the words on both sides are heard whole.",
     "If a line still fails, the message says whether the words or the cut were the problem. Lines that are done are kept, so Make carries on from there."
-   ]
-  },
-  {
-   "version": "2.1.1",
-   "points": [
-    "A Short that would run over 3 minutes is caught before the voice is made, and the page shows about how long a script runs.",
-    "The page says plainly when the black window was closed.",
-    "The message about adding your voice shows the whole command."
    ]
   }
  ]
