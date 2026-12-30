@@ -1,5 +1,9 @@
 # What changed
 
+## 2.8.3
+- **The free voices install on Windows 10.** Windows 10 can't open that kind of file by itself, so every voice download failed there while it unpacked. Now the bot opens it. That takes a few minutes, once for each voice pack.
+- **The desktop icon isn't blank on Windows 10.** It's the same picture, saved in a way that Windows 10 can draw too.
+
 ## 2.8.2
 - **Fact check Off means off.** Nothing about a subject or a script stops, skips or drops a video then: not news, not money or health, not a missing page, and not a script the bot finds dull. Before this, news still needed a page.
 - **Without a page it's written as commentary:** opinion, explaining, questions and what it would take. The AI still may not make up prices, quotes, dates or events. For a coin it gets the real daily prices. The video's page says beside Approve that it was written without sources.

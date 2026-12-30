@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { paths } from './config.js';
@@ -22,7 +23,7 @@ export const PACKS = {
 export const packFile = (key, name) => path.join(paths.models, PACKS[key].folder, name);
 export const hasPack = (key) => PACKS[key].needs.every((f) => fs.existsSync(packFile(key, f)));
 
-export async function installPack(key, { fetchImpl = fetch, print = console.log, onProgress = () => {} } = {}) {
+export async function installPack(key, { fetchImpl = fetch, print = console.log, onProgress = () => {}, runImpl = run } = {}) {
   const pack = PACKS[key]; if (hasPack(key)) { print(`The ${pack.name} is already installed.`); return; }
   fs.mkdirSync(paths.models, { recursive: true }); const disk = fs.statfsSync(paths.models); const need = pack.mb * 4e6;
   if (disk.bavail * disk.bsize < need) throw new UserError(`The ${pack.name} needs about ${(need / 1e9).toFixed(1)} GB free while it installs, in ${paths.models}. Set MODELS_DIR in .env to a folder on another drive, like D:\\yta-models`, 'no_space');
@@ -39,7 +40,12 @@ export async function installPack(key, { fetchImpl = fetch, print = console.log,
     // Windows 11 has its own tar. Name it in full, because Git's tar misreads "C:".
     const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
     // Into its own folder first, so closing the window halfway can't leave a broken voice behind.
-    fs.mkdirSync(half); await run(tar, ['-xjf', archive, '-C', half, ...pack.needs.map((n) => `${pack.dot ?? ''}${pack.folder}/${n}`)]);
+    fs.mkdirSync(half); const wanted = pack.needs.map((n) => `${pack.dot ?? ''}${pack.folder}/${n}`);
+    try { await runImpl(tar, ['-xjf', archive, '-C', half, ...wanted]); } catch {
+      // Windows 10's tar can't open .bz2 by itself, so the bot opens that part and tar does the rest.
+      print('This Windows needs a slower way to unpack. Give it a few minutes.'); const plain = path.join(half, 'plain.tar');
+      await runImpl(process.execPath, [fileURLToPath(new URL('./unbz2.js', import.meta.url)), archive, plain]); await runImpl(tar, ['-xf', plain, '-C', half, ...wanted]); fs.rmSync(plain, { force: true });
+    }
     if (!pack.needs.every((n) => fs.existsSync(path.join(half, pack.folder, n)))) throw new Error('some files are missing after unpacking');
     fs.rmSync(path.join(paths.models, pack.folder), { recursive: true, force: true }); fs.renameSync(path.join(half, pack.folder), path.join(paths.models, pack.folder));
     print(`The ${pack.name} is ready.`);
